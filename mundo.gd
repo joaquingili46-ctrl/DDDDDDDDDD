@@ -1,6 +1,6 @@
 extends Node3D
 
-# V47: transiciones suaves de movimiento en primera persona.
+# V48: brazos 3D tubulares y golpe con fases suaves.
 var mezcla_movimiento_v47: float = 0.0
 var mezcla_carrera_v47: float = 0.0
 
@@ -3780,6 +3780,35 @@ func crear_fuente_agua(pos: Vector3):
 	fuente.add_child(cartel)
 
 
+# Manga tubular orientada hacia la camara, con costuras y borde de puno.
+func tramo_brazo_v48(padre: Node3D, centro: Vector3, largo: float, radio_frente: float, radio_atras: float, color: Color):
+	var malla = CylinderMesh.new()
+	malla.top_radius = radio_frente
+	malla.bottom_radius = radio_atras
+	malla.height = largo
+	malla.radial_segments = 24
+	malla.rings = 3
+	var visual = MeshInstance3D.new()
+	visual.mesh = malla
+	visual.material_override = obtener_material_visual(color, 0.9)
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(visual)
+	visual.position = centro
+	visual.rotation.x = -PI / 2.0
+
+func crear_brazo_v48(padre: Node3D, palma: Node3D, derecha: bool):
+	var tela = Color("#40566c")
+	var borde = Color("#293b50")
+	var costura = Color("#71899a")
+	tramo_brazo_v48(padre, Vector3(0, -0.045, 0.13), 0.42, 0.105, 0.145, tela)
+	tramo_brazo_v48(padre, Vector3(0, -0.035, -0.095), 0.13, 0.093, 0.108, borde)
+	tramo_brazo_v48(padre, Vector3(0, -0.035, -0.155), 0.018, 0.095, 0.095, costura)
+	# Panel lateral de tela, y dos detalles del puno.
+	var lado = 1.0 if derecha else -1.0
+	esfera(padre, Vector3(lado * 0.098, -0.025, 0.06), Vector3(0.018, 0.075, 0.25), Color("#506b81"))
+	esfera(padre, Vector3(lado * 0.083, 0.005, -0.095), Vector3(0.035, 0.025, 0.045), costura)
+	crear_mano_detallada(palma, derecha)
+
 func crear_dedo_articulado(padre: Node3D, posicion: Vector3,
 		largo: float, ancho: float, piel: Color) -> Node3D:
 	var dedo = Node3D.new()
@@ -4037,34 +4066,22 @@ func crear_jugador():
 	camara.add_child(mano)
 	mano.position = Vector3(0.40, -0.45, -0.85)
 	equipar("Manos")
-	# Dos brazos en primera persona: mangas, antebrazos y manos.
+	# V48: brazos de vista independientes, con volumen continuo y puños.
 	brazo_izq_ref = Node3D.new()
 	camara.add_child(brazo_izq_ref)
-	brazo_izq_ref.position = Vector3(-0.32, -0.32, -0.62)
-	esfera(brazo_izq_ref, Vector3(0, -0.05, 0.20), Vector3(0.23, 0.24, 0.34), Color("#40566c"))
-	esfera(brazo_izq_ref, Vector3(0, -0.04, 0.01), Vector3(0.17, 0.17, 0.27), Color("#40566c"))
-	esfera(brazo_izq_ref, Vector3(0, -0.04, -0.11), Vector3(0.17, 0.16, 0.08), Color("#35465b"))
-	# Costuras y borde del punio, visibles en primera persona.
-	esfera(brazo_izq_ref, Vector3(0, -0.04, -0.13), Vector3(0.175, 0.165, 0.025), Color("#60788b"))
-	esfera(brazo_izq_ref, Vector3(0, -0.04, -0.105), Vector3(0.175, 0.165, 0.014), Color("#26394a"))
+	brazo_izq_ref.position = Vector3(-0.28, -0.27, -0.58)
 	mano_izq_ref = Node3D.new()
 	brazo_izq_ref.add_child(mano_izq_ref)
-	mano_izq_ref.position = Vector3(0, -0.03, -0.15)
-	crear_mano_detallada(mano_izq_ref, false)
+	mano_izq_ref.position = Vector3(0, -0.015, -0.18)
+	crear_brazo_v48(brazo_izq_ref, mano_izq_ref, false)
 
 	brazo_der_ref = Node3D.new()
 	camara.add_child(brazo_der_ref)
-	brazo_der_ref.position = Vector3(0.32, -0.32, -0.62)
-	esfera(brazo_der_ref, Vector3(0, -0.05, 0.20), Vector3(0.23, 0.24, 0.34), Color("#40566c"))
-	esfera(brazo_der_ref, Vector3(0, -0.04, 0.01), Vector3(0.17, 0.17, 0.27), Color("#40566c"))
-	esfera(brazo_der_ref, Vector3(0, -0.04, -0.11), Vector3(0.17, 0.16, 0.08), Color("#35465b"))
-	# Costuras y borde del punio, visibles en primera persona.
-	esfera(brazo_der_ref, Vector3(0, -0.04, -0.13), Vector3(0.175, 0.165, 0.025), Color("#60788b"))
-	esfera(brazo_der_ref, Vector3(0, -0.04, -0.105), Vector3(0.175, 0.165, 0.014), Color("#26394a"))
+	brazo_der_ref.position = Vector3(0.28, -0.27, -0.58)
 	mano_der_ref = Node3D.new()
 	brazo_der_ref.add_child(mano_der_ref)
-	mano_der_ref.position = Vector3(0, -0.02, -0.12)
-	crear_mano_detallada(mano_der_ref, true)
+	mano_der_ref.position = Vector3(0, -0.015, -0.18)
+	crear_brazo_v48(brazo_der_ref, mano_der_ref, true)
 
 	# Cuerpo unido al jugador, NO a la cámara. En primera persona nunca
 	# dibujamos la cabeza: solo se ven torso y piernas al mirar hacia abajo.
@@ -6051,31 +6068,15 @@ func _physics_process(delta):
 		if tiempo_golpe >= 0.0:
 			tiempo_golpe += delta
 			var p = clamp(tiempo_golpe / duracion_golpe, 0.0, 1.0)
-			if p < 0.24:
-				var t = smoothstep(0.0, 0.24, p)
-				preparacion = Vector3(0.025, 0.055, 0.10) * t
-				rotacion_golpe = Vector3(0.24, -0.08, -0.12) * t
-				rotacion_muneca = Vector3(-0.12, 0.03, -0.08) * t
-			elif p < 0.48:
-				var t = smoothstep(0.24, 0.48, p)
-				preparacion = Vector3(0.025, 0.055, 0.10).lerp(Vector3(0.015, -0.105, -0.28), t)
-				rotacion_golpe = Vector3(0.24, -0.08, -0.12).lerp(Vector3(-0.92, 0.10, 0.27), t)
-				rotacion_muneca = Vector3(-0.12, 0.03, -0.08).lerp(Vector3(-0.48, 0.08, 0.25), t)
-				avance_golpe = t
-			elif p < 0.70:
-				var t = smoothstep(0.48, 0.70, p)
-				preparacion = Vector3(0.015, -0.105, -0.28).lerp(Vector3(0.005, -0.055, -0.12), t)
-				rotacion_golpe = Vector3(-0.92, 0.10, 0.27).lerp(Vector3(-0.34, 0.06, 0.12), t)
-				rotacion_muneca = Vector3(-0.48, 0.08, 0.25).lerp(Vector3(-0.18, 0.04, 0.10), t)
-				avance_golpe = 1.0 - t * 0.35
-			else:
-				var t = smoothstep(0.70, 1.0, p)
-				preparacion = Vector3(0.005, -0.055, -0.12).lerp(Vector3.ZERO, t)
-				rotacion_golpe = Vector3(-0.34, 0.06, 0.12).lerp(Vector3.ZERO, t)
-				rotacion_muneca = Vector3(-0.18, 0.04, 0.10).lerp(Vector3.ZERO, t)
-				avance_golpe = 0.65 * (1.0 - t)
+			# Preparacion corta, extension rapida y regreso progresivo.
+			var carga = smoothstep(0.0, 0.22, p) * (1.0 - smoothstep(0.22, 0.43, p))
+			var extension = smoothstep(0.18, 0.43, p) * (1.0 - smoothstep(0.48, 1.0, p))
+			preparacion = Vector3(0.035, 0.025, 0.075) * carga + Vector3(-0.045, 0.025, -0.24) * extension
+			rotacion_golpe = Vector3(0.16, -0.10, 0.12) * carga + Vector3(-0.38, 0.06, -0.16) * extension
+			rotacion_muneca = Vector3(0.08, 0.0, 0.04) * carga + Vector3(-0.12, 0.0, -0.08) * extension
+			avance_golpe = extension
 			balanceo_golpe = max(0.0, sin(p * PI))
-			if p >= 0.42 and p <= 0.62 and impacto_visual_pendiente:
+			if p >= 0.43 and impacto_visual_pendiente:
 				crear_efecto_impacto(posicion_impacto_pendiente, tipo_impacto_pendiente)
 				impulso_camara = 1.0
 				impacto_visual_pendiente = false
@@ -6086,8 +6087,8 @@ func _physics_process(delta):
 			balanceo_golpe = 0.0
 
 		if brazo_izq_ref != null and brazo_der_ref != null:
-			brazo_izq_ref.position.y = -0.32 + movimiento_y
-			brazo_der_ref.position = Vector3(0.32, -0.32 - movimiento_y, -0.62) + preparacion
+			brazo_izq_ref.position = Vector3(-0.28, -0.27 + movimiento_y, -0.58)
+			brazo_der_ref.position = Vector3(0.28, -0.27 - movimiento_y, -0.58) + preparacion
 			var giro_izq = Vector3(lerpf(respiracion * 0.008, 0.08 * paso, mezcla_movimiento_v47), 0.015 * balanceo_lateral, 0.025 * paso * mezcla_movimiento_v47)
 			var giro_der = Vector3(lerpf(respiracion * 0.01, -0.08 * paso, mezcla_movimiento_v47), -0.025 * balanceo_lateral, -0.02 * paso * mezcla_movimiento_v47) + rotacion_golpe
 			brazo_izq_ref.rotation = brazo_izq_ref.rotation.lerp(giro_izq, suavizado_v47)
@@ -6103,15 +6104,15 @@ func _physics_process(delta):
 		var cierre_dedos = 0.035 + (0.035 * abs(paso) if moviendo else 0.0) + balanceo_golpe * 0.30 + avance_golpe * 0.10
 		for i in range(dedos_izq_ref.size()):
 			dedos_izq_ref[i].rotation.x = lerp(
-				dedos_izq_ref[i].rotation.x, 0.035 + (0.02 * abs(paso) if moviendo else 0.0), delta * 10.0)
+				dedos_izq_ref[i].rotation.x, 0.035 + (0.02 * abs(paso) if moviendo else 0.0), 1.0 - exp(-delta * 10.0))
 		for i in range(dedos_der_ref.size()):
 			dedos_der_ref[i].rotation.x = lerp(
-				dedos_der_ref[i].rotation.x, cierre_dedos + i * 0.014, delta * 15.0)
+				dedos_der_ref[i].rotation.x, cierre_dedos + i * 0.014, 1.0 - exp(-delta * 15.0))
 		if pulgar_izq_ref != null:
 			pulgar_izq_ref.rotation.x = lerp(pulgar_izq_ref.rotation.x, 0.025, delta * 9.0)
 		if pulgar_der_ref != null:
 			pulgar_der_ref.rotation.x = lerp(
-				pulgar_der_ref.rotation.x, 0.035 + balanceo_golpe * 0.18 + avance_golpe * 0.12, delta * 14.0)
+				pulgar_der_ref.rotation.x, 0.035 + balanceo_golpe * 0.18 + avance_golpe * 0.12, 1.0 - exp(-delta * 14.0))
 
 		# La herramienta sigue la mano y también acompaña el recorrido del golpe.
 		if mano != null and brazo_der_ref != null and mano_der_ref != null:
