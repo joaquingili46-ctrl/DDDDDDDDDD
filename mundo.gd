@@ -1833,7 +1833,7 @@ void fragment() {
 	vec2 uv = posicion_escamas.xz * 18.0;
 	vec2 celda = fract(uv) - 0.5;
 	float patron = hash_escama(floor(uv) + floor(posicion_escamas.y * 13.0));
-	float escama = smoothstep(0.48, 0.12, length(celda + vec2(0.0, mod(floor(posicion_escamas.y * 13.0), 2.0) * 0.16)));
+	float escama = 1.0 - smoothstep(0.12, 0.48, length(celda + vec2(0.0, mod(floor(posicion_escamas.y * 13.0), 2.0) * 0.16)));
 	float relieve = 0.88 + patron * 0.20 + escama * 0.10;
 	vec3 color = tono_base.rgb * relieve;
 	color *= 0.94 + 0.06 * sin(posicion_escamas.y * 34.0 + patron * 4.0);
@@ -1919,8 +1919,21 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	# Rocas secundarias rompen la silueta de esfera perfecta.
 	for i in range(3):
 		var angulo = TAU * float(i) / 3.0 + 0.45
-		var roca = esfera(montana, Vector3(cos(angulo) * ancho * 0.46, alto * 0.25, sin(angulo) * ancho * 0.46), Vector3(ancho * 0.48, alto * 0.60, ancho * 0.42), piedra_base.lightened(0.06 * float(i)))
+		var centro_roca = Vector3(cos(angulo) * ancho * 0.46, alto * 0.25, sin(angulo) * ancho * 0.46)
+		var tam_roca = Vector3(ancho * 0.48, alto * 0.60, ancho * 0.42)
+		var tono_roca = piedra_base.lightened(0.06 * float(i))
+		var roca = esfera(montana, centro_roca, tam_roca, tono_roca)
 		roca.rotation.z = -0.12 + float(i) * 0.08
+		roca.material_override = crear_material_roca(tono_roca)
+		# Cada saliente de roca también tiene su propio volumen físico.
+		var col_roca = CollisionShape3D.new()
+		var forma_roca = SphereShape3D.new()
+		forma_roca.radius = 0.5
+		col_roca.shape = forma_roca
+		col_roca.position = centro_roca
+		col_roca.rotation = roca.rotation
+		col_roca.scale = tam_roca
+		montana.add_child(col_roca)
 	# Cumbres claras en las montañas altas para reconocer la tundra desde lejos.
 	if alto >= 15.0:
 		var nieve = esfera(montana, Vector3(0, alto * 1.38, 0), Vector3(ancho * 0.54, alto * 0.30, ancho * 0.54), Color("#d8e3df"))
