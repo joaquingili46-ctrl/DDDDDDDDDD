@@ -442,7 +442,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 40"
+			version.text = "VERSIÓN 41"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -1034,6 +1034,47 @@ void fragment() {
 """
 	var material = ShaderMaterial.new()
 	material.shader = shader
+	return material
+
+
+
+func crear_material_arena() -> ShaderMaterial:
+	var clave = "arena_procedural_v1"
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+varying vec3 posicion_arena;
+float hash_arena(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float ruido_arena(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash_arena(i), hash_arena(i + vec2(1.0, 0.0)), f.x),
+		mix(hash_arena(i + vec2(0.0, 1.0)), hash_arena(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void vertex() {
+	posicion_arena = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float manchas = ruido_arena(posicion_arena.xz * 0.42);
+	float grano = ruido_arena(posicion_arena.xz * 5.5);
+	float piedritas = smoothstep(0.78, 0.94, ruido_arena(posicion_arena.xz * 12.0));
+	vec3 arena_seca = vec3(0.48, 0.39, 0.24);
+	vec3 arena_clara = vec3(0.72, 0.62, 0.42);
+	vec3 color = mix(arena_seca, arena_clara, manchas * 0.78);
+	color *= 0.91 + grano * 0.16;
+	color = mix(color, vec3(0.34, 0.32, 0.25), piedritas * 0.20);
+	ALBEDO = color;
+	ROUGHNESS = 1.0;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	materiales_compartidos[clave] = material
 	return material
 
 
@@ -1785,7 +1826,7 @@ func crear_lago(pos: Vector3, tamano: Vector2):
 	disco.height = 0.08
 	disco.radial_segments = 48
 	orilla.mesh = disco
-	orilla.material_override = obtener_material_visual(Color("#a99b70"), 1.0)
+	orilla.material_override = crear_material_arena()
 	orilla.position = Vector3(pos.x, 0.015, pos.z)
 	orilla.scale = Vector3(tamano.x + 1.3, 1.0, tamano.y + 1.3)
 	add_child(orilla)
@@ -2253,6 +2294,7 @@ func crear_naufragio(pos: Vector3, giro: float, indice: int):
 
 
 func crear_rio(puntos: Array):
+	var material_rio = crear_material_agua(Color("#123f55"), Color("#4c9bb0"), 0.045)
 	for i in range(puntos.size() - 1):
 		var inicio = puntos[i]
 		var fin = puntos[i + 1]
@@ -2262,11 +2304,7 @@ func crear_rio(puntos: Array):
 		var plano = PlaneMesh.new()
 		plano.size = Vector2(1, 1)
 		agua.mesh = plano
-		var material = StandardMaterial3D.new()
-		material.albedo_color = Color("#367f9d")
-		material.roughness = 0.22
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		agua.material_override = material
+		agua.material_override = material_rio
 		agua.position = (inicio + fin) * 0.5 + Vector3(0, 0.052, 0)
 		agua.rotation.y = atan2(tramo.x, tramo.z)
 		agua.scale = Vector3(7.0, 1.0, tramo.length() * 0.62)
@@ -3298,7 +3336,9 @@ func crear_arbusto(pos: Vector3):
 	for i in range(4):
 		var angulo = TAU * float(i) / 4.0 + 0.3
 		var offset = Vector3(cos(angulo) * rng.randf_range(0.12, 0.40), rng.randf_range(0.25, 0.62), sin(angulo) * rng.randf_range(0.12, 0.40))
-		esfera(arbusto, offset, Vector3(0.60, 0.48, 0.60) * rng.randf_range(0.78, 1.12), Color("#4e813d").lightened(rng.randf_range(0.0, 0.13)))
+		var tono_hojas = Color("#4e813d").lightened(rng.randf_range(0.0, 0.13))
+		var follaje = esfera(arbusto, offset, Vector3(0.60, 0.48, 0.60) * rng.randf_range(0.78, 1.12), tono_hojas)
+		follaje.material_override = crear_material_hojas(tono_hojas)
 	var col = CollisionShape3D.new()
 	var shape = SphereShape3D.new()
 	shape.radius = 0.52
