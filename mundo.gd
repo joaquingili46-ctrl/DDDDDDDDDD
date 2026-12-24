@@ -1,6 +1,6 @@
 extends Node3D
 
-# ECLIPSE FRONTIER - VERSION 42 | COLINAS SOLIDAS Y DRAGONES MEJORADOS
+# ECLIPSE FRONTIER - VERSION 43 | CUEVAS Y CASCADAS DETALLADAS
 
 var jugador: CharacterBody3D
 var camara: Camera3D
@@ -442,7 +442,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 42"
+			version.text = "VERSIÓN 43"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -976,8 +976,12 @@ void fragment() {
 	float manchas = ruido_roca(posicion_roca * 1.7);
 	float grano = ruido_roca(posicion_roca * 8.0);
 	float vetas = smoothstep(0.70, 0.88, ruido_roca(posicion_roca * vec3(2.0, 9.0, 2.0)));
+	float musgo_patron = ruido_roca(posicion_roca * 0.48 + vec3(8.0, 2.0, 5.0));
+	float orientacion_superficie = smoothstep(0.22, 0.92, NORMAL.y);
+	float musgo = smoothstep(0.58, 0.78, musgo_patron) * orientacion_superficie;
 	vec3 color = tono_base.rgb * (0.76 + manchas * 0.34 + grano * 0.10);
 	color = mix(color, color * 0.62, vetas * 0.28);
+	color = mix(color, vec3(0.12, 0.22, 0.105) * (0.85 + grano * 0.22), musgo * 0.62);
 	ALBEDO = color;
 	ROUGHNESS = 0.97;
 }
@@ -2650,10 +2654,10 @@ func crear_cueva(pos: Vector3, nombre: String):
 
 	# Boca oscura y arco de roca para reconocer la mina desde lejos.
 	caja(entrada, Vector3(3.8, 3.8, 0.35), Vector3(0, 1.9, -0.3), Color("#171b20"))
-	caja(entrada, Vector3(0.85, 3.2, 1.15), Vector3(-1.55, 1.6, 0), Color("#55534d"))
+	caja_cueva(entrada, Vector3(0.85, 3.2, 1.15), Vector3(-1.55, 1.6, 0), Color("#55534d"))
 	caja(entrada, Vector3(0.85, 3.2, 1.15), Vector3(1.55, 1.6, 0), Color("#55534d"))
-	caja(entrada, Vector3(3.9, 0.8, 1.2), Vector3(0, 3.25, 0), Color("#625d54"))
-	caja(entrada, Vector3(4.4, 0.22, 1.8), Vector3(0, 0.08, 0.45), Color("#95866d"))
+	caja_cueva(entrada, Vector3(3.9, 0.8, 1.2), Vector3(0, 3.25, 0), Color("#625d54"))
+	caja_cueva(entrada, Vector3(4.4, 0.22, 1.8), Vector3(0, 0.08, 0.45), Color("#95866d"))
 	var objetivo_entrada = CollisionShape3D.new()
 	var forma_entrada = BoxShape3D.new()
 	forma_entrada.size = Vector3(1.25, 1.7, 0.45)
@@ -2679,15 +2683,15 @@ func crear_interior_mina():
 	sala.name = "Interior_Mina"
 	sala.position = centro
 	add_child(sala)
-	caja(sala, Vector3(42, 1.0, 42), Vector3.ZERO, Color("#383b3d"), true)
-	caja(sala, Vector3(42, 12, 1.0), Vector3(0, 6, -21), Color("#484744"), true)
-	caja(sala, Vector3(42, 12, 1.0), Vector3(0, 6, 21), Color("#484744"), true)
+	caja_cueva(sala, Vector3(42, 1.0, 42), Vector3.ZERO, Color("#383b3d"), true)
+	caja_cueva(sala, Vector3(42, 12, 1.0), Vector3(0, 6, -21), Color("#484744"), true)
+	caja_cueva(sala, Vector3(42, 12, 1.0), Vector3(0, 6, 21), Color("#484744"), true)
 	# Aberturas laterales de seis metros para entrar a las galerías ramificadas.
 	for lado_mina in [-1.0, 1.0]:
 		for lado_z in [-1.0, 1.0]:
-			caja(sala, Vector3(1.0, 12, 18), Vector3(lado_mina * 21, 6, lado_z * 12), Color("#484744"), true)
+			caja_cueva(sala, Vector3(1.0, 12, 18), Vector3(lado_mina * 21, 6, lado_z * 12), Color("#484744"), true)
 	crear_galerias_ramificadas_mina(centro, 1)
-	caja(sala, Vector3(42, 1.0, 42), Vector3(0, 12, 0), Color("#292d31"))
+	caja_cueva(sala, Vector3(42, 1.0, 42), Vector3(0, 12, 0), Color("#292d31"))
 
 	var luz_mina = OmniLight3D.new()
 	luz_mina.light_color = Color("#e6a96b")
@@ -2756,15 +2760,15 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 	sala.name = "Interior_Mina_Nivel_%d" % nivel
 	sala.position = centro
 	add_child(sala)
-	caja(sala, Vector3(38, 1.0, 38), Vector3.ZERO, Color("#303438") if nivel == 2 else Color("#262a30"), true)
-	caja(sala, Vector3(38, 10, 1.0), Vector3(0, 5, -19), Color("#45413d"), true)
-	caja(sala, Vector3(38, 10, 1.0), Vector3(0, 5, 19), Color("#45413d"), true)
+	caja_cueva(sala, Vector3(38, 1.0, 38), Vector3.ZERO, Color("#303438") if nivel == 2 else Color("#262a30"), true)
+	caja_cueva(sala, Vector3(38, 10, 1.0), Vector3(0, 5, -19), Color("#45413d"), true)
+	caja_cueva(sala, Vector3(38, 10, 1.0), Vector3(0, 5, 19), Color("#45413d"), true)
 	# Las galerías laterales se abren a ambos lados de cada nivel profundo.
 	for lado_mina in [-1.0, 1.0]:
 		for lado_z in [-1.0, 1.0]:
-			caja(sala, Vector3(1.0, 10, 16), Vector3(lado_mina * 19, 5, lado_z * 11), Color("#45413d"), true)
+			caja_cueva(sala, Vector3(1.0, 10, 16), Vector3(lado_mina * 19, 5, lado_z * 11), Color("#45413d"), true)
 	crear_galerias_ramificadas_mina(centro, nivel)
-	caja(sala, Vector3(38, 1.0, 38), Vector3(0, 10, 0), Color("#202328"))
+	caja_cueva(sala, Vector3(38, 1.0, 38), Vector3(0, 10, 0), Color("#202328"))
 
 	var luz = OmniLight3D.new()
 	luz.position = Vector3(0, 7, 0)
@@ -2811,6 +2815,64 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 		crear_guardian_mina(centro + Vector3(0, 0.2, -7))
 
 
+func caja_cueva(padre: Node3D, tam: Vector3, pos: Vector3, color: Color, colision: bool = false):
+	var pieza = caja(padre, tam, pos, color, colision)
+	pieza.material_override = crear_material_piedra_cueva(color)
+	return pieza
+
+
+func crear_material_piedra_cueva(color: Color) -> ShaderMaterial:
+	var clave = "piedra_cueva_v1_" + color.to_html(true)
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform vec4 tono_base : source_color = vec4(0.28, 0.27, 0.25, 1.0);
+varying vec3 posicion_mundo_cueva;
+float hash_cueva(vec3 p) {
+	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+float ruido_cueva(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash_cueva(i);
+	float b = hash_cueva(i + vec3(1.0, 0.0, 0.0));
+	float c = hash_cueva(i + vec3(0.0, 1.0, 0.0));
+	float d = hash_cueva(i + vec3(1.0, 1.0, 0.0));
+	float e = hash_cueva(i + vec3(0.0, 0.0, 1.0));
+	float f1 = hash_cueva(i + vec3(1.0, 0.0, 1.0));
+	float g = hash_cueva(i + vec3(0.0, 1.0, 1.0));
+	float h = hash_cueva(i + vec3(1.0, 1.0, 1.0));
+	return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y),
+		mix(mix(e, f1, f.x), mix(g, h, f.x), f.y), f.z);
+}
+void vertex() {
+	posicion_mundo_cueva = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float manchas = ruido_cueva(posicion_mundo_cueva * 0.72);
+	float grano = ruido_cueva(posicion_mundo_cueva * 4.8);
+	float estratos = sin(posicion_mundo_cueva.y * 8.0 + ruido_cueva(posicion_mundo_cueva * 1.4) * 3.0);
+	float humedad = smoothstep(0.62, 0.88, ruido_cueva(posicion_mundo_cueva * vec3(1.1, 0.45, 1.1)));
+	vec3 piedra_oscura = tono_base.rgb * 0.66;
+	vec3 piedra_clara = tono_base.rgb * 1.18;
+	vec3 base = mix(piedra_oscura, piedra_clara, manchas);
+	base *= 0.91 + grano * 0.16;
+	base *= 0.96 + estratos * 0.035;
+	base = mix(base, vec3(0.12, 0.18, 0.19), humedad * 0.22);
+	ALBEDO = base;
+	ROUGHNESS = 0.98;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("tono_base", color)
+	materiales_compartidos[clave] = material
+	return material
+
+
 func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 	# Dos túneles laterales conectan la cámara principal con pequeñas salas de extracción.
 	var estructura = StaticBody3D.new()
@@ -2824,19 +2886,19 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 	for lado in [-1.0, 1.0]:
 		var x_tunel = lado * 32.5
 		# Piso y techo del túnel. El piso queda a la misma altura que la cámara principal.
-		caja(estructura, Vector3(27, 0.6, 6.0), Vector3(x_tunel, 0.20, 0), piedra_suelo, true)
-		caja(estructura, Vector3(27, 0.65, 6.8), Vector3(x_tunel, 8.1, 0), piedra_pared)
+		caja_cueva(estructura, Vector3(27, 0.6, 6.0), Vector3(x_tunel, 0.20, 0), piedra_suelo, true)
+		caja_cueva(estructura, Vector3(27, 0.65, 6.8), Vector3(x_tunel, 8.1, 0), piedra_pared)
 		# Paredes longitudinales con una entrada abierta hacia la cámara lateral.
-		caja(estructura, Vector3(27, 8.0, 0.8), Vector3(x_tunel, 4.0, -3.4), piedra_pared, true)
-		caja(estructura, Vector3(27, 8.0, 0.8), Vector3(x_tunel, 4.0, 3.4), piedra_pared, true)
+		caja_cueva(estructura, Vector3(27, 8.0, 0.8), Vector3(x_tunel, 4.0, -3.4), piedra_pared, true)
+		caja_cueva(estructura, Vector3(27, 8.0, 0.8), Vector3(x_tunel, 4.0, 3.4), piedra_pared, true)
 
 		# Cámara de extracción: una sala secundaria al final de cada ramificación.
 		var x_sala = lado * 54.5
-		caja(estructura, Vector3(23, 0.6, 22), Vector3(x_sala, 0.20, 0), piedra_suelo, true)
-		caja(estructura, Vector3(23, 8.0, 0.8), Vector3(x_sala, 4.0, -11.0), piedra_pared, true)
-		caja(estructura, Vector3(23, 8.0, 0.8), Vector3(x_sala, 4.0, 11.0), piedra_pared, true)
-		caja(estructura, Vector3(0.8, 8.0, 22), Vector3(lado * 66.0, 4.0, 0), piedra_pared, true)
-		caja(estructura, Vector3(23, 0.65, 22), Vector3(x_sala, 8.1, 0), piedra_pared)
+		caja_cueva(estructura, Vector3(23, 0.6, 22), Vector3(x_sala, 0.20, 0), piedra_suelo, true)
+		caja_cueva(estructura, Vector3(23, 8.0, 0.8), Vector3(x_sala, 4.0, -11.0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(23, 8.0, 0.8), Vector3(x_sala, 4.0, 11.0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(0.8, 8.0, 22), Vector3(lado * 66.0, 4.0, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(23, 0.65, 22), Vector3(x_sala, 8.1, 0), piedra_pared)
 
 		# Armazones de madera espaciados para dar profundidad visual al túnel.
 		for avance in [23.0, 31.0, 39.0]:
@@ -2895,8 +2957,8 @@ func crear_pared_secreta_mina(pos: Vector3, lado: int, profundidad: int):
 	pared.set_meta("lado_secreto", lado)
 	pared.set_meta("profundidad_secreta", profundidad)
 	add_child(pared)
-	caja(pared, Vector3(0.9, 3.25, 21.4), Vector3.ZERO, Color("#49434e"), true)
-	caja(pared, Vector3(1.0, 0.30, 18.8), Vector3(0, 1.25, 0), Color("#625365"))
+	caja_cueva(pared, Vector3(0.9, 3.25, 21.4), Vector3.ZERO, Color("#49434e"), true)
+	caja_cueva(pared, Vector3(1.0, 0.30, 18.8), Vector3(0, 1.25, 0), Color("#625365"))
 	for z_local in [-7.0, -3.5, 0.0, 3.5, 7.0]:
 		crear_cono_visual(pared, Vector3(-0.52, 0.35, z_local), 0.35, 0.7, Color("#78717b"))
 	var cartel = Label3D.new()
@@ -6196,10 +6258,73 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	objetos_mapa.append(pos)
 	registrar_culling_visual(raiz, 220.0)
 
+func crear_material_cascada() -> ShaderMaterial:
+	var clave = "cascada_fluida_v1"
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+varying vec2 uv_cascada;
+void vertex() {
+	uv_cascada = UV;
+}
+void fragment() {
+	float flujo = sin(uv_cascada.y * 48.0 - TIME * 3.2 + sin(uv_cascada.x * 22.0) * 1.8);
+	float velo = sin(uv_cascada.y * 17.0 - TIME * 2.1 + uv_cascada.x * 9.0);
+	float espuma_linea = smoothstep(0.76, 0.96, flujo * 0.5 + 0.5);
+	float brillo = smoothstep(0.45, 0.95, velo * 0.5 + 0.5);
+	vec3 agua_profunda = vec3(0.10, 0.39, 0.49);
+	vec3 agua_clara = vec3(0.48, 0.79, 0.83);
+	vec3 color = mix(agua_profunda, agua_clara, 0.38 + brillo * 0.34);
+	color = mix(color, vec3(0.86, 0.96, 0.94), espuma_linea * 0.58);
+	ALBEDO = color;
+	ROUGHNESS = 0.20;
+	METALLIC = 0.04;
+	SPECULAR = 0.85;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	materiales_compartidos[clave] = material
+	return material
+
+
+func crear_material_espuma_cascada() -> ShaderMaterial:
+	var clave = "espuma_cascada_v1"
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+varying vec2 uv_espuma;
+void vertex() {
+	uv_espuma = UV;
+}
+void fragment() {
+	float onda = sin(uv_espuma.x * 34.0 + TIME * 1.8) * cos(uv_espuma.y * 27.0 - TIME * 1.5);
+	float centro = 1.0 - smoothstep(0.12, 0.50, length((uv_espuma - vec2(0.5)) * vec2(1.0, 1.8)));
+	float burbujas = smoothstep(0.56, 0.88, fract(sin(dot(floor(uv_espuma * 22.0), vec2(12.9, 78.2))) * 43758.5));
+	float alpha = clamp(0.12 + centro * 0.25 + burbujas * 0.10 + max(onda, 0.0) * 0.10, 0.0, 0.62);
+	ALBEDO = vec3(0.72, 0.90, 0.91);
+	ROUGHNESS = 0.28;
+	ALPHA = alpha;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	materiales_compartidos[clave] = material
+	return material
+
+
 func crear_cascada_v39(padre: Node3D, radio: float, alto: float):
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(14):
+		var v1 = float(i) / 14.0
+		var v2 = float(i + 1) / 14.0
 		var z1 = 2.0 + float(i) * 1.55
 		var z2 = 2.0 + float(i + 1) * 1.55
 		var ancho = 1.35 + float(i) * 0.035
@@ -6209,17 +6334,32 @@ func crear_cascada_v39(padre: Node3D, radio: float, alto: float):
 		var b = Vector3(ancho, y1, z1)
 		var c = Vector3(-ancho, y2, z2)
 		var d = Vector3(ancho, y2, z2)
-		for v in [a, b, c, b, d, c]:
-			st.add_vertex(v)
+		st.add_uv(Vector2(0.0, v1))
+		st.add_vertex(a)
+		st.add_uv(Vector2(1.0, v1))
+		st.add_vertex(b)
+		st.add_uv(Vector2(0.0, v2))
+		st.add_vertex(c)
+		st.add_uv(Vector2(1.0, v1))
+		st.add_vertex(b)
+		st.add_uv(Vector2(1.0, v2))
+		st.add_vertex(d)
+		st.add_uv(Vector2(0.0, v2))
+		st.add_vertex(c)
 	st.generate_normals()
 	var agua = MeshInstance3D.new()
+	agua.name = "Cortina_Agua_Animada"
 	agua.mesh = st.commit()
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color("#65bfc9")
-	mat.roughness = 0.22
-	mat.metallic = 0.12
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	agua.material_override = mat
+	agua.material_override = crear_material_cascada()
 	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	padre.add_child(agua)
+
+	# Espuma clara y movimiento al pie de la cascada.
+	var espuma = MeshInstance3D.new()
+	var plano_espuma = PlaneMesh.new()
+	plano_espuma.size = Vector2(5.4, 2.5)
+	espuma.mesh = plano_espuma
+	espuma.position = Vector3(0, 0.10, 24.5)
+	espuma.material_override = crear_material_espuma_cascada()
+	espuma.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(espuma)
