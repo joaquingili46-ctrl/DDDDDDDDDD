@@ -2198,13 +2198,21 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		col_roca.scale = tam_roca
 		montana.add_child(col_roca)
 	# Picos facetados superpuestos: rompen la forma de esfera y crean crestas.
-	crear_pico_montana_v53(montana, Vector3(0, alto * 0.40, 0), ancho * 0.78, alto * 1.22, piedra_base.darkened(0.04))
-	crear_pico_montana_v53(montana, Vector3(-ancho * 0.42, alto * 0.24, ancho * 0.24), ancho * 0.43, alto * 0.82, piedra_base.lightened(0.08))
-	crear_pico_montana_v53(montana, Vector3(ancho * 0.40, alto * 0.22, -ancho * 0.28), ancho * 0.38, alto * 0.70, piedra_base.darkened(0.10))
-	# Cumbres claras en las montañas altas para reconocer la tundra desde lejos.
+	crear_pico_montana_v53(montana, Vector3(0, alto * 0.64, 0), ancho * 0.78, alto * 1.46, piedra_base.darkened(0.04))
+	crear_pico_montana_v53(montana, Vector3(-ancho * 0.42, alto * 0.55, ancho * 0.24), ancho * 0.43, alto * 1.22, piedra_base.lightened(0.08))
+	crear_pico_montana_v53(montana, Vector3(ancho * 0.40, alto * 0.48, -ancho * 0.28), ancho * 0.38, alto * 1.12, piedra_base.darkened(0.10))
+	# Nieve acumulada sobre la punta, no enterrada dentro de la montaña.
 	if alto >= 15.0:
-		var nieve = esfera(montana, Vector3(0, alto * 1.38, 0), Vector3(ancho * 0.54, alto * 0.30, ancho * 0.54), Color("#d8e3df"))
-		nieve.scale = Vector3(ancho * 0.52, alto * 0.28, ancho * 0.52)
+		var nieve = MeshInstance3D.new()
+		var capuchon = CylinderMesh.new()
+		capuchon.top_radius = 0.01
+		capuchon.bottom_radius = ancho * 0.27
+		capuchon.height = alto * 0.43
+		capuchon.radial_segments = 9
+		nieve.mesh = capuchon
+		nieve.material_override = obtener_material_visual(Color("#dce8e7"), 0.94)
+		montana.add_child(nieve)
+		nieve.position = Vector3(0, alto * 1.78, 0)
 	var col = CollisionShape3D.new()
 	var esfera_col = SphereShape3D.new()
 	esfera_col.radius = 1.0
@@ -2723,7 +2731,7 @@ func crear_naufragio(pos: Vector3, giro: float, indice: int):
 
 
 func crear_rio(puntos: Array):
-	var material_rio = crear_material_agua(Color("#123f55"), Color("#4c9bb0"), 0.045)
+	var material_rio = crear_material_agua(Color("#10394d"), Color("#3f91a9"), 0.008)
 	for i in range(puntos.size() - 1):
 		var inicio = puntos[i]
 		var fin = puntos[i + 1]
@@ -2734,7 +2742,7 @@ func crear_rio(puntos: Array):
 		plano.size = Vector2(1, 1)
 		agua.mesh = plano
 		agua.material_override = material_rio
-		agua.position = (inicio + fin) * 0.5 + Vector3(0, 0.052, 0)
+		agua.position = (inicio + fin) * 0.5 + Vector3(0, 0.072, 0)
 		agua.rotation.y = atan2(tramo.x, tramo.z)
 		agua.scale = Vector3(7.0, 1.0, tramo.length() * 0.62)
 		add_child(agua)
@@ -3484,6 +3492,10 @@ func crear_cabana(pos: Vector3, giro: float, indice: int):
 		for z in [-2.5, -1.25, 0.0, 1.25, 2.5]:
 			var teja = caja(cabana, Vector3(4.15, 0.045, 0.13), Vector3(lado * 1.72, 3.55, z), Color("#76523a"))
 			teja.rotation.z = -lado * 0.36
+	for lado in [-1.0, 1.0]:
+		for z in [-2.45, -1.20, 0.05, 1.30, 2.55]:
+			var liston = caja(cabana, Vector3(0.08, 0.08, 5.9), Vector3(lado * 2.7, 3.22, z), Color("#9a7049"))
+			liston.rotation.z = -lado * 0.36
 	# Vigas verticales y marcos que dan profundidad a las paredes.
 	for x in [-3.35, 3.35]:
 		crear_rama_visual(cabana, Vector3(x, 0.18, -2.88), Vector3(x, 2.55, -2.88), 0.10, Color("#5c3e2b"))
@@ -3540,6 +3552,11 @@ func crear_cabana(pos: Vector3, giro: float, indice: int):
 	caja(tapa, Vector3(1.04, 0.16, 0.79), Vector3(0, 0.04, 0.34), Color("#a8753d"))
 	for x in [-0.32, 0.32]:
 		caja(cofre, Vector3(0.08, 0.68, 0.08), Vector3(x, 0.38, -0.39), Color("#c69a55"))
+	# Cerradura frontal y remaches visibles.
+	caja(cofre, Vector3(0.18, 0.22, 0.045), Vector3(0, 0.58, -0.405), Color("#d5b36c"))
+	caja(cofre, Vector3(0.07, 0.09, 0.025), Vector3(0, 0.56, -0.435), Color("#39342f"))
+	for x_remache in [-0.40, 0.40]:
+		esfera(cofre, Vector3(x_remache, 0.72, -0.405), Vector3(0.035, 0.035, 0.025), Color("#e0bd72"))
 	var cartel = Label3D.new()
 	cartel.text = "REFUGIO" if indice == 0 else "CABAÑA"
 	cartel.position = Vector3(0, 2.15, 3.18)
@@ -3689,6 +3706,10 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	castillo.add_child(cofre_castillo)
 	caja(cofre_castillo, Vector3(1.8, 1.0, 1.25), Vector3(0, 0.55, 0), Color("#80542f"), true)
 	caja(cofre_castillo, Vector3(1.9, 0.2, 1.35), Vector3(0, 1.15, 0), Color("#b88948"))
+	for lado in [-1.0, 1.0]:
+		caja(cofre_castillo, Vector3(0.13, 1.08, 1.34), Vector3(lado * 0.57, 0.63, 0), Color("#d0a450"))
+	caja(cofre_castillo, Vector3(0.24, 0.34, 0.10), Vector3(0, 0.83, -0.67), Color("#e2bd70"))
+	caja(cofre_castillo, Vector3(0.075, 0.12, 0.035), Vector3(0, 0.81, -0.73), Color("#3d3730"))
 	var cartel_cofre = Label3D.new()
 	cartel_cofre.text = "TESORO"
 	cartel_cofre.position = Vector3(0, 2.0, 0)
@@ -5837,8 +5858,6 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		esfera(animal, Vector3(0, 0.50, 0.49), Vector3(0.30, 0.25, 0.34), Color("#d39c91"))
 		for x_teta in [-0.13, 0.13]:
 			crear_rama_visual(animal, Vector3(x_teta, 0.43, 0.54), Vector3(x_teta, 0.30, 0.58), 0.035, Color("#bd8279"))
-		crear_rama_visual(animal, Vector3(0, 1.05, 0.78), Vector3(0.03, 0.62, 1.22), 0.055, Color("#e0d9ce"))
-		esfera(animal, Vector3(0.03, 0.57, 1.27), Vector3(0.10, 0.13, 0.15), Color("#302e2c"))
 	elif tipo == "Oso":
 		esfera(animal, Vector3(0, 0.95, 0), Vector3(1.05, 1.05, 1.35), color_cuerpo)
 		esfera(animal, Vector3(0, 1.55, -0.62), Vector3(0.78, 0.72, 0.78), color_cuerpo.lightened(0.08))
@@ -5915,10 +5934,16 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	detallar_animal_v49(animal, tipo, color_cuerpo)
 	detallar_animal_v53(animal, tipo, color_cuerpo)
 	var col = CollisionShape3D.new()
-	var shape = SphereShape3D.new()
-	shape.radius = 0.74 if tipo == "Vaca" else (0.68 if tipo in ["Oso", "Alce"] else (0.62 if tipo == "Cocodrilo" else (0.48 if tipo in ["Jabali", "Lobo", "Zorro", "Cabra montes"] else 0.36)))
-	col.shape = shape
-	col.position.y = 0.86 if tipo == "Vaca" else (0.65 if tipo not in ["Cocodrilo", "Nutria"] else 0.35)
+	if tipo == "Vaca":
+		var forma_vaca = BoxShape3D.new()
+		forma_vaca.size = Vector3(0.98, 1.48, 2.25)
+		col.shape = forma_vaca
+		col.position.y = 0.88
+	else:
+		var shape = SphereShape3D.new()
+		shape.radius = 0.68 if tipo in ["Oso", "Alce"] else (0.62 if tipo == "Cocodrilo" else (0.48 if tipo in ["Jabali", "Lobo", "Zorro", "Cabra montes"] else 0.36))
+		col.shape = shape
+		col.position.y = 0.65 if tipo not in ["Cocodrilo", "Nutria"] else 0.35
 	animal.add_child(col)
 	animales.append(animal)
 	registrar_culling_visual(animal, 210.0)
