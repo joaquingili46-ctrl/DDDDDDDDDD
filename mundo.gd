@@ -1,6 +1,6 @@
 extends Node3D
 
-# ECLIPSE FRONTIER - VERSION 38 | OPTIMIZADA
+# ECLIPSE FRONTIER - VERSION 42 | COLINAS SOLIDAS Y DRAGONES MEJORADOS
 
 var jugador: CharacterBody3D
 var camara: Camera3D
@@ -442,7 +442,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 41"
+			version.text = "VERSIÓN 42"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -710,7 +710,7 @@ func actualizar_culling_mundo():
 		var visible_cerca = posicion_jugador.distance_squared_to(posicion_nodo) <= distancia_maxima * distancia_maxima
 		if nodo.visible != visible_cerca:
 			nodo.visible = visible_cerca
-			if nodo is CollisionObject3D:
+			if nodo is CollisionObject3D and not bool(nodo.get_meta("ef_no_desactivar_colision", false)):
 				if visible_cerca:
 					nodo.collision_layer = int(nodo.get_meta("ef_capa_original", 1))
 					nodo.collision_mask = int(nodo.get_meta("ef_mascara_original", 1))
@@ -1679,43 +1679,174 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	dragon.set_meta("rumbo", Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized())
 	dragon.set_meta("fase", randf_range(0.0, TAU))
 	add_child(dragon)
-	esfera(dragon, Vector3(0, 1.05, 0), Vector3(0.9, 0.85, 1.55), color)
-	esfera(dragon, Vector3(0, 1.35, -0.85), Vector3(0.68, 0.62, 0.78), color.lightened(0.12))
-	esfera(dragon, Vector3(0, 1.18, -1.35), Vector3(0.42, 0.3, 0.48), color.darkened(0.12))
+
+	var piel = crear_material_escamas_dragon(color)
+	var tono_vientre = color.lerp(Color("#d8c7a1"), 0.48)
+	var material_vientre = crear_material_escamas_dragon(tono_vientre)
+	var acento = Color("#e5a94c")
+	if nombre == "Dragon de fuego":
+		acento = Color("#ff9b3d")
+	elif nombre == "Dragon de hielo":
+		acento = Color("#b9f2ff")
+	elif nombre == "Dragon ancestral":
+		acento = Color("#f3d58a")
+	elif nombre == "Dragon de bosque":
+		acento = Color("#b9d77b")
+
+	# Torso y pecho: varias masas conectadas para dar una silueta más animal.
+	var torso = esfera(dragon, Vector3(0, 1.08, 0.08), Vector3(0.92, 0.82, 1.48), color)
+	torso.material_override = piel
+	var pecho = esfera(dragon, Vector3(0, 0.94, -0.52), Vector3(0.72, 0.62, 0.78), tono_vientre)
+	pecho.material_override = material_vientre
+	var cuello = esfera(dragon, Vector3(0, 1.42, -0.83), Vector3(0.55, 0.55, 0.90), color.lightened(0.06))
+	cuello.material_override = piel
+	var cabeza = esfera(dragon, Vector3(0, 1.58, -1.43), Vector3(0.61, 0.52, 0.67), color.lightened(0.10))
+	cabeza.material_override = piel
+	var hocico = esfera(dragon, Vector3(0, 1.39, -1.91), Vector3(0.42, 0.27, 0.60), color.darkened(0.04))
+	hocico.material_override = piel
+	var mandibula = esfera(dragon, Vector3(0, 1.20, -1.83), Vector3(0.37, 0.14, 0.47), tono_vientre)
+	mandibula.material_override = material_vientre
+
+	# Ojos luminosos, pupilas y fosas nasales.
+	var material_ojos = StandardMaterial3D.new()
+	material_ojos.albedo_color = acento.lightened(0.18)
+	material_ojos.emission_enabled = true
+	material_ojos.emission = acento
+	material_ojos.emission_energy_multiplier = 0.55
+	material_ojos.roughness = 0.28
+	var material_pupila = StandardMaterial3D.new()
+	material_pupila.albedo_color = Color("#17191d")
 	for lado in [-1.0, 1.0]:
-		# Alas con membrana y nervaduras en lugar de dos simples óvalos.
-		var ala = MeshInstance3D.new()
-		var plano_ala = PlaneMesh.new()
-		plano_ala.size = Vector2(1.55, 1.25)
-		ala.mesh = plano_ala
-		var material_ala = StandardMaterial3D.new()
-		material_ala.albedo_color = Color(color.r * 0.62, color.g * 0.62, color.b * 0.62, 0.78)
-		material_ala.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material_ala.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material_ala.roughness = 0.72
-		ala.material_override = material_ala
+		var ojo = esfera(dragon, Vector3(lado * 0.43, 1.68, -1.70), Vector3(0.16, 0.17, 0.105), acento)
+		ojo.material_override = material_ojos
+		var pupila = esfera(dragon, Vector3(lado * 0.45, 1.68, -1.785), Vector3(0.055, 0.115, 0.035), Color("#17191d"))
+		pupila.material_override = material_pupila
+		esfera(dragon, Vector3(lado * 0.19, 1.48, -2.34), Vector3(0.055, 0.045, 0.045), Color("#25262a"))
+		crear_rama_visual(dragon, Vector3(lado * 0.30, 1.88, -1.25), Vector3(lado * 0.48, 2.48, -1.02), 0.105, color.darkened(0.18))
+		crear_rama_visual(dragon, Vector3(lado * 0.49, 1.67, -1.08), Vector3(lado * 0.72, 2.02, -0.94), 0.075, acento.darkened(0.12))
+
+	# Cuatro patas con articulación visual, pies y garras.
+	for lado in [-1.0, 1.0]:
+		for atras in [false, true]:
+			var z_pata = 0.72 if atras else -0.63
+			var hombro = Vector3(lado * 0.57, 0.92, z_pata)
+			var rodilla = Vector3(lado * 0.67, 0.48, z_pata + (0.12 if atras else -0.08))
+			var pie = Vector3(lado * 0.70, 0.20, z_pata + (0.25 if atras else -0.16))
+			crear_rama_visual(dragon, hombro, rodilla, 0.22, color.darkened(0.10))
+			crear_rama_visual(dragon, rodilla, pie, 0.15, color)
+			var pie_visual = esfera(dragon, pie + Vector3(0, -0.035, -0.08), Vector3(0.34, 0.18, 0.38), color.darkened(0.12))
+			pie_visual.material_override = piel
+			for garra in range(3):
+				var x_garra = lado * (0.60 + float(garra - 1) * 0.13)
+				crear_rama_visual(dragon, Vector3(x_garra, 0.18, pie.z - 0.20), Vector3(x_garra, 0.10, pie.z - 0.38), 0.045, acento)
+
+	# Alas membranosas con nervaduras; cada ala tiene su propio pivote para aletear.
+	for lado in [-1.0, 1.0]:
+		var ala = Node3D.new()
+		ala.name = "Ala_Izquierda" if lado < 0.0 else "Ala_Derecha"
+		ala.position = Vector3(lado * 0.58, 1.48, 0.02)
 		dragon.add_child(ala)
-		ala.position = Vector3(lado * 1.05, 1.42, 0.18)
-		ala.rotation = Vector3(PI * 0.5, lado * 0.12, lado * -0.20)
-		crear_rama_visual(dragon, Vector3(lado * 0.40, 1.30, 0.10), Vector3(lado * 1.82, 1.72, 0.20), 0.085, color.darkened(0.20))
-		crear_rama_visual(dragon, Vector3(lado * 0.68, 1.25, 0.18), Vector3(lado * 1.76, 0.93, 0.22), 0.06, color.darkened(0.20))
-		esfera(dragon, Vector3(lado * 0.48, 1.72, -0.9), Vector3(0.12, 0.48, 0.12), Color("#e8d9b0"))
-		esfera(dragon, Vector3(lado * 0.25, 1.48, -1.12), Vector3(0.10, 0.10, 0.10), Color("#ffdc66"))
-		esfera(dragon, Vector3(lado * 0.42, 0.55, 0.55), Vector3(0.22, 0.7, 0.22), color.darkened(0.18))
-	var cola = esfera(dragon, Vector3(0, 0.95, 1.12), Vector3(0.3, 0.3, 1.35), color.darkened(0.15))
-	esfera(dragon, Vector3(0, 0.98, 1.82), Vector3(0.42, 0.25, 0.45), color.lightened(0.1))
-	# Placas dorsales y escamas más oscuras para dar volumen al lomo.
-	for i in range(4):
-		crear_cono_visual(dragon, Vector3(0, 1.55, 0.35 + float(i) * 0.34), 0.17 - float(i) * 0.018, 0.42 - float(i) * 0.035, color.lightened(0.10))
+		var punta = Vector3(lado * 2.65, 0.10, 0.18)
+		var codo = Vector3(lado * 1.12, 0.50, 0.02)
+		var borde_atras = Vector3(lado * 2.12, -0.22, 1.30)
+		var union_atras = Vector3(lado * 0.50, -0.12, 0.66)
+		var st_ala = SurfaceTool.new()
+		st_ala.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for v in [Vector3.ZERO, codo, punta, Vector3.ZERO, punta, borde_atras, Vector3.ZERO, borde_atras, union_atras]:
+			st_ala.add_vertex(v)
+		st_ala.generate_normals()
+		var malla_ala = MeshInstance3D.new()
+		malla_ala.mesh = st_ala.commit()
+		var membrana = StandardMaterial3D.new()
+		membrana.albedo_color = Color(color.r * 0.66, color.g * 0.66, color.b * 0.66, 1.0)
+		membrana.cull_mode = BaseMaterial3D.CULL_DISABLED
+		membrana.roughness = 0.78
+		membrana.metallic = 0.03
+		malla_ala.material_override = membrana
+		malla_ala.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ala.add_child(malla_ala)
+		crear_rama_visual(ala, Vector3.ZERO, codo, 0.085, color.darkened(0.22))
+		crear_rama_visual(ala, codo, punta, 0.065, acento.darkened(0.10))
+		crear_rama_visual(ala, Vector3.ZERO, borde_atras, 0.055, color.darkened(0.18))
+		crear_rama_visual(ala, union_atras, borde_atras, 0.045, color.darkened(0.18))
+		for i in range(3):
+			var t = 0.35 + float(i) * 0.19
+			var inicio_membrana = Vector3(lado * 0.10 * t, -0.01, 0.18 + t * 0.12)
+			var final_membrana = Vector3(lado * (1.42 + float(i) * 0.30), -0.12, 0.42 + float(i) * 0.27)
+			crear_rama_visual(ala, inicio_membrana, final_membrana, 0.025, color.lightened(0.18))
+		if lado < 0.0:
+			dragon.set_meta("ala_izq", ala)
+		else:
+			dragon.set_meta("ala_der", ala)
+
+	# Cola segmentada y móvil, rematada con una punta en forma de hoja.
+	var raiz_cola = Node3D.new()
+	raiz_cola.name = "Cola_Animada"
+	raiz_cola.position = Vector3(0, 0.98, 1.10)
+	dragon.add_child(raiz_cola)
+	for i in range(5):
+		var t = float(i)
+		var escala_cola = 1.0 - t * 0.15
+		var segmento = esfera(raiz_cola, Vector3(0, -t * 0.025, t * 0.34), Vector3(0.31 * escala_cola, 0.30 * escala_cola, 0.48), color.darkened(0.04 + t * 0.035))
+		segmento.material_override = piel
+	var punta_cola = esfera(raiz_cola, Vector3(0, 0.04, 1.88), Vector3(0.42, 0.20, 0.48), acento)
+	punta_cola.material_override = material_vientre
+	dragon.set_meta("cola_animada", raiz_cola)
+
+	# Crestas, placas dorsales y escamas laterales.
+	for i in range(7):
+		var z = -0.62 + float(i) * 0.36
+		var alto_placa = 0.34 - float(i) * 0.025
+		crear_cono_visual(dragon, Vector3(0, 1.78 - float(i) * 0.035, z), 0.15 - float(i) * 0.012, alto_placa, acento.darkened(0.12))
 	for lado in [-1.0, 1.0]:
-		crear_cono_visual(dragon, Vector3(lado * 0.20, 1.80, -1.08), 0.12, 0.42, Color("#e7d5ae"))
+		for i in range(5):
+			var z = -0.52 + float(i) * 0.42
+			var escama = esfera(dragon, Vector3(lado * 0.78, 1.12, z), Vector3(0.12, 0.14, 0.21), color.lightened(0.16))
+			escama.material_override = piel
+
 	var col = CollisionShape3D.new()
+	col.name = "Colision_Dragon"
 	var shape = SphereShape3D.new()
-	shape.radius = 1.15
+	shape.radius = 1.30
 	col.shape = shape
 	col.position.y = 1.0
 	dragon.add_child(col)
 	dragones.append(dragon)
+
+
+func crear_material_escamas_dragon(color: Color) -> ShaderMaterial:
+	var clave = "escamas_dragon_" + color.to_html(true)
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform vec4 tono_base : source_color = vec4(0.20, 0.42, 0.25, 1.0);
+varying vec3 posicion_escamas;
+float hash_escama(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+void vertex() {
+	posicion_escamas = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 uv = posicion_escamas.xz * 18.0;
+	vec2 celda = fract(uv) - 0.5;
+	float patron = hash_escama(floor(uv) + floor(posicion_escamas.y * 13.0));
+	float escama = smoothstep(0.48, 0.12, length(celda + vec2(0.0, mod(floor(posicion_escamas.y * 13.0), 2.0) * 0.16)));
+	float relieve = 0.88 + patron * 0.20 + escama * 0.10;
+	vec3 color = tono_base.rgb * relieve;
+	color *= 0.94 + 0.06 * sin(posicion_escamas.y * 34.0 + patron * 4.0);
+	ALBEDO = color;
+	ROUGHNESS = 0.72;
+	METALLIC = 0.035;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("tono_base", color)
+	materiales_compartidos[clave] = material
+	return material
 
 
 func domesticar_o_montar_dragon(dragon: Node3D):
@@ -1770,6 +1901,7 @@ func desmontar_dragon():
 func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var montana = StaticBody3D.new()
 	montana.position = pos
+	montana.set_meta("ef_no_desactivar_colision", true)
 	add_child(montana)
 	var piedra_base = Color("#68766b")
 	var forma = SphereMesh.new()
@@ -5467,32 +5599,47 @@ func _input(event):
 
 
 func actualizar_dragones(delta: float):
-	if dragon_montado:
-		return
 	for dragon in dragones:
-		if not is_instance_valid(dragon) or bool(dragon.get_meta("domesticado", false)):
+		if not is_instance_valid(dragon):
 			continue
-		if dragon.global_position.distance_squared_to(jugador.global_position) > 250.0 * 250.0:
+		var distancia_jugador = dragon.global_position.distance_to(jugador.global_position)
+		if distancia_jugador > 250.0 and not dragon_montado:
 			continue
 		var fase = float(dragon.get_meta("fase", 0.0)) + delta
 		dragon.set_meta("fase", fase)
+
+		# Aleteo y movimiento suave de la cola, también en dragones domesticados.
+		var aleteo = sin(fase * 5.2) * 0.52
+		var ala_izq = dragon.get_meta("ala_izq", null) as Node3D
+		var ala_der = dragon.get_meta("ala_der", null) as Node3D
+		if is_instance_valid(ala_izq):
+			ala_izq.rotation.z = -0.10 - aleteo
+			ala_izq.rotation.x = 0.08 + cos(fase * 5.2) * 0.07
+		if is_instance_valid(ala_der):
+			ala_der.rotation.z = 0.10 + aleteo
+			ala_der.rotation.x = 0.08 + cos(fase * 5.2) * 0.07
+		var cola_animada = dragon.get_meta("cola_animada", null) as Node3D
+		if is_instance_valid(cola_animada):
+			cola_animada.rotation.y = sin(fase * 1.7) * 0.18
+			cola_animada.rotation.x = cos(fase * 1.25) * 0.045
+
+		if bool(dragon.get_meta("domesticado", false)):
+			continue
 		var altura = float(dragon.get_meta("altura_vuelo", 3.0))
 		var velocidad_vuelo = float(dragon.get_meta("velocidad_vuelo", 1.0))
 		var rumbo: Vector3 = dragon.get_meta("rumbo", Vector3.FORWARD)
-		if dragon.global_position.distance_to(jugador.global_position) < 23.0:
+		if distancia_jugador < 23.0:
 			rumbo = (dragon.global_position - jugador.global_position)
 			rumbo.y = 0.0
 			if rumbo.length() > 0.1:
 				rumbo = rumbo.normalized()
-		else:
-			if sin(fase * 0.23) > 0.985:
-				rumbo = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+		elif sin(fase * 0.23) > 0.985:
+			rumbo = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
 		dragon.set_meta("rumbo", rumbo)
 		dragon.global_position += rumbo * velocidad_vuelo * delta * 2.2
 		dragon.global_position.x = clampf(dragon.global_position.x, -440.0, 440.0)
 		dragon.global_position.z = clampf(dragon.global_position.z, -440.0, 440.0)
 		var distancia_horizontal = Vector2(dragon.global_position.x - jugador.global_position.x, dragon.global_position.z - jugador.global_position.z).length()
-		# Cuando detectan al jugador, descienden para atacar y luego vuelven a su altura habitual.
 		var altura_objetivo = 2.4 if distancia_horizontal < 11.0 else altura
 		dragon.global_position.y = lerpf(dragon.global_position.y, altura_objetivo + sin(fase * 1.7) * 0.65, delta * 1.8)
 		dragon.rotation.y = atan2(-rumbo.x, -rumbo.z)
@@ -5919,10 +6066,17 @@ func crear_paisajes_v39():
 
 func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool):
 	var raiz = StaticBody3D.new()
+	raiz.name = "Montanita_Solida"
 	raiz.position = pos
+	raiz.collision_layer = 1
+	raiz.collision_mask = 1
+	raiz.set_meta("ef_no_desactivar_colision", true)
 	add_child(raiz)
+
 	var superficie = SurfaceTool.new()
 	superficie.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var colision_st = SurfaceTool.new()
+	colision_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var pasos = 34
 	var paso = radio * 2.0 / float(pasos)
 	for iz in range(pasos):
@@ -5935,18 +6089,57 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 			var d = Vector3(x + paso, altura_colina_v39(x + paso, z + paso, radio, alto) + 0.035, z + paso)
 			for vertice in [a, c, b, b, c, d]:
 				superficie.add_vertex(vertice)
-	superficie.generate_normals()
+				colision_st.add_vertex(vertice)
+
+	# Cerramos los cuatro laterales y la base del volumen físico.
+	# Así no queda una simple lámina de triángulos por la que se pueda colar el jugador.
+	var base_y = -2.0
+	for i in range(pasos):
+		var v1 = -radio + float(i) * paso
+		var v2 = v1 + paso
+		var frente_a = Vector3(v1, altura_colina_v39(v1, -radio, radio, alto) + 0.035, -radio)
+		var frente_b = Vector3(v2, altura_colina_v39(v2, -radio, radio, alto) + 0.035, -radio)
+		var atras_a = Vector3(v1, altura_colina_v39(v1, radio, radio, alto) + 0.035, radio)
+		var atras_b = Vector3(v2, altura_colina_v39(v2, radio, radio, alto) + 0.035, radio)
+		var izquierda_a = Vector3(-radio, altura_colina_v39(-radio, v1, radio, alto) + 0.035, v1)
+		var izquierda_b = Vector3(-radio, altura_colina_v39(-radio, v2, radio, alto) + 0.035, v2)
+		var derecha_a = Vector3(radio, altura_colina_v39(radio, v1, radio, alto) + 0.035, v1)
+		var derecha_b = Vector3(radio, altura_colina_v39(radio, v2, radio, alto) + 0.035, v2)
+		for vertice in [
+			frente_a, Vector3(v1, base_y, -radio), frente_b,
+			frente_b, Vector3(v1, base_y, -radio), Vector3(v2, base_y, -radio),
+			atras_a, atras_b, Vector3(v1, base_y, radio),
+			atras_b, Vector3(v2, base_y, radio), Vector3(v1, base_y, radio),
+			izquierda_a, izquierda_b, Vector3(-radio, base_y, v1),
+			izquierda_b, Vector3(-radio, base_y, v2), Vector3(-radio, base_y, v1),
+			derecha_a, Vector3(radio, base_y, v1), derecha_b,
+			derecha_b, Vector3(radio, base_y, v1), Vector3(radio, base_y, v2)
+		]:
+			colision_st.add_vertex(vertice)
+	for vertice in [
+		Vector3(-radio, base_y, -radio), Vector3(-radio, base_y, radio), Vector3(radio, base_y, -radio),
+		Vector3(radio, base_y, -radio), Vector3(-radio, base_y, radio), Vector3(radio, base_y, radio)
+	]:
+		colision_st.add_vertex(vertice)
+
 	var malla = superficie.commit()
 	var visual = MeshInstance3D.new()
 	visual.mesh = malla
 	visual.material_override = crear_material_suelo()
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(visual)
+
+	var malla_cerrada = colision_st.commit()
+	var forma_colision = malla_cerrada.create_trimesh_shape()
+	if forma_colision is ConcavePolygonShape3D:
+		forma_colision.backface_collision = true
 	var col = CollisionShape3D.new()
-	# Una colisión convexa cerrada evita que el personaje atraviese la ladera
-	# por las caras traseras o por pequeñas discontinuidades de la malla.
-	col.shape = malla.create_convex_shape(true, false)
+	col.name = "Colision_Solida_Completa"
+	col.shape = forma_colision
+	col.disabled = false
 	raiz.add_child(col)
-	# Vegetación ligera sobre la pendiente, sin generar decenas de cuerpos físicos.
+
+	# Vegetación ligera sobre la pendiente, sin crear cuerpos físicos innecesarios.
 	var rng = RandomNumberGenerator.new()
 	rng.seed = int(absf(pos.x * 13.0 + pos.z * 31.0))
 	var tronco = CylinderMesh.new()
@@ -5972,7 +6165,6 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 		var r = rng.randf_range(7.0, 17.0)
 		var x = cos(angulo) * r
 		var z = sin(angulo) * r
-		# Dejar libre el frente de la cascada.
 		if con_cascada and z > 0.0 and absf(x) < 5.0:
 			x += 7.0
 		var y = altura_colina_v39(x, z, radio, alto) + 0.04
@@ -5984,7 +6176,7 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	raiz.add_child(vt)
 	var vc = MultiMeshInstance3D.new()
 	vc.multimesh = copas
-	vc.material_override = obtener_material_visual(Color("#477d45"))
+	vc.material_override = crear_material_hojas(Color("#477d45"))
 	raiz.add_child(vc)
 	if con_cascada:
 		crear_cascada_v39(raiz, radio, alto)
