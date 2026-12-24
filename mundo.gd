@@ -3773,52 +3773,34 @@ func crear_dedo_articulado(padre: Node3D, posicion: Vector3,
 	var dedo = Node3D.new()
 	padre.add_child(dedo)
 	dedo.position = posicion
-
-	# Dos falanges separadas por un nudillo para que el dedo pueda flexionarse.
-	esfera(dedo, Vector3(ancho, 0.043, largo * 0.58),
-		Vector3(0, 0, -largo * 0.28), piel)
-	esfera(dedo, Vector3(ancho * 0.91, 0.039, largo * 0.40),
-		Vector3(0, 0.002, -largo * 0.77), piel)
-	esfera(dedo, Vector3(0, 0, -largo * 0.58),
-		Vector3(ancho * 1.08, 0.044, ancho * 1.08), piel)
-	# Uña pequeña, apenas visible desde arriba.
-	esfera(dedo, Vector3(ancho * 0.56, 0.006, largo * 0.19),
-		Vector3(0, 0.023, -largo * 0.88), Color("#e4c3ad"))
+	# Posicion y escala: esfera(padre, posicion, tamano, color).
+	esfera(dedo, Vector3(0, 0, -largo * 0.28), Vector3(ancho, 0.043, largo * 0.58), piel)
+	esfera(dedo, Vector3(0, 0.002, -largo * 0.77), Vector3(ancho * 0.91, 0.039, largo * 0.40), piel)
+	esfera(dedo, Vector3(0, 0, -largo * 0.58), Vector3(ancho * 1.08, 0.044, ancho * 1.08), piel)
+	esfera(dedo, Vector3(0, 0.021, -largo * 0.88), Vector3(ancho * 0.56, 0.006, largo * 0.19), Color("#e4c3ad"))
 	return dedo
 
 
 func crear_mano_detallada(pivote: Node3D, derecha: bool):
 	var piel = Color("#c99b78")
 	var piel_clara = Color("#d6a487")
-
-	# Palma con volumen y nudillos; la mano apunta hacia el frente de la cámara.
-	esfera(pivote, Vector3(0.17, 0.075, 0.19),
-		Vector3(0, -0.005, -0.055), piel)
-	esfera(pivote, Vector3(0.125, 0.018, 0.085),
-		Vector3(0, 0.043, -0.065), piel_clara)
-
+	esfera(pivote, Vector3(0, -0.005, -0.055), Vector3(0.17, 0.075, 0.19), piel)
+	esfera(pivote, Vector3(0, 0.032, -0.065), Vector3(0.125, 0.018, 0.085), piel_clara)
 	var dedos = dedos_der_ref if derecha else dedos_izq_ref
 	dedos.clear()
 	var posiciones = [-0.057, -0.019, 0.019, 0.057]
 	var largos = [0.105, 0.128, 0.117, 0.098]
 	for i in range(4):
-		var dedo = crear_dedo_articulado(
-			pivote,
-			Vector3(posiciones[i], -0.005, -0.145),
-			largos[i], 0.031 if i < 3 else 0.028, piel)
+		var dedo = crear_dedo_articulado(pivote, Vector3(posiciones[i], -0.005, -0.145), largos[i], 0.031 if i < 3 else 0.028, piel)
 		dedos.append(dedo)
-
-	# Pulgar separado, orientado hacia el centro del cuerpo.
 	var pulgar = Node3D.new()
 	pivote.add_child(pulgar)
 	var lado_interior = 1.0 if not derecha else -1.0
 	pulgar.position = Vector3(lado_interior * 0.078, -0.002, -0.055)
 	pulgar.rotation.y = -lado_interior * 0.48
 	pulgar.rotation.z = -lado_interior * 0.18
-	esfera(pulgar, Vector3(0.047, 0.045, 0.075),
-		Vector3(0, 0, -0.035), piel)
-	esfera(pulgar, Vector3(0.041, 0.041, 0.060),
-		Vector3(0, 0.002, -0.090), piel_clara)
+	esfera(pulgar, Vector3(0, 0, -0.035), Vector3(0.047, 0.045, 0.075), piel)
+	esfera(pulgar, Vector3(0, 0.002, -0.090), Vector3(0.041, 0.041, 0.060), piel_clara)
 	if derecha:
 		pulgar_der_ref = pulgar
 	else:
@@ -4046,7 +4028,7 @@ func crear_jugador():
 	# Dos brazos en primera persona: mangas, antebrazos y manos.
 	brazo_izq_ref = Node3D.new()
 	camara.add_child(brazo_izq_ref)
-	brazo_izq_ref.position = Vector3(-0.42, -0.42, -0.78)
+	brazo_izq_ref.position = Vector3(-0.32, -0.32, -0.62)
 	esfera(brazo_izq_ref, Vector3(0, -0.05, 0.20), Vector3(0.23, 0.24, 0.34), Color("#40566c"))
 	esfera(brazo_izq_ref, Vector3(0, -0.04, 0.01), Vector3(0.17, 0.17, 0.27), Color("#40566c"))
 	esfera(brazo_izq_ref, Vector3(0, -0.04, -0.11), Vector3(0.17, 0.16, 0.08), Color("#35465b"))
@@ -4057,7 +4039,7 @@ func crear_jugador():
 
 	brazo_der_ref = Node3D.new()
 	camara.add_child(brazo_der_ref)
-	brazo_der_ref.position = Vector3(0.40, -0.43, -0.72)
+	brazo_der_ref.position = Vector3(0.32, -0.32, -0.62)
 	esfera(brazo_der_ref, Vector3(0, -0.05, 0.20), Vector3(0.23, 0.24, 0.34), Color("#40566c"))
 	esfera(brazo_der_ref, Vector3(0, -0.04, 0.01), Vector3(0.17, 0.17, 0.27), Color("#40566c"))
 	esfera(brazo_der_ref, Vector3(0, -0.04, -0.11), Vector3(0.17, 0.16, 0.08), Color("#35465b"))
@@ -5716,10 +5698,10 @@ func reaparecer():
 		camara.position = camara_posicion_reaparicion
 		camara.rotation = camara_rotacion_reaparicion
 	if brazo_izq_ref != null:
-		brazo_izq_ref.position = Vector3(-0.42, -0.42, -0.78)
+		brazo_izq_ref.position = Vector3(-0.32, -0.32, -0.62)
 		brazo_izq_ref.rotation = Vector3.ZERO
 	if brazo_der_ref != null:
-		brazo_der_ref.position = Vector3(0.40, -0.43, -0.72)
+		brazo_der_ref.position = Vector3(0.32, -0.32, -0.62)
 		brazo_der_ref.rotation = Vector3.ZERO
 	if mano_izq_ref != null:
 		mano_izq_ref.rotation = Vector3.ZERO
@@ -6082,7 +6064,7 @@ func _physics_process(delta):
 			balanceo_golpe = 0.0
 
 		if brazo_izq_ref != null and brazo_der_ref != null:
-			brazo_izq_ref.position.y = -0.42 + movimiento_y
+			brazo_izq_ref.position.y = -0.32 + movimiento_y
 			brazo_der_ref.position = Vector3(0.40, -0.43 - movimiento_y, -0.72) + preparacion
 			brazo_izq_ref.rotation = Vector3(0.08 * paso if moviendo else respiracion * 0.008, 0.015 * balanceo_lateral, 0.025 * paso if moviendo else 0.0)
 			brazo_der_ref.rotation = Vector3(-0.08 * paso if moviendo else respiracion * 0.01, -0.025 * balanceo_lateral, -0.02 * paso if moviendo else 0.0) + rotacion_golpe
