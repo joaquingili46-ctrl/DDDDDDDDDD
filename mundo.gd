@@ -1360,6 +1360,10 @@ func crear_mundo():
 		crear_animal(Vector3(rng.randf_range(-245, 245), 0,
 			rng.randf_range(-245, 245)))
 
+	# Manadas de vacas en la pradera central: fauna tranquila y reconocible.
+	for i in range(8):
+		crear_animal(Vector3(rng.randf_range(-92, 88), 0, rng.randf_range(-82, 86)), "Vaca")
+
 	# Dragones raros: se encuentran explorando, no aparecen cerca del refugio inicial.
 	crear_dragon(Vector3(-88, 0, -118), "Dragon de bosque", Color("#4d9b68"), 1.0)
 	crear_dragon(Vector3(138, 0, 78), "Dragon de fuego", Color("#c85b37"), 1.15)
@@ -5712,7 +5716,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	var tipo = tipo_forzado
 	if tipo == "":
 		var roll = randf()
-		tipo = "Ciervo" if roll < 0.22 else "Conejo" if roll < 0.39 else "Jabali" if roll < 0.55 else "Lobo" if roll < 0.69 else "Zorro" if roll < 0.83 else "Ave"
+		tipo = "Vaca" if roll < 0.10 else "Ciervo" if roll < 0.27 else "Conejo" if roll < 0.41 else "Jabali" if roll < 0.54 else "Lobo" if roll < 0.68 else "Zorro" if roll < 0.82 else "Ave"
 	animal.set_meta("tipo_animal", tipo)
 	animal.set_meta("rumbo", Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized())
 	animal.set_meta("cambio_rumbo", randf_range(1.0, 3.0))
@@ -5734,6 +5738,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		"Cabra montes": color_cuerpo = Color("#a49d8c")
 		"Cocodrilo": color_cuerpo = Color("#4c6b4b")
 		"Nutria": color_cuerpo = Color("#76513a")
+		"Vaca": color_cuerpo = Color("#e4dfd2")
 
 	if tipo == "Ciervo" or tipo == "Alce":
 		var grande = tipo == "Alce"
@@ -5750,6 +5755,35 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 				caja(animal, Vector3(0.10, 0.85, 0.10), Vector3(x, 2.05, -0.48), Color("#765b3d"))
 				caja(animal, Vector3(0.62, 0.10, 0.10), Vector3(x * 1.5, 2.42, -0.48), Color("#765b3d"))
 		esfera(animal, Vector3(0, 0.88 * escala, 0.58 * escala), Vector3(0.18, 0.24, 0.2) * escala, Color("#eee1c9"))
+	elif tipo == "Vaca":
+		# Silueta de vaca lechera: cuerpo robusto, pecho, cuello y cabeza separados.
+		esfera(animal, Vector3(0, 0.94, 0.05), Vector3(0.82, 0.82, 1.36), Color("#eee9df"))
+		esfera(animal, Vector3(0, 0.93, -0.54), Vector3(0.73, 0.77, 0.76), Color("#f0ebe0"))
+		esfera(animal, Vector3(0, 1.23, -0.72), Vector3(0.46, 0.69, 0.48), Color("#e8e4db"))
+		esfera(animal, Vector3(0, 1.62, -0.98), Vector3(0.43, 0.46, 0.48), Color("#eee9df"))
+		esfera(animal, Vector3(0, 1.43, -1.24), Vector3(0.34, 0.23, 0.22), Color("#d7a99a"))
+		esfera(animal, Vector3(0, 1.48, -1.36), Vector3(0.18, 0.075, 0.055), Color("#59413d"))
+		# Manchas oscuras grandes, colocadas sobre ambos flancos.
+		esfera(animal, Vector3(0.39, 1.08, -0.18), Vector3(0.11, 0.38, 0.40), Color("#302e2c"))
+		esfera(animal, Vector3(-0.39, 1.12, 0.28), Vector3(0.11, 0.33, 0.43), Color("#302e2c"))
+		esfera(animal, Vector3(0.18, 1.47, 0.45), Vector3(0.23, 0.11, 0.30), Color("#302e2c"))
+		# Orejas abiertas y cuernos cortos.
+		for lado in [-1.0, 1.0]:
+			esfera(animal, Vector3(lado * 0.40, 1.70, -0.88), Vector3(0.30, 0.10, 0.18), Color("#e1d7c7"))
+			crear_rama_visual(animal, Vector3(lado * 0.23, 1.91, -0.87), Vector3(lado * 0.31, 2.12, -0.84), 0.055, Color("#c9b995"))
+			esfera(animal, Vector3(lado * 0.20, 1.69, -1.31), Vector3(0.06, 0.07, 0.035), Color("#efe1c9"))
+			esfera(animal, Vector3(lado * 0.20, 1.69, -1.35), Vector3(0.027, 0.038, 0.022), Color("#201c1b"))
+		# Patas fuertes con pezuñas oscuras.
+		for x_pata in [-0.32, 0.32]:
+			for z_pata in [-0.47, 0.48]:
+				crear_cilindro_visual(animal, Vector3(x_pata, 0.39, z_pata), 0.095, 0.125, 0.68, Color("#e0d9ce"), 12)
+				caja(animal, Vector3(0.22, 0.18, 0.25), Vector3(x_pata, 0.105, z_pata - 0.025), Color("#38322e"))
+		# Ubre y cola larga con mechón.
+		esfera(animal, Vector3(0, 0.50, 0.49), Vector3(0.30, 0.25, 0.34), Color("#d39c91"))
+		for x_teta in [-0.13, 0.13]:
+			crear_rama_visual(animal, Vector3(x_teta, 0.43, 0.54), Vector3(x_teta, 0.30, 0.58), 0.035, Color("#bd8279"))
+		crear_rama_visual(animal, Vector3(0, 1.05, 0.78), Vector3(0.03, 0.62, 1.22), 0.055, Color("#e0d9ce"))
+		esfera(animal, Vector3(0.03, 0.57, 1.27), Vector3(0.10, 0.13, 0.15), Color("#302e2c"))
 	elif tipo == "Oso":
 		esfera(animal, Vector3(0, 0.95, 0), Vector3(1.05, 1.05, 1.35), color_cuerpo)
 		esfera(animal, Vector3(0, 1.55, -0.62), Vector3(0.78, 0.72, 0.78), color_cuerpo.lightened(0.08))
@@ -5805,28 +5839,30 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		else:
 			esfera(animal, Vector3(0, 0.35, 0.48), Vector3(0.22, 0.2, 0.25), Color("#eee8dc"))
 
-	var altura_ojos = 1.2 if tipo in ["Ciervo", "Alce", "Oso"] else (0.95 if tipo in ["Cocodrilo", "Nutria"] else 0.75)
+	var altura_ojos = 1.58 if tipo == "Vaca" else (1.2 if tipo in ["Ciervo", "Alce", "Oso"] else (0.95 if tipo in ["Cocodrilo", "Nutria"] else 0.75))
 	for x in [-0.13, 0.13]:
-		esfera(animal, Vector3(x, altura_ojos, -0.62 if tipo != "Cocodrilo" else -1.38), Vector3(0.07, 0.07, 0.07), Color("#171717"))
+		esfera(animal, Vector3(x, altura_ojos, -1.30 if tipo == "Vaca" else (-0.62 if tipo != "Cocodrilo" else -1.38)), Vector3(0.07, 0.07, 0.07), Color("#171717"))
 
 	# Patas y cola con silueta más definida para las especies terrestres.
-	if tipo not in ["Cocodrilo", "Nutria", "Ave", "Buho"]:
+	if tipo not in ["Cocodrilo", "Nutria", "Ave", "Buho", "Vaca"]:
 		var color_patas = color_cuerpo.darkened(0.22)
 		var altura_pata = 0.40 if tipo != "Oso" else 0.48
 		for x_pata in [-0.22, 0.22]:
 			for z_pata in [-0.34, 0.36]:
 				crear_cilindro_visual(animal, Vector3(x_pata, altura_pata, z_pata), 0.075, 0.11, altura_pata * 1.65, color_patas, 8)
-		esfera(animal, Vector3(0, 0.72, 0.72), Vector3(0.18, 0.18, 0.42), color_patas)
+		if tipo != "Vaca":
+			esfera(animal, Vector3(0, 0.72, 0.72), Vector3(0.18, 0.18, 0.42), color_patas)
 	if tipo in ["Ciervo", "Alce", "Zorro", "Lobo"]:
 		for x_oreja in [-0.18, 0.18]:
 			esfera(animal, Vector3(x_oreja, 1.36 if tipo in ["Ciervo", "Alce"] else 1.0, -0.43), Vector3(0.13, 0.25, 0.12), color_cuerpo.darkened(0.08))
-	# V53: fauna, mercaderes, cabañas y agua renovados.
+	# V53: fauna ampliada con vacas y siluetas mas legibles.
 	detallar_animal_v49(animal, tipo, color_cuerpo)
+	detallar_animal_v53(animal, tipo, color_cuerpo)
 	var col = CollisionShape3D.new()
 	var shape = SphereShape3D.new()
-	shape.radius = 0.68 if tipo in ["Oso", "Alce"] else (0.62 if tipo == "Cocodrilo" else (0.48 if tipo in ["Jabali", "Lobo", "Zorro", "Cabra montes"] else 0.36))
+	shape.radius = 0.74 if tipo == "Vaca" else (0.68 if tipo in ["Oso", "Alce"] else (0.62 if tipo == "Cocodrilo" else (0.48 if tipo in ["Jabali", "Lobo", "Zorro", "Cabra montes"] else 0.36)))
 	col.shape = shape
-	col.position.y = 0.65 if tipo not in ["Cocodrilo", "Nutria"] else 0.35
+	col.position.y = 0.86 if tipo == "Vaca" else (0.65 if tipo not in ["Cocodrilo", "Nutria"] else 0.35)
 	animal.add_child(col)
 	animales.append(animal)
 	registrar_culling_visual(animal, 210.0)
@@ -5872,6 +5908,51 @@ func detallar_animal_v49(a: Node3D, tipo: String, c: Color):
 		esfera(a, Vector3(0, 0.74, -0.65), Vector3(0.18, 0.28, 0.18), c.darkened(0.18))
 	elif tipo == "Nutria":
 		esfera(a, Vector3(0, 0.58, -0.88), Vector3(0.30, 0.19, 0.25), Color("#c4a88b"))
+
+
+func detallar_animal_v53(a: Node3D, tipo: String, c: Color):
+	# Rasgos de cara, pelaje y extremidades que separan visualmente las especies.
+	match tipo:
+		"Lobo":
+			esfera(a, Vector3(0, 0.78, -0.76), Vector3(0.30, 0.20, 0.42), c.lightened(0.28))
+			esfera(a, Vector3(0, 0.82, -1.00), Vector3(0.16, 0.12, 0.14), Color("#252321"))
+			esfera(a, Vector3(0, 0.52, 0.10), Vector3(0.48, 0.38, 0.68), c.lightened(0.16))
+			for lado in [-1.0, 1.0]:
+				esfera(a, Vector3(lado * 0.19, 1.20, -0.43), Vector3(0.15, 0.25, 0.12), c.darkened(0.15))
+				esfera(a, Vector3(lado * 0.14, 0.91, -0.69), Vector3(0.045, 0.06, 0.035), Color("#d2b56b"))
+			crear_rama_visual(a, Vector3(0, 0.68, 0.70), Vector3(0, 0.48, 1.20), 0.13, c.darkened(0.06))
+			esfera(a, Vector3(0, 0.45, 1.28), Vector3(0.16, 0.14, 0.22), Color("#d8d2c5"))
+		"Zorro":
+			esfera(a, Vector3(0, 0.78, -0.76), Vector3(0.23, 0.18, 0.40), Color("#d8c5a7"))
+			esfera(a, Vector3(0, 0.82, -1.00), Vector3(0.11, 0.09, 0.10), Color("#292321"))
+			esfera(a, Vector3(0, 0.51, 0.88), Vector3(0.27, 0.31, 0.76), c.lightened(0.06))
+			esfera(a, Vector3(0, 0.51, 1.39), Vector3(0.20, 0.22, 0.27), Color("#ece2d3"))
+			for lado in [-1.0, 1.0]:
+				esfera(a, Vector3(lado * 0.18, 1.22, -0.40), Vector3(0.13, 0.30, 0.11), c.darkened(0.12))
+				esfera(a, Vector3(lado * 0.13, 0.85, -0.66), Vector3(0.035, 0.045, 0.025), Color("#d7bd73"))
+		"Conejo":
+			esfera(a, Vector3(0, 0.70, -0.60), Vector3(0.17, 0.15, 0.17), Color("#e4d9c9"))
+			esfera(a, Vector3(0, 0.73, -0.75), Vector3(0.055, 0.045, 0.04), Color("#bd7779"))
+			esfera(a, Vector3(0, 0.38, 0.38), Vector3(0.20, 0.19, 0.20), Color("#eee7dc"))
+			for lado in [-1.0, 1.0]:
+				esfera(a, Vector3(lado * 0.13, 1.02, -0.40), Vector3(0.10, 0.36, 0.085), c.lightened(0.08))
+				esfera(a, Vector3(lado * 0.13, 1.02, -0.485), Vector3(0.045, 0.27, 0.025), Color("#c68c8b"))
+				esfera(a, Vector3(lado * 0.19, 0.23, -0.26), Vector3(0.16, 0.10, 0.23), c.lightened(0.12))
+				crear_rama_visual(a, Vector3(lado * 0.07, 0.72, -0.73), Vector3(lado * 0.26, 0.75, -0.76), 0.009, Color("#d8cfc0"))
+		"Jabali":
+			for lado in [-1.0, 1.0]:
+				crear_rama_visual(a, Vector3(lado * 0.20, 0.49, -0.77), Vector3(lado * 0.30, 0.70, -0.86), 0.045, Color("#e7d9b9"))
+				esfera(a, Vector3(lado * 0.15, 0.83, -0.54), Vector3(0.045, 0.05, 0.035), Color("#d8bd72"))
+		"Ciervo", "Alce":
+			esfera(a, Vector3(0, 0.98, -0.94), Vector3(0.16, 0.12, 0.16), Color("#33251d"))
+			esfera(a, Vector3(0, 0.62, -0.26), Vector3(0.30, 0.30, 0.38), Color("#d7c5a5"))
+		"Vaca":
+			pass
+		"Ave", "Buho":
+			for lado in [-1.0, 1.0]:
+				esfera(a, Vector3(lado * 0.25, 0.64, 0.10), Vector3(0.24, 0.11, 0.36), c.lightened(0.14))
+		"Oso":
+			esfera(a, Vector3(0, 1.42, -1.18), Vector3(0.15, 0.12, 0.12), Color("#26201d"))
 
 
 func detallar_enemigo_v49(a: Node3D, jefe: bool, guardian: bool):
@@ -6520,7 +6601,7 @@ func _physics_process(delta):
 			var tipo_animal = str(animal.get_meta("tipo_animal", "Ciervo"))
 			var rumbo: Vector3 = animal.get_meta("rumbo", Vector3.FORWARD)
 			var cambio = float(animal.get_meta("cambio_rumbo", 1.0)) - delta_ia
-			var velocidad_animal = 2.8 if tipo_animal in ["Ciervo", "Alce"] else (2.1 if tipo_animal == "Jabali" else (3.4 if tipo_animal in ["Zorro", "Nutria"] else (4.8 if tipo_animal in ["Ave", "Buho"] else 2.5)))
+			var velocidad_animal = 1.35 if tipo_animal == "Vaca" else (2.8 if tipo_animal in ["Ciervo", "Alce"] else (2.1 if tipo_animal == "Jabali" else (3.4 if tipo_animal in ["Zorro", "Nutria"] else (4.8 if tipo_animal in ["Ave", "Buho"] else 2.5))))
 			var depredador = tipo_animal in ["Lobo", "Jabali", "Oso", "Cocodrilo"]
 			var puede_perseguir = (not nadando or tipo_animal == "Cocodrilo") and distancia < (15.0 if tipo_animal == "Oso" else 12.0)
 			if tipo_animal == "Alce" and distancia < 4.0:
