@@ -3586,6 +3586,14 @@ func crear_arbol(pos: Vector3, variedad: int = -1):
 
 	var tronco_visual = crear_cilindro_visual(arbol, Vector3(0, altura_tronco * 0.5, 0), radio_tronco * 0.78, radio_tronco, altura_tronco, color_tronco, 12)
 	tronco_visual.material_override = crear_material_corteza(color_tronco)
+	# V47: nudos de corteza y pequeños brotes, solo en calidad media/alta.
+	if calidad_grafica >= 1:
+		for j in range(3):
+			var angulo_nudo = float(j) * 2.094 + pos.x * 0.13
+			var radial_nudo = Vector3(cos(angulo_nudo), 0, sin(angulo_nudo))
+			var centro_nudo = radial_nudo * radio_tronco * 0.90 + Vector3(0, altura_tronco * (0.22 + float(j) * 0.19), 0)
+			var nudo = esfera(arbol, centro_nudo, Vector3(0.13, 0.20, 0.13), color_tronco.darkened(0.18))
+			nudo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Raíces visibles alrededor del tronco.
 	for angulo_raiz in [0.0, 2.1, 4.2]:
 		var inicio_raiz = Vector3(0, 0.20, 0)
@@ -6144,8 +6152,10 @@ func _physics_process(delta):
 			ganar_xp(30)
 			mostrar_aviso("¡Sobreviviste a la noche!")
 
-		luz.light_energy = 0.12 if noche else 1.18
-		luz.light_color = Color("#8097dc") if noche else Color("#fff0d8")
+		# Transición gradual de iluminación para evitar el salto brusco día/noche.
+		var transicion_luz_v47 = 1.0 - exp(-delta * 1.8)
+		luz.light_energy = lerpf(luz.light_energy, 0.12 if noche else 1.18, transicion_luz_v47)
+		luz.light_color = luz.light_color.lerp(Color("#8097dc") if noche else Color("#fff0d8"), transicion_luz_v47)
 		if material_cielo_visual != null:
 			material_cielo_visual.sky_top_color = Color("#080f25") if noche else Color("#3976a4")
 			material_cielo_visual.sky_horizon_color = Color("#27334f") if noche else Color("#b9d9e8")
