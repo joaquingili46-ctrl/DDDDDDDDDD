@@ -2197,6 +2197,10 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		col_roca.rotation = roca.rotation
 		col_roca.scale = tam_roca
 		montana.add_child(col_roca)
+	# Picos facetados superpuestos: rompen la forma de esfera y crean crestas.
+	crear_pico_montana_v53(montana, Vector3(0, alto * 0.40, 0), ancho * 0.78, alto * 1.22, piedra_base.darkened(0.04))
+	crear_pico_montana_v53(montana, Vector3(-ancho * 0.42, alto * 0.24, ancho * 0.24), ancho * 0.43, alto * 0.82, piedra_base.lightened(0.08))
+	crear_pico_montana_v53(montana, Vector3(ancho * 0.40, alto * 0.22, -ancho * 0.28), ancho * 0.38, alto * 0.70, piedra_base.darkened(0.10))
 	# Cumbres claras en las montañas altas para reconocer la tundra desde lejos.
 	if alto >= 15.0:
 		var nieve = esfera(montana, Vector3(0, alto * 1.38, 0), Vector3(ancho * 0.54, alto * 0.30, ancho * 0.54), Color("#d8e3df"))
@@ -2210,6 +2214,23 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	montana.add_child(col)
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
+
+
+func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
+	var visual = MeshInstance3D.new()
+	var pico = CylinderMesh.new()
+	pico.top_radius = 0.015
+	pico.bottom_radius = radio
+	pico.height = alto
+	pico.radial_segments = 9
+	pico.rings = 3
+	visual.mesh = pico
+	visual.material_override = crear_material_roca(color)
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(visual)
+	visual.position = centro + Vector3(0, alto * 0.5, 0)
+	visual.rotation.y = randf_range(-0.22, 0.22)
+	return visual
 
 
 func crear_lago(pos: Vector3, tamano: Vector2):
@@ -3576,6 +3597,28 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 		for z in range(-24, 25, 4):
 			caja(muro, Vector3(1.7, 1.0, 1.25), Vector3(x, 8.3, float(z)), piedra_clara)
 
+	# Tejados cónicos oscuros sobre los torreones, con remate metálico.
+	for x in [-32.0, 32.0]:
+		for z in [-28.0, 28.0]:
+			var techo_torre = MeshInstance3D.new()
+			var cono_torre = CylinderMesh.new()
+			cono_torre.top_radius = 0.02
+			cono_torre.bottom_radius = 4.55
+			cono_torre.height = 4.8
+			cono_torre.radial_segments = 12
+			techo_torre.mesh = cono_torre
+			techo_torre.material_override = obtener_material_visual(Color("#45454b"), 0.82)
+			muro.add_child(techo_torre)
+			techo_torre.position = Vector3(x, 18.2, z)
+			esfera(muro, Vector3(x, 20.7, z), Vector3(0.18, 0.28, 0.18), Color("#c5a15b"))
+	# Portón de madera gruesa, en dos hojas, con bandas de hierro y clavos.
+	for lado in [-1.0, 1.0]:
+		var hoja = caja(muro, Vector3(5.8, 7.0, 0.30), Vector3(lado * 3.05, 3.55, 28.45), Color("#5b3d2b"))
+		hoja.rotation.y = -lado * 0.16
+		for y in [1.0, 3.4, 5.8]:
+			caja(muro, Vector3(5.65, 0.16, 0.38), Vector3(lado * 3.05, y, 28.42), Color("#777b7d"))
+		for x_local in [-1.8, 0.0, 1.8]:
+			esfera(muro, Vector3(lado * 3.05 + x_local, 1.8, 28.22), Vector3(0.075, 0.075, 0.06), Color("#c6a15d"))
 	# Pilares del portón y arco superior: la entrada se reconoce desde lejos.
 	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(-7.5, 5.0, 28.0), piedra_clara, true)
 	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(7.5, 5.0, 28.0), piedra_clara, true)
@@ -5774,10 +5817,22 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 			esfera(animal, Vector3(lado * 0.20, 1.69, -1.31), Vector3(0.06, 0.07, 0.035), Color("#efe1c9"))
 			esfera(animal, Vector3(lado * 0.20, 1.69, -1.35), Vector3(0.027, 0.038, 0.022), Color("#201c1b"))
 		# Patas fuertes con pezuñas oscuras.
+		var patas_v53: Array[Node3D] = []
 		for x_pata in [-0.32, 0.32]:
 			for z_pata in [-0.47, 0.48]:
-				crear_cilindro_visual(animal, Vector3(x_pata, 0.39, z_pata), 0.095, 0.125, 0.68, Color("#e0d9ce"), 12)
-				caja(animal, Vector3(0.22, 0.18, 0.25), Vector3(x_pata, 0.105, z_pata - 0.025), Color("#38322e"))
+				var pata = Node3D.new()
+				pata.position = Vector3(x_pata, 0.70, z_pata)
+				animal.add_child(pata)
+				crear_cilindro_visual(pata, Vector3(0, -0.31, 0), 0.095, 0.125, 0.62, Color("#e0d9ce"), 12)
+				caja(pata, Vector3(0.22, 0.18, 0.25), Vector3(0, -0.62, -0.025), Color("#38322e"))
+				patas_v53.append(pata)
+		animal.set_meta("patas_v53", patas_v53)
+		var cola_v53 = Node3D.new()
+		cola_v53.position = Vector3(0, 1.02, 0.78)
+		animal.add_child(cola_v53)
+		crear_rama_visual(cola_v53, Vector3.ZERO, Vector3(0.03, -0.40, 0.36), 0.05, Color("#e0d9ce"))
+		esfera(cola_v53, Vector3(0.03, -0.44, 0.39), Vector3(0.09, 0.14, 0.13), Color("#302e2c"))
+		animal.set_meta("cola_v53", cola_v53)
 		# Ubre y cola larga con mechón.
 		esfera(animal, Vector3(0, 0.50, 0.49), Vector3(0.30, 0.25, 0.34), Color("#d39c91"))
 		for x_teta in [-0.13, 0.13]:
@@ -5840,8 +5895,9 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 			esfera(animal, Vector3(0, 0.35, 0.48), Vector3(0.22, 0.2, 0.25), Color("#eee8dc"))
 
 	var altura_ojos = 1.58 if tipo == "Vaca" else (1.2 if tipo in ["Ciervo", "Alce", "Oso"] else (0.95 if tipo in ["Cocodrilo", "Nutria"] else 0.75))
-	for x in [-0.13, 0.13]:
-		esfera(animal, Vector3(x, altura_ojos, -1.30 if tipo == "Vaca" else (-0.62 if tipo != "Cocodrilo" else -1.38)), Vector3(0.07, 0.07, 0.07), Color("#171717"))
+	if tipo != "Vaca":
+		for x in [-0.13, 0.13]:
+			esfera(animal, Vector3(x, altura_ojos, -0.62 if tipo != "Cocodrilo" else -1.38), Vector3(0.07, 0.07, 0.07), Color("#171717"))
 
 	# Patas y cola con silueta más definida para las especies terrestres.
 	if tipo not in ["Cocodrilo", "Nutria", "Ave", "Buho", "Vaca"]:
@@ -5855,7 +5911,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	if tipo in ["Ciervo", "Alce", "Zorro", "Lobo"]:
 		for x_oreja in [-0.18, 0.18]:
 			esfera(animal, Vector3(x_oreja, 1.36 if tipo in ["Ciervo", "Alce"] else 1.0, -0.43), Vector3(0.13, 0.25, 0.12), color_cuerpo.darkened(0.08))
-	# V53: fauna ampliada con vacas y siluetas mas legibles.
+	# V53: mundo renovado con picos, castillo y fauna animada.
 	detallar_animal_v49(animal, tipo, color_cuerpo)
 	detallar_animal_v53(animal, tipo, color_cuerpo)
 	var col = CollisionShape3D.new()
@@ -5969,6 +6025,23 @@ func detallar_enemigo_v49(a: Node3D, jefe: bool, guardian: bool):
 		crear_rama_visual(a, Vector3(lado * 0.22, 1.95, 0), Vector3(lado * 0.39, 2.32, 0.06), 0.075, borde)
 	esfera(a, Vector3(0, 1.18, -0.34), Vector3(0.40, 0.43, 0.12), borde)
 	esfera(a, Vector3(0, 1.22, -0.42), Vector3(0.15, 0.19, 0.08), brillo)
+	# Armadura en capas y arma reconocible: hombros, brazales, escudo y hoja.
+	for lado in [-1.0, 1.0]:
+		esfera(a, Vector3(lado * 0.43, 1.46, -0.02), Vector3(0.34, 0.25, 0.34), borde)
+		caja(a, Vector3(0.18, 0.44, 0.12), Vector3(lado * 0.54, 0.98, -0.13), metal)
+		caja(a, Vector3(0.16, 0.18, 0.12), Vector3(lado * 0.23, 0.48, -0.20), borde)
+	# Capa corta sobre la espalda y una faja marcada.
+	caja(a, Vector3(0.68, 0.88, 0.10), Vector3(0, 1.22, 0.42), Color("#4a3446") if jefe else Color("#34313f"))
+	caja(a, Vector3(0.70, 0.13, 0.12), Vector3(0, 0.92, -0.10), brillo.darkened(0.10))
+	# Escudo en el lado izquierdo y espada en el derecho.
+	var escudo = esfera(a, Vector3(-0.72, 1.02, -0.19), Vector3(0.42, 0.58, 0.13), borde)
+	escudo.rotation.z = -0.12
+	crear_rama_visual(a, Vector3(0.59, 0.83, -0.14), Vector3(0.83, 1.75, -0.30), 0.055, metal)
+	crear_rama_visual(a, Vector3(0.83, 1.75, -0.30), Vector3(0.95, 2.02, -0.32), 0.105, Color("#d3d9de"))
+	if jefe:
+		for lado in [-1.0, 1.0]:
+			crear_rama_visual(a, Vector3(lado * 0.24, 2.45, -0.04), Vector3(lado * 0.47, 2.88, 0.08), 0.09, borde)
+			crear_rama_visual(a, Vector3(lado * 0.47, 2.88, 0.08), Vector3(lado * 0.56, 3.05, 0.10), 0.045, borde)
 
 
 func crear_monstruo():
@@ -6648,6 +6721,16 @@ func _physics_process(delta):
 			animal.position += rumbo * velocidad_animal * delta_ia
 			var fase = float(animal.get_meta("fase_movimiento", 0.0)) + delta_ia * (9.0 if distancia < 8.0 else 3.0)
 			animal.set_meta("fase_movimiento", fase)
+			var patas_moviles: Array = animal.get_meta("patas_v53", [])
+			for pata_i in range(patas_moviles.size()):
+				var pata_movible = patas_moviles[pata_i] as Node3D
+				if is_instance_valid(pata_movible):
+					var fase_pata = fase + (PI if pata_i == 1 or pata_i == 2 else 0.0)
+					pata_movible.rotation.x = sin(fase_pata) * (0.18 if distancia > 8.0 else 0.34)
+			var cola_vaca = animal.get_meta("cola_v53", null) as Node3D
+			if cola_vaca != null and is_instance_valid(cola_vaca):
+				cola_vaca.rotation.x = sin(fase * 0.55) * 0.13
+				cola_vaca.rotation.z = sin(fase * 0.8) * 0.10
 			var altura_anim = -0.16 if tipo_animal in ["Cocodrilo", "Nutria"] else 0.025
 			animal.position.y = altura_anim + abs(sin(fase)) * (0.07 if distancia < 8.0 else 0.02)
 
