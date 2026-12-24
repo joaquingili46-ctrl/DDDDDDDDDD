@@ -4032,6 +4032,9 @@ func crear_jugador():
 	esfera(brazo_izq_ref, Vector3(0, -0.05, 0.20), Vector3(0.23, 0.24, 0.34), Color("#40566c"))
 	esfera(brazo_izq_ref, Vector3(0, -0.04, 0.01), Vector3(0.17, 0.17, 0.27), Color("#40566c"))
 	esfera(brazo_izq_ref, Vector3(0, -0.04, -0.11), Vector3(0.17, 0.16, 0.08), Color("#35465b"))
+	# Costuras y borde del punio, visibles en primera persona.
+	esfera(brazo_izq_ref, Vector3(0, -0.04, -0.13), Vector3(0.175, 0.165, 0.025), Color("#60788b"))
+	esfera(brazo_izq_ref, Vector3(0, -0.04, -0.105), Vector3(0.175, 0.165, 0.014), Color("#26394a"))
 	mano_izq_ref = Node3D.new()
 	brazo_izq_ref.add_child(mano_izq_ref)
 	mano_izq_ref.position = Vector3(0, -0.03, -0.15)
@@ -4043,6 +4046,9 @@ func crear_jugador():
 	esfera(brazo_der_ref, Vector3(0, -0.05, 0.20), Vector3(0.23, 0.24, 0.34), Color("#40566c"))
 	esfera(brazo_der_ref, Vector3(0, -0.04, 0.01), Vector3(0.17, 0.17, 0.27), Color("#40566c"))
 	esfera(brazo_der_ref, Vector3(0, -0.04, -0.11), Vector3(0.17, 0.16, 0.08), Color("#35465b"))
+	# Costuras y borde del punio, visibles en primera persona.
+	esfera(brazo_der_ref, Vector3(0, -0.04, -0.13), Vector3(0.175, 0.165, 0.025), Color("#60788b"))
+	esfera(brazo_der_ref, Vector3(0, -0.04, -0.105), Vector3(0.175, 0.165, 0.014), Color("#26394a"))
 	mano_der_ref = Node3D.new()
 	brazo_der_ref.add_child(mano_der_ref)
 	mano_der_ref.position = Vector3(0, -0.02, -0.12)
