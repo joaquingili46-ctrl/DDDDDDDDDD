@@ -1634,6 +1634,7 @@ func obtener_malla_cobertura_bioma() -> ArrayMesh:
 		st.add_vertex(base_der)
 		st.add_vertex(punta)
 		st.add_vertex(base_izq)
+	st.generate_normals()
 	malla_cobertura_bioma = st.commit()
 	return malla_cobertura_bioma
 
@@ -1683,7 +1684,7 @@ func crear_cobertura_bioma(centro: Vector3, tam: Vector2, color: Color, semilla:
 		var mundo = Vector3(centro.x + local_x, 0.0, centro.z + local_z)
 		if Vector2(mundo.x, mundo.z).length() < 16.0 or esta_en_lago_o_rio(mundo):
 			# Se conserva la instancia, pero se escala a cero para no compactar el MultiMesh.
-			multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3(0, -1000, 0)))
+			multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(0.001, 0.001, 0.001)), Vector3(0, -1000, 0)))
 			continue
 		var escala = rng.randf_range(0.72, 1.32)
 		var base = Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * escala)
