@@ -898,11 +898,88 @@ void vertex() {
     posicion_corteza = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-    float veta = sin(posicion_corteza.y * 8.5 + sin(posicion_corteza.x * 3.2 + posicion_corteza.z * 2.7) * 1.4);
-    float variacion = smoothstep(-0.85, 0.85, veta);
-    vec3 color_madera = tono_base.rgb * mix(0.72, 1.12, variacion);
+    float veta_a = sin(posicion_corteza.y * 10.0 + sin(posicion_corteza.x * 4.1 + posicion_corteza.z * 3.2) * 1.8);
+    float veta_b = sin(posicion_corteza.y * 23.0 + posicion_corteza.x * 5.0);
+    float nudos = sin(length(posicion_corteza.xz) * 18.0 + posicion_corteza.y * 2.5);
+    float textura = veta_a * 0.55 + veta_b * 0.20 + nudos * 0.12;
+    float grietas = smoothstep(0.78, 0.96, abs(veta_b + veta_a * 0.35));
+    vec3 color_madera = tono_base.rgb * (0.88 + textura * 0.18 - grietas * 0.13);
     ALBEDO = color_madera;
-    ROUGHNESS = 0.96;
+    ROUGHNESS = 0.94;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("tono_base", color)
+	materiales_compartidos[clave] = material
+	return material
+
+
+
+func crear_material_hojas(color: Color) -> ShaderMaterial:
+	var clave = "hojas_textura_" + color.to_html(true)
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform vec4 tono_base : source_color = vec4(0.18, 0.38, 0.16, 1.0);
+varying vec3 posicion_hoja;
+float ruido_hoja(vec3 p) {
+	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+void vertex() {
+	posicion_hoja = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float manchas = ruido_hoja(floor(posicion_hoja * 3.2));
+	float detalle = ruido_hoja(floor(posicion_hoja * 13.0));
+	vec3 oscuro = tono_base.rgb * 0.72;
+	vec3 claro = tono_base.rgb * 1.24;
+	vec3 color = mix(oscuro, claro, manchas);
+	color *= 0.94 + detalle * 0.12;
+	ALBEDO = color;
+	ROUGHNESS = 0.91;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("tono_base", color)
+	materiales_compartidos[clave] = material
+	return material
+
+
+func crear_material_roca(color: Color) -> ShaderMaterial:
+	var clave = "roca_textura_" + color.to_html(true)
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform vec4 tono_base : source_color = vec4(0.40, 0.45, 0.47, 1.0);
+varying vec3 posicion_roca;
+float ruido_roca(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float n = dot(i, vec3(1.0, 57.0, 113.0));
+	float a = fract(sin(n) * 43758.5453);
+	float b = fract(sin(n + 1.0) * 43758.5453);
+	float c = fract(sin(n + 57.0) * 43758.5453);
+	float d = fract(sin(n + 58.0) * 43758.5453);
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void vertex() {
+	posicion_roca = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float manchas = ruido_roca(posicion_roca * 1.7);
+	float grano = ruido_roca(posicion_roca * 8.0);
+	float vetas = smoothstep(0.70, 0.88, ruido_roca(posicion_roca * vec3(2.0, 9.0, 2.0)));
+	vec3 color = tono_base.rgb * (0.76 + manchas * 0.34 + grano * 0.10);
+	color = mix(color, color * 0.62, vetas * 0.28);
+	ALBEDO = color;
+	ROUGHNESS = 0.97;
 }
 """
 	var material = ShaderMaterial.new()
@@ -1661,7 +1738,7 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	forma.rings = 6
 	var malla = MeshInstance3D.new()
 	malla.mesh = forma
-	malla.material_override = obtener_material_visual(piedra_base, 1.0)
+	malla.material_override = crear_material_roca(piedra_base)
 	malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	montana.add_child(malla)
 	malla.position.y = alto * 0.72
@@ -3045,7 +3122,7 @@ func crear_jefe(pos: Vector3, indice: int):
 func crear_cono_visual(padre: Node3D, pos: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
 	visual.mesh = obtener_malla_cilindro(0.02, radio, alto, 8)
-	visual.material_override = obtener_material_visual(color, 0.96)
+	visual.material_override = crear_material_hojas(color)
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visual.position = pos
 	padre.add_child(visual)
@@ -3061,7 +3138,8 @@ func crear_copa_arbol(padre: Node3D, centro: Vector3, radio: float, alto: float,
 		var altura = rng.randf_range(-alto * 0.12, alto * 0.18)
 		var escala = rng.randf_range(0.72, 1.08)
 		var tono = color.lerp(Color("#a1b66a"), rng.randf_range(0.0, 0.16))
-		esfera(padre, centro + Vector3(cos(angulo) * distancia, altura, sin(angulo) * distancia), Vector3(radio * 0.78, alto * 0.72, radio * 0.78) * escala, tono)
+		var hoja = esfera(padre, centro + Vector3(cos(angulo) * distancia, altura, sin(angulo) * distancia), Vector3(radio * 0.78, alto * 0.72, radio * 0.78) * escala, tono)
+		hoja.material_override = crear_material_hojas(tono)
 
 
 func crear_arbol(pos: Vector3, variedad: int = -1):
@@ -3167,10 +3245,12 @@ func crear_roca(pos: Vector3):
 	rng.seed = int(absf(pos.x * 151.0 + pos.z * 89.0))
 	var piedra = Color("#69737a")
 	var fragmento_principal = esfera(roca, Vector3(0, 0.43, 0), Vector3(1.30, 0.92, 1.24), piedra)
+	fragmento_principal.material_override = crear_material_roca(piedra)
 	fragmento_principal.rotation = Vector3(0.12, rng.randf_range(0.0, TAU), 0.08)
 	for i in range(2):
 		var lado = -1.0 if i == 0 else 1.0
 		var fragmento = esfera(roca, Vector3(lado * 0.47, 0.35, 0.18 * lado), Vector3(0.78, 0.72, 0.82), piedra.lightened(0.07 * float(i + 1)))
+		fragmento.material_override = crear_material_roca(piedra.lightened(0.07 * float(i + 1)))
 		fragmento.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.0, TAU), rng.randf_range(-0.2, 0.2))
 	if mineral_hierro:
 		for i in range(3):
@@ -5822,7 +5902,9 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	visual.material_override = crear_material_suelo()
 	raiz.add_child(visual)
 	var col = CollisionShape3D.new()
-	col.shape = malla.create_trimesh_shape()
+	# Una colisión convexa cerrada evita que el personaje atraviese la ladera
+	# por las caras traseras o por pequeñas discontinuidades de la malla.
+	col.shape = malla.create_convex_shape(true, false)
 	raiz.add_child(col)
 	# Vegetación ligera sobre la pendiente, sin generar decenas de cuerpos físicos.
 	var rng = RandomNumberGenerator.new()
