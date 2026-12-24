@@ -442,7 +442,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 37"
+			version.text = "VERSIÓN 39"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -5781,7 +5781,7 @@ func crear_paisajes_v39():
 	for p in candidatos:
 		var libre = true
 		for punto in objetos_mapa:
-			if Vector2(p.x - punto.x, p.z - punto.z).length() < 38.0:
+			if Vector2(p.x - punto.x, p.z - punto.z).length() < 20.0:
 				libre = false
 				break
 		if not libre or esta_en_lago_o_rio(p):
@@ -5807,7 +5807,7 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 			var b = Vector3(x + paso, altura_colina_v39(x + paso, z, radio, alto) + 0.035, z)
 			var c = Vector3(x, altura_colina_v39(x, z + paso, radio, alto) + 0.035, z + paso)
 			var d = Vector3(x + paso, altura_colina_v39(x + paso, z + paso, radio, alto) + 0.035, z + paso)
-			for vertice in [a, b, c, b, d, c]:
+			for vertice in [a, c, b, b, c, d]:
 				superficie.add_vertex(vertice)
 	superficie.generate_normals()
 	var malla = superficie.commit()
@@ -5886,6 +5886,7 @@ func crear_cascada_v39(padre: Node3D, radio: float, alto: float):
 	mat.roughness = 0.22
 	mat.metallic = 0.12
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	agua.material_override = mat
 	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	padre.add_child(agua)
