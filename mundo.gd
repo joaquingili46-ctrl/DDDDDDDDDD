@@ -1,6 +1,6 @@
 extends Node3D
 
-# V48: brazos 3D tubulares y golpe con fases suaves.
+# V49: rasgos de fauna y armaduras de enemigos.
 var mezcla_movimiento_v47: float = 0.0
 var mezcla_carrera_v47: float = 0.0
 
@@ -3241,6 +3241,7 @@ func crear_guardian_mina(pos: Vector3):
 	col.shape = forma
 	col.position.y = 1.0
 	guardian.add_child(col)
+	detallar_enemigo_v49(guardian, false, true)
 	enemigos.append(guardian)
 
 
@@ -3531,6 +3532,7 @@ func crear_jefe(pos: Vector3, indice: int):
 	col.shape = shape
 	col.position.y = 1.2
 	jefe.add_child(col)
+	detallar_enemigo_v49(jefe, true, false)
 	enemigos.append(jefe)
 
 
@@ -5575,6 +5577,8 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	if tipo in ["Ciervo", "Alce", "Zorro", "Lobo"]:
 		for x_oreja in [-0.18, 0.18]:
 			esfera(animal, Vector3(x_oreja, 1.36 if tipo in ["Ciervo", "Alce"] else 1.0, -0.43), Vector3(0.13, 0.25, 0.12), color_cuerpo.darkened(0.08))
+	# V49: rasgos de silueta propios de cada especie.
+	detallar_animal_v49(animal, tipo, color_cuerpo)
 	var col = CollisionShape3D.new()
 	var shape = SphereShape3D.new()
 	shape.radius = 0.68 if tipo in ["Oso", "Alce"] else (0.62 if tipo == "Cocodrilo" else (0.48 if tipo in ["Jabali", "Lobo", "Zorro", "Cabra montes"] else 0.36))
@@ -5583,6 +5587,64 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	animal.add_child(col)
 	animales.append(animal)
 	registrar_culling_visual(animal, 210.0)
+
+
+func detallar_animal_v49(a: Node3D, tipo: String, c: Color):
+	var oscuro = Color("#302a28")
+	if tipo in ["Ciervo", "Alce"]:
+		var k = 1.35 if tipo == "Alce" else 1.0
+		for lado in [-1.0, 1.0]:
+			var base = Vector3(lado * 0.18, 1.55, -0.48) * k
+			var punta = Vector3(lado * 0.43, 2.15, -0.35) * k
+			crear_rama_visual(a, base, punta, 0.055 * k, Color("#b69a70"))
+			for j in range(3):
+				var p = base.lerp(punta, 0.45 + j * 0.18)
+				crear_rama_visual(a, p, p + Vector3(lado * 0.17, 0.20, -0.10) * k, 0.032 * k, Color("#b69a70"))
+	elif tipo in ["Zorro", "Lobo"]:
+		var blanco = Color("#e0d2b9")
+		esfera(a, Vector3(0, 0.69, -0.68), Vector3(0.32, 0.25, 0.43), blanco)
+		esfera(a, Vector3(0, 0.72, -0.89), Vector3(0.17, 0.14, 0.13), oscuro)
+		var cola = esfera(a, Vector3(0, 0.60, 0.82), Vector3(0.28, 0.31, 0.70), c)
+		cola.rotation.x = -0.25
+		esfera(a, Vector3(0, 0.48, 1.10), Vector3(0.22, 0.23, 0.25), blanco)
+	elif tipo == "Jabali":
+		for lado in [-1.0, 1.0]:
+			crear_rama_visual(a, Vector3(lado * 0.18, 0.54, -0.83), Vector3(lado * 0.22, 0.72, -0.96), 0.055, Color("#e4d5ae"))
+		for j in range(4):
+			crear_cono_visual(a, Vector3(0, 0.95, -0.28 + j * 0.18), 0.09, 0.22, oscuro)
+	elif tipo == "Conejo":
+		esfera(a, Vector3(0, 0.48, 0.40), Vector3(0.22, 0.22, 0.22), Color("#e8dfce"))
+		for lado in [-1.0, 1.0]:
+			esfera(a, Vector3(lado * 0.19, 0.18, -0.18), Vector3(0.19, 0.15, 0.35), c)
+	elif tipo == "Cocodrilo":
+		for j in range(7):
+			crear_cono_visual(a, Vector3(0, 0.57, -0.48 + j * 0.22), 0.10, 0.18, c.darkened(0.22))
+	elif tipo == "Oso":
+		esfera(a, Vector3(0, 1.50, -1.16), Vector3(0.20, 0.15, 0.13), oscuro)
+	elif tipo in ["Ave", "Buho"]:
+		for lado in [-1.0, 1.0]:
+			esfera(a, Vector3(lado * 0.30, 0.68, 0.10), Vector3(0.24, 0.50, 0.48), c.darkened(0.20))
+		crear_cono_visual(a, Vector3(0, 0.96, -0.53), 0.10, 0.19, Color("#d3a24c"))
+	elif tipo == "Cabra montes":
+		esfera(a, Vector3(0, 0.74, -0.65), Vector3(0.18, 0.28, 0.18), c.darkened(0.18))
+	elif tipo == "Nutria":
+		esfera(a, Vector3(0, 0.58, -0.88), Vector3(0.30, 0.19, 0.25), Color("#c4a88b"))
+
+
+func detallar_enemigo_v49(a: Node3D, jefe: bool, guardian: bool):
+	var metal = Color("#50576a")
+	var borde = Color("#a68b58") if jefe else Color("#68647b")
+	var brillo = Color("#e6ac53") if jefe else Color("#bd73dd") if guardian else Color("#e84b50")
+	# Silueta humanoide: hombros, brazos, botas, casco y placas.
+	for lado in [-1.0, 1.0]:
+		esfera(a, Vector3(lado * 0.43, 1.40, 0), Vector3(0.43, 0.34, 0.48), borde)
+		crear_rama_visual(a, Vector3(lado * 0.46, 1.30, 0), Vector3(lado * 0.55, 0.78, -0.08), 0.16, metal)
+		esfera(a, Vector3(lado * 0.55, 0.70, -0.10), Vector3(0.24, 0.25, 0.24), metal)
+		crear_rama_visual(a, Vector3(lado * 0.22, 0.80, 0), Vector3(lado * 0.23, 0.20, 0), 0.16, metal)
+		esfera(a, Vector3(lado * 0.23, 0.14, -0.12), Vector3(0.30, 0.24, 0.48), metal)
+		crear_rama_visual(a, Vector3(lado * 0.22, 1.95, 0), Vector3(lado * 0.39, 2.32, 0.06), 0.075, borde)
+	esfera(a, Vector3(0, 1.18, -0.34), Vector3(0.40, 0.43, 0.12), borde)
+	esfera(a, Vector3(0, 1.22, -0.42), Vector3(0.15, 0.19, 0.08), brillo)
 
 
 func crear_monstruo():
@@ -5611,6 +5673,7 @@ func crear_monstruo():
 	col.shape = shape
 	col.position.y = 0.9
 	enemigo.add_child(col)
+	detallar_enemigo_v49(enemigo, false, false)
 	enemigos.append(enemigo)
 
 
