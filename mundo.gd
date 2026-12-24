@@ -335,7 +335,7 @@ func _ready():
 	crear_menu_principal()
 	get_viewport().size_changed.connect(actualizar_layout_resolucion)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | SPACE: flotar | SHIFT: acelerar | V: sonidos | B: música | H: fabricar | M: mapa | F3: FPS")
+	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | SPACE: flotar | SHIFT: acelerar | V: sonidos | B: música ambiental | H: fabricar | M: mapa | F3: FPS")
 
 
 func crear_menu_principal():
@@ -871,7 +871,7 @@ func generar_musica_ambiente_v53() -> AudioStreamWAV:
 		pad += sin(TAU * bajos[acorde] * 2.0 * t) * 0.009
 		var campana = sin(TAU * notas[indice_nota] * t) * envolvente * 0.045
 		campana += sin(TAU * notas[indice_nota] * 2.0 * t) * envolvente * 0.009
-		var fade = minf(1.0, t / 0.5, (duracion - t) / 0.5)
+		var fade = minf(1.0, minf(t / 0.5, (duracion - t) / 0.5))
 		var valor = clampi(int(round((pad + campana) * maxf(0.0, fade) * 32767.0)), -32768, 32767)
 		var entero = valor & 0xffff
 		datos[i * 2] = entero & 0xff
@@ -3445,7 +3445,42 @@ func crear_cabana(pos: Vector3, giro: float, indice: int):
 	# Pared frontal dividida para dejar una entrada abierta.
 	caja(paredes, Vector3(2.1, 2.5, 0.22), Vector3(-2.45, 1.35, 3.0), Color("#79583d"), true)
 	caja(paredes, Vector3(2.1, 2.5, 0.22), Vector3(2.45, 1.35, 3.0), Color("#79583d"), true)
-	caja(paredes, Vector3(7.5, 0.25, 6.5), Vector3(0, 2.75, 0), Color("#493a30"), true)
+	# Techo a dos aguas con vigas, tablones y tejas de madera.
+	caja(paredes, Vector3(7.5, 0.18, 6.5), Vector3(0, 2.70, 0), Color("#493a30"), true)
+	var faldon_izq = caja(cabana, Vector3(4.45, 0.22, 6.7), Vector3(-1.72, 3.48, 0), Color("#493a30"))
+	faldon_izq.rotation.z = 0.36
+	var faldon_der = caja(cabana, Vector3(4.45, 0.22, 6.7), Vector3(1.72, 3.48, 0), Color("#594231"))
+	faldon_der.rotation.z = -0.36
+	caja(cabana, Vector3(0.28, 0.30, 6.9), Vector3(0, 4.17, 0), Color("#765239"))
+	for z in [-2.65, -1.35, 0.0, 1.35, 2.65]:
+		crear_rama_visual(cabana, Vector3(-3.55, 2.83, z), Vector3(0, 4.08, z), 0.075, Color("#795638"))
+		crear_rama_visual(cabana, Vector3(0, 4.08, z), Vector3(3.55, 2.83, z), 0.075, Color("#795638"))
+	for lado in [-1.0, 1.0]:
+		for z in [-2.5, -1.25, 0.0, 1.25, 2.5]:
+			var teja = caja(cabana, Vector3(4.15, 0.045, 0.13), Vector3(lado * 1.72, 3.55, z), Color("#76523a"))
+			teja.rotation.z = -lado * 0.36
+	# Vigas verticales y marcos que dan profundidad a las paredes.
+	for x in [-3.35, 3.35]:
+		crear_rama_visual(cabana, Vector3(x, 0.18, -2.88), Vector3(x, 2.55, -2.88), 0.10, Color("#5c3e2b"))
+		crear_rama_visual(cabana, Vector3(x, 0.18, 2.88), Vector3(x, 2.55, 2.88), 0.10, Color("#5c3e2b"))
+	for z in [-2.75, 2.75]:
+		crear_rama_visual(cabana, Vector3(-3.3, 2.45, z), Vector3(3.3, 2.45, z), 0.08, Color("#5c3e2b"))
+	# Ventanas con vidrio oscuro y marcos gruesos.
+	for lado in [-1.0, 1.0]:
+		caja(cabana, Vector3(0.055, 0.90, 0.92), Vector3(lado * 3.39, 1.63, -0.75), Color("#293f46"))
+		for z in [-1.25, -0.25]:
+			caja(cabana, Vector3(0.12, 1.05, 0.10), Vector3(lado * 3.44, 1.63, z), Color("#b28a5a"))
+		caja(cabana, Vector3(0.12, 0.10, 1.08), Vector3(lado * 3.44, 1.63, -0.75), Color("#b28a5a"))
+	# Puerta entornada, bisagras y chimenea de piedra.
+	var puerta = caja(cabana, Vector3(1.05, 2.05, 0.12), Vector3(-1.82, 1.15, 3.10), Color("#543925"))
+	puerta.rotation.y = -0.42
+	esfera(cabana, Vector3(-2.28, 1.20, 3.02), Vector3(0.055, 0.055, 0.055), Color("#c5a05a"))
+	caja(cabana, Vector3(0.70, 1.70, 0.72), Vector3(2.55, 3.10, -2.30), Color("#5e5d59"))
+	caja(cabana, Vector3(0.88, 0.16, 0.88), Vector3(2.55, 4.00, -2.30), Color("#3d3d3b"))
+	# Leña apilada y un barril junto a la entrada.
+	for j in range(5):
+		crear_rama_visual(cabana, Vector3(-4.15, 0.16 + float(j % 2) * 0.16, 2.30 + float(j) * 0.12), Vector3(-3.60, 0.16 + float(j % 2) * 0.16, 2.30 + float(j) * 0.12), 0.075, Color("#8b5e3c"))
+	crear_cilindro_visual(cabana, Vector3(4.15, 0.43, 2.3), 0.28, 0.32, 0.82, Color("#795338"), 12)
 
 	# Cama interactiva: E permite dormir y adelantar hasta la mañana.
 	var cama = StaticBody3D.new()
@@ -5065,21 +5100,119 @@ func dormir():
 	actualizar_hud()
 
 
+func crear_personaje_vendedor_v53(padre: Node3D, ropa: Color, posicion: Vector3 = Vector3.ZERO):
+	# Comerciante humano completo: ropa por capas, rostro, manos, botas y accesorios.
+	var persona = Node3D.new()
+	persona.name = "NPC_Mercader"
+	persona.position = posicion
+	padre.add_child(persona)
+	var piel = Color("#c99772")
+	var sombra_piel = Color("#9c6e55")
+	var pantalon = Color("#3d4650")
+	var cuero = Color("#68442f")
+	var metal = Color("#c39b56")
+	# Piernas separadas y botas.
+	for lado in [-1.0, 1.0]:
+		crear_rama_visual(persona, Vector3(lado * 0.17, 0.82, 0.01), Vector3(lado * 0.18, 0.27, 0.02), 0.105, pantalon)
+		esfera(persona, Vector3(lado * 0.18, 0.14, -0.07), Vector3(0.17, 0.13, 0.29), cuero)
+	# Túnica, cuello y chaleco/apron frontal.
+	crear_cilindro_visual(persona, Vector3(0, 1.08, 0.015), 0.28, 0.39, 0.82, ropa, 16)
+	esfera(persona, Vector3(0, 1.39, 0.015), Vector3(0.43, 0.22, 0.38), ropa)
+	caja(persona, Vector3(0.43, 0.52, 0.055), Vector3(0, 1.04, -0.205), cuero)
+	caja(persona, Vector3(0.48, 0.075, 0.075), Vector3(0, 0.77, -0.22), metal)
+	caja(persona, Vector3(0.09, 0.09, 0.025), Vector3(0, 0.77, -0.265), Color("#60452f"))
+	# Brazos doblados hacia el mostrador y manos visibles.
+	for lado in [-1.0, 1.0]:
+		crear_rama_visual(persona, Vector3(lado * 0.31, 1.34, 0.0), Vector3(lado * 0.43, 1.05, -0.13), 0.105, ropa.darkened(0.06))
+		crear_rama_visual(persona, Vector3(lado * 0.43, 1.05, -0.13), Vector3(lado * 0.34, 0.91, -0.28), 0.075, piel)
+		esfera(persona, Vector3(lado * 0.34, 0.90, -0.29), Vector3(0.105, 0.09, 0.105), piel)
+	# Cuello y cabeza proporcionada.
+	crear_cilindro_visual(persona, Vector3(0, 1.48, 0), 0.10, 0.12, 0.20, piel, 12)
+	esfera(persona, Vector3(0, 1.75, -0.015), Vector3(0.30, 0.36, 0.29), piel)
+	# Orejas, nariz, ojos y cejas mirando hacia el frente (-Z).
+	for lado in [-1.0, 1.0]:
+		esfera(persona, Vector3(lado * 0.29, 1.75, -0.025), Vector3(0.075, 0.11, 0.075), piel)
+		esfera(persona, Vector3(lado * 0.105, 1.79, -0.265), Vector3(0.035, 0.045, 0.025), Color("#f0e7d2"))
+		esfera(persona, Vector3(lado * 0.105, 1.79, -0.286), Vector3(0.018, 0.025, 0.014), Color("#292321"))
+		crear_rama_visual(persona, Vector3(lado * 0.06, 1.86, -0.27), Vector3(lado * 0.16, 1.87, -0.25), 0.025, cuero)
+	esfera(persona, Vector3(0, 1.71, -0.30), Vector3(0.055, 0.065, 0.06), piel)
+	esfera(persona, Vector3(0, 1.55, -0.255), Vector3(0.20, 0.12, 0.09), sombra_piel)
+	# Pelo, barba corta y gorro de viajero.
+	esfera(persona, Vector3(0, 1.96, 0.015), Vector3(0.31, 0.14, 0.30), cuero.darkened(0.18))
+	crear_cilindro_visual(persona, Vector3(0, 2.00, 0), 0.16, 0.30, 0.13, metal, 14)
+	caja(persona, Vector3(0.48, 0.045, 0.34), Vector3(0, 1.93, -0.01), cuero)
+	# Costuras y bolsillos para que la ropa se lea como tela y cuero.
+	crear_rama_visual(persona, Vector3(-0.15, 1.25, -0.22), Vector3(0.15, 1.25, -0.22), 0.018, metal)
+	caja(persona, Vector3(0.15, 0.16, 0.04), Vector3(0.19, 1.03, -0.25), cuero.darkened(0.10))
+	return persona
+
+
+func crear_puesto_comerciante_v53(padre: Node3D, color_toldo: Color, texto: String):
+	# Puesto con mostrador, estructura de madera, toldo y mercadería visible.
+	var madera = Color("#68472f")
+	var tabla = Color("#91643c")
+	caja(padre, Vector3(3.25, 0.18, 1.18), Vector3(0, 0.92, -0.25), tabla, true)
+	for x in [-1.42, 1.42]:
+		for z in [-0.68, 0.18]:
+			caja(padre, Vector3(0.13, 0.95, 0.13), Vector3(x, 0.47, z), madera)
+		crear_rama_visual(padre, Vector3(x, 1.82, 0.15), Vector3(x, 2.65, -0.28), 0.075, madera)
+	caja(padre, Vector3(3.35, 0.16, 2.05), Vector3(0, 2.67, -0.08), color_toldo, false)
+	caja(padre, Vector3(3.35, 0.16, 0.15), Vector3(0, 2.55, -1.03), color_toldo.darkened(0.16))
+	for i in range(5):
+		var x = -1.25 + float(i) * 0.625
+		caja(padre, Vector3(0.54, 0.17, 0.045), Vector3(x, 2.50, -1.12), Color("#e6d6b2") if i % 2 == 0 else color_toldo)
+	# Cartel de madera legible, sin depender solo del texto flotante.
+	caja(padre, Vector3(1.85, 0.48, 0.12), Vector3(0, 3.04, -1.10), madera)
+	var letrero = Label3D.new()
+	letrero.text = texto
+	letrero.font_size = 30
+	letrero.position = Vector3(0, 3.04, -1.18)
+	letrero.modulate = Color("#f0d9a8")
+	letrero.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	padre.add_child(letrero)
+	# Cajones, frascos, frutas y una balanza sobre el mostrador.
+	caja(padre, Vector3(0.50, 0.42, 0.40), Vector3(-0.98, 1.20, -0.31), Color("#765033"))
+	caja(padre, Vector3(0.45, 0.36, 0.36), Vector3(0.95, 1.17, -0.34), Color("#a47747"))
+	for i in range(3):
+		var frasco = MeshInstance3D.new()
+		var vidrio = CylinderMesh.new()
+		vidrio.top_radius = 0.07
+		vidrio.bottom_radius = 0.09
+		vidrio.height = 0.25
+		vidrio.radial_segments = 12
+		frasco.mesh = vidrio
+		var mat_frasco = StandardMaterial3D.new()
+		mat_frasco.albedo_color = [Color("#7ba6a1"), Color("#bd8e58"), Color("#8296bd")][i]
+		mat_frasco.roughness = 0.28
+		mat_frasco.metallic = 0.05
+		frasco.material_override = mat_frasco
+		padre.add_child(frasco)
+		frasco.position = Vector3(-0.30 + float(i) * 0.28, 1.17, -0.37)
+		crear_cilindro_visual(padre, Vector3(-0.30 + float(i) * 0.28, 1.32, -0.37), 0.035, 0.035, 0.07, Color("#bda16e"), 10)
+	# Barril y saco lateral.
+	crear_cilindro_visual(padre, Vector3(1.95, 0.48, 0.25), 0.30, 0.34, 0.90, madera, 14)
+	for y in [0.22, 0.48, 0.74]:
+		crear_rama_visual(padre, Vector3(1.95, y, -0.06), Vector3(1.95, y, 0.56), 0.018, Color("#c49a62"))
+	esfera(padre, Vector3(-1.95, 0.38, 0.23), Vector3(0.39, 0.48, 0.38), Color("#a88b64"))
+	return null
+
+
 func crear_vendedor(pos: Vector3):
-	# Vendedor principal: conserva el sistema de mejoras por monedas.
+	# Mercader humano en un pequeño puesto de mejoras.
 	var vendedor = StaticBody3D.new()
+	vendedor.name = "Mercader_de_Mejoras"
 	vendedor.position = pos
 	vendedor.set_meta("vendedor", true)
 	add_child(vendedor)
-	caja(vendedor, Vector3(0.65, 1.1, 0.45), Vector3(0, 0.75, 0), Color("#426b9b"), true)
-	esfera(vendedor, Vector3(0, 1.5, 0), Vector3(0.5, 0.5, 0.5), Color("#c49b79"))
-	caja(vendedor, Vector3(1.1, 0.15, 0.8), Vector3(0, 1.8, 0), Color("#d3a24a"))
-	var cartel = Label3D.new()
-	cartel.text = "MEJORAS"
-	cartel.position.y = 2.2
-	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	cartel.modulate = Color("#ffd166")
-	vendedor.add_child(cartel)
+	var col = CollisionShape3D.new()
+	var forma = CapsuleShape3D.new()
+	forma.radius = 0.34
+	forma.height = 1.9
+	col.shape = forma
+	col.position = Vector3(0, 0.95, 0.55)
+	vendedor.add_child(col)
+	crear_puesto_comerciante_v53(vendedor, Color("#426b9b"), "MEJORAS")
+	crear_personaje_vendedor_v53(vendedor, Color("#426b9b"), Vector3(0, 0, 0.68))
 	vendedores.append(vendedor)
 	objetos_mapa.append(pos)
 
@@ -5099,7 +5232,10 @@ func crear_vendedor_isla(pos: Vector3, nombre: String, tipo: String, color: Colo
 	caja(vendedor, Vector3(2.8, 0.16, 1.7), Vector3(0, 2.35, 0), color, false)
 	for x in [-1.15, 1.15]:
 		caja(vendedor, Vector3(0.12, 2.3, 0.12), Vector3(x, 1.15, 0), Color("#62452f"), true)
-	esfera(vendedor, Vector3(0, 1.55, -0.18), Vector3(0.48, 0.55, 0.42), Color("#c49b79"))
+	crear_personaje_vendedor_v53(vendedor, color.darkened(0.12), Vector3(0, 0, 0.62))
+	caja(vendedor, Vector3(0.65, 0.40, 0.40), Vector3(-0.72, 1.08, -0.18), Color("#8d6740"))
+	for i in range(3):
+		crear_cilindro_visual(vendedor, Vector3(0.45 + float(i) * 0.22, 1.12, -0.23), 0.07, 0.08, 0.24, [Color("#8fb6a6"), Color("#c49a54"), Color("#879cc0")][i], 10)
 	var cartel = Label3D.new()
 	cartel.text = nombre + "\nORO PARA COMPRAR"
 	cartel.font_size = 26
