@@ -1,6 +1,6 @@
 extends Node3D
 
-# V49: rasgos de fauna y armaduras de enemigos.
+# V50: fauna, enemigos, cofres y torreones detallados.
 var mezcla_movimiento_v47: float = 0.0
 var mezcla_carrera_v47: float = 0.0
 
@@ -3188,6 +3188,15 @@ func crear_cofre_mina(pos: Vector3, botin: Dictionary):
 	caja(tapa, Vector3(1.30, 0.16, 0.98), Vector3(0, 0.02, 0.42), Color("#a77a43"))
 	for x_local in [-0.43, 0.43]:
 		caja(cofre, Vector3(0.09, 0.72, 0.08), Vector3(x_local, 0.38, -0.46), Color("#d2a94e"))
+	# V50: tapa arqueada y herrajes visibles.
+	for i in range(5):
+		var z = -0.30 + float(i) * 0.18
+		var y = 0.12 + 0.12 * sin(float(i) * PI / 4.0)
+		caja(tapa, Vector3(1.22, 0.12, 0.20), Vector3(0, y, 0.42 + z), Color("#875537"))
+		for x in [-0.43, 0.43]:
+			caja(tapa, Vector3(0.10, 0.14, 0.20), Vector3(x, y + 0.035, 0.42 + z), Color("#cba354"))
+	caja(cofre, Vector3(0.24, 0.28, 0.10), Vector3(0, 0.60, -0.49), Color("#d6af58"))
+	caja(cofre, Vector3(0.07, 0.10, 0.02), Vector3(0, 0.58, -0.55), Color("#44362c"))
 	var cartel = Label3D.new()
 	cartel.text = "TESORO OCULTO"
 	cartel.position = Vector3(0, 1.45, 0)
@@ -3447,6 +3456,18 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(-7.5, 5.0, 28.0), piedra_clara, true)
 	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(7.5, 5.0, 28.0), piedra_clara, true)
 	caja(muro, Vector3(17.5, 1.8, 2.0), Vector3(0, 10.2, 28.0), piedra_clara, true)
+
+	# V50: ventanas estrechas, cornisas y almenas de los torreones.
+	for x in [-32.0, 32.0]:
+		for z in [-28.0, 28.0]:
+			for h in [5.0, 10.0]:
+				caja(muro, Vector3(0.65, 2.1, 0.12), Vector3(x, h, z - 3.78), Color("#303b43"))
+				caja(muro, Vector3(0.65, 2.1, 0.12), Vector3(x, h, z + 3.78), Color("#303b43"))
+			for d in [-2.8, 0.0, 2.8]:
+				caja(muro, Vector3(1.0, 1.2, 1.0), Vector3(x + d, 16.7, z - 3.2), piedra_clara)
+				caja(muro, Vector3(1.0, 1.2, 1.0), Vector3(x + d, 16.7, z + 3.2), piedra_clara)
+				caja(muro, Vector3(1.0, 1.2, 1.0), Vector3(x - 3.2, 16.7, z + d), piedra_clara)
+				caja(muro, Vector3(1.0, 1.2, 1.0), Vector3(x + 3.2, 16.7, z + d), piedra_clara)
 
 	var suelo_castillo = StaticBody3D.new()
 	castillo.add_child(suelo_castillo)
