@@ -443,7 +443,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 44"
+			version.text = "VERSIÓN 45"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -3775,14 +3775,14 @@ func crear_dedo_articulado(padre: Node3D, posicion: Vector3,
 	dedo.position = posicion
 
 	# Dos falanges separadas por un nudillo para que el dedo pueda flexionarse.
-	caja(dedo, Vector3(ancho, 0.043, largo * 0.58),
+	esfera(dedo, Vector3(ancho, 0.043, largo * 0.58),
 		Vector3(0, 0, -largo * 0.28), piel)
-	caja(dedo, Vector3(ancho * 0.91, 0.039, largo * 0.40),
+	esfera(dedo, Vector3(ancho * 0.91, 0.039, largo * 0.40),
 		Vector3(0, 0.002, -largo * 0.77), piel)
 	esfera(dedo, Vector3(0, 0, -largo * 0.58),
 		Vector3(ancho * 1.08, 0.044, ancho * 1.08), piel)
 	# Uña pequeña, apenas visible desde arriba.
-	caja(dedo, Vector3(ancho * 0.56, 0.006, largo * 0.19),
+	esfera(dedo, Vector3(ancho * 0.56, 0.006, largo * 0.19),
 		Vector3(0, 0.023, -largo * 0.88), Color("#e4c3ad"))
 	return dedo
 
@@ -3792,9 +3792,9 @@ func crear_mano_detallada(pivote: Node3D, derecha: bool):
 	var piel_clara = Color("#d6a487")
 
 	# Palma con volumen y nudillos; la mano apunta hacia el frente de la cámara.
-	caja(pivote, Vector3(0.17, 0.075, 0.19),
+	esfera(pivote, Vector3(0.17, 0.075, 0.19),
 		Vector3(0, -0.005, -0.055), piel)
-	caja(pivote, Vector3(0.125, 0.018, 0.085),
+	esfera(pivote, Vector3(0.125, 0.018, 0.085),
 		Vector3(0, 0.043, -0.065), piel_clara)
 
 	var dedos = dedos_der_ref if derecha else dedos_izq_ref
@@ -3815,9 +3815,9 @@ func crear_mano_detallada(pivote: Node3D, derecha: bool):
 	pulgar.position = Vector3(lado_interior * 0.078, -0.002, -0.055)
 	pulgar.rotation.y = -lado_interior * 0.48
 	pulgar.rotation.z = -lado_interior * 0.18
-	caja(pulgar, Vector3(0.047, 0.045, 0.075),
+	esfera(pulgar, Vector3(0.047, 0.045, 0.075),
 		Vector3(0, 0, -0.035), piel)
-	caja(pulgar, Vector3(0.041, 0.041, 0.060),
+	esfera(pulgar, Vector3(0.041, 0.041, 0.060),
 		Vector3(0, 0.002, -0.090), piel_clara)
 	if derecha:
 		pulgar_der_ref = pulgar
@@ -4047,7 +4047,9 @@ func crear_jugador():
 	brazo_izq_ref = Node3D.new()
 	camara.add_child(brazo_izq_ref)
 	brazo_izq_ref.position = Vector3(-0.42, -0.42, -0.78)
-	caja(brazo_izq_ref, Vector3(0.19, 0.20, 0.43), Vector3(0, -0.06, 0.13), Color("#40566c"))
+	esfera(brazo_izq_ref, Vector3(0, -0.05, 0.20), Vector3(0.23, 0.24, 0.34), Color("#40566c"))
+	esfera(brazo_izq_ref, Vector3(0, -0.04, 0.01), Vector3(0.17, 0.17, 0.27), Color("#40566c"))
+	esfera(brazo_izq_ref, Vector3(0, -0.04, -0.11), Vector3(0.17, 0.16, 0.08), Color("#35465b"))
 	mano_izq_ref = Node3D.new()
 	brazo_izq_ref.add_child(mano_izq_ref)
 	mano_izq_ref.position = Vector3(0, -0.03, -0.15)
@@ -4056,7 +4058,9 @@ func crear_jugador():
 	brazo_der_ref = Node3D.new()
 	camara.add_child(brazo_der_ref)
 	brazo_der_ref.position = Vector3(0.40, -0.43, -0.72)
-	caja(brazo_der_ref, Vector3(0.19, 0.20, 0.40), Vector3(0, -0.05, 0.15), Color("#40566c"))
+	esfera(brazo_der_ref, Vector3(0, -0.05, 0.20), Vector3(0.23, 0.24, 0.34), Color("#40566c"))
+	esfera(brazo_der_ref, Vector3(0, -0.04, 0.01), Vector3(0.17, 0.17, 0.27), Color("#40566c"))
+	esfera(brazo_der_ref, Vector3(0, -0.04, -0.11), Vector3(0.17, 0.16, 0.08), Color("#35465b"))
 	mano_der_ref = Node3D.new()
 	brazo_der_ref.add_child(mano_der_ref)
 	mano_der_ref.position = Vector3(0, -0.02, -0.12)
@@ -4069,19 +4073,22 @@ func crear_jugador():
 	cuerpo_ref.position = Vector3(0, -0.02, 0.10)
 
 	# Torso: queda justo debajo de la cámara y ligeramente detrás de ella.
-	caja(cuerpo_ref, Vector3(0.54, 0.52, 0.28), Vector3(0, -0.02, 0.10), Color("#40566c"))
+	esfera(cuerpo_ref, Vector3(0, -0.01, 0.10), Vector3(0.60, 0.52, 0.31), Color("#40566c"))
+	esfera(cuerpo_ref, Vector3(0, -0.23, 0.10), Vector3(0.46, 0.31, 0.27), Color("#40566c"))
 	# Cintura y dos piernas. No se crea cabeza ni cuello.
-	caja(cuerpo_ref, Vector3(0.50, 0.16, 0.29), Vector3(0, -0.34, 0.10), Color("#35465b"))
+	esfera(cuerpo_ref, Vector3(0, -0.34, 0.10), Vector3(0.51, 0.22, 0.30), Color("#35465b"))
 	pierna_izq_ref = Node3D.new()
 	cuerpo_ref.add_child(pierna_izq_ref)
 	pierna_izq_ref.position = Vector3(-0.16, -0.42, 0.10)
-	caja(pierna_izq_ref, Vector3(0.21, 0.58, 0.25), Vector3(0, -0.26, 0), Color("#303d50"))
-	caja(pierna_izq_ref, Vector3(0.23, 0.14, 0.36), Vector3(0, -0.60, -0.11), Color("#252a32"))
+	esfera(pierna_izq_ref, Vector3(0, -0.17, 0), Vector3(0.23, 0.40, 0.26), Color("#303d50"))
+	esfera(pierna_izq_ref, Vector3(0, -0.43, 0), Vector3(0.18, 0.32, 0.21), Color("#303d50"))
+	esfera(pierna_izq_ref, Vector3(0, -0.60, -0.11), Vector3(0.23, 0.16, 0.36), Color("#252a32"))
 	pierna_der_ref = Node3D.new()
 	cuerpo_ref.add_child(pierna_der_ref)
 	pierna_der_ref.position = Vector3(0.16, -0.42, 0.10)
-	caja(pierna_der_ref, Vector3(0.21, 0.58, 0.25), Vector3(0, -0.26, 0), Color("#303d50"))
-	caja(pierna_der_ref, Vector3(0.23, 0.14, 0.36), Vector3(0, -0.60, -0.11), Color("#252a32"))
+	esfera(pierna_der_ref, Vector3(0, -0.17, 0), Vector3(0.23, 0.40, 0.26), Color("#303d50"))
+	esfera(pierna_der_ref, Vector3(0, -0.43, 0), Vector3(0.18, 0.32, 0.21), Color("#303d50"))
+	esfera(pierna_der_ref, Vector3(0, -0.60, -0.11), Vector3(0.23, 0.16, 0.36), Color("#252a32"))
 
 
 func crear_interfaz():
