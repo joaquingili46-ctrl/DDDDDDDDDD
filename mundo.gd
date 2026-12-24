@@ -1,5 +1,9 @@
 extends Node3D
 
+# V47: transiciones suaves de movimiento en primera persona.
+var mezcla_movimiento_v47: float = 0.0
+var mezcla_carrera_v47: float = 0.0
+
 # ECLIPSE FRONTIER - VERSION 44 | BIOMAS Y PAISAJES DE MUNDO ABIERTO
 
 var jugador: CharacterBody3D
@@ -6021,11 +6025,15 @@ func _physics_process(delta):
 			reloj_animacion = lerp(reloj_animacion, 0.0, delta * 5.0)
 		reloj_reposo += delta
 
-		var amplitud = 0.055 if corriendo else 0.032
+		# Mezcla progresiva para evitar saltos al empezar o dejar de caminar.
+		var suavizado_v47 = 1.0 - exp(-delta * 9.0)
+		mezcla_movimiento_v47 = lerpf(mezcla_movimiento_v47, 1.0 if moviendo else 0.0, suavizado_v47)
+		mezcla_carrera_v47 = lerpf(mezcla_carrera_v47, 1.0 if corriendo else 0.0, suavizado_v47)
+		var amplitud = lerpf(0.032, 0.055, mezcla_carrera_v47)
 		var paso = sin(reloj_animacion)
 		var respiracion = sin(reloj_reposo * 1.35)
 		var balanceo_lateral = cos(reloj_reposo * 0.75)
-		var movimiento_y = paso * amplitud if moviendo else respiracion * 0.006
+		var movimiento_y = lerpf(respiracion * 0.006, paso * amplitud, mezcla_movimiento_v47)
 
 		# La animación del golpe usa poses distintas: prepara, impacta y recupera.
 		var preparacion = Vector3.ZERO
@@ -6071,13 +6079,17 @@ func _physics_process(delta):
 
 		if brazo_izq_ref != null and brazo_der_ref != null:
 			brazo_izq_ref.position.y = -0.32 + movimiento_y
-			brazo_der_ref.position = Vector3(0.40, -0.43 - movimiento_y, -0.72) + preparacion
-			brazo_izq_ref.rotation = Vector3(0.08 * paso if moviendo else respiracion * 0.008, 0.015 * balanceo_lateral, 0.025 * paso if moviendo else 0.0)
-			brazo_der_ref.rotation = Vector3(-0.08 * paso if moviendo else respiracion * 0.01, -0.025 * balanceo_lateral, -0.02 * paso if moviendo else 0.0) + rotacion_golpe
+			brazo_der_ref.position = Vector3(0.32, -0.32 - movimiento_y, -0.62) + preparacion
+			var giro_izq = Vector3(lerpf(respiracion * 0.008, 0.08 * paso, mezcla_movimiento_v47), 0.015 * balanceo_lateral, 0.025 * paso * mezcla_movimiento_v47)
+			var giro_der = Vector3(lerpf(respiracion * 0.01, -0.08 * paso, mezcla_movimiento_v47), -0.025 * balanceo_lateral, -0.02 * paso * mezcla_movimiento_v47) + rotacion_golpe
+			brazo_izq_ref.rotation = brazo_izq_ref.rotation.lerp(giro_izq, suavizado_v47)
+			brazo_der_ref.rotation = brazo_der_ref.rotation.lerp(giro_der, suavizado_v47)
 
 		if mano_izq_ref != null and mano_der_ref != null:
-			mano_izq_ref.rotation = Vector3(0.10 * paso if moviendo else respiracion * 0.015, 0.035 * cos(reloj_animacion) if moviendo else balanceo_lateral * 0.012, 0.075 * paso if moviendo else 0.0)
-			mano_der_ref.rotation = Vector3(-0.12 * paso if moviendo else respiracion * 0.018, -0.04 * cos(reloj_animacion) if moviendo else -balanceo_lateral * 0.012, -0.07 * paso if moviendo else 0.0) + rotacion_muneca
+			var muneca_izq = Vector3(lerpf(respiracion * 0.015, 0.10 * paso, mezcla_movimiento_v47), 0.035 * cos(reloj_animacion) * mezcla_movimiento_v47, 0.075 * paso * mezcla_movimiento_v47)
+			var muneca_der = Vector3(lerpf(respiracion * 0.018, -0.12 * paso, mezcla_movimiento_v47), -0.04 * cos(reloj_animacion) * mezcla_movimiento_v47, -0.07 * paso * mezcla_movimiento_v47) + rotacion_muneca
+			mano_izq_ref.rotation = mano_izq_ref.rotation.lerp(muneca_izq, suavizado_v47)
+			mano_der_ref.rotation = mano_der_ref.rotation.lerp(muneca_der, suavizado_v47)
 
 		# Cada dedo acompaña el agarre: se cierran al impactar y aflojan al volver.
 		var cierre_dedos = 0.035 + (0.035 * abs(paso) if moviendo else 0.0) + balanceo_golpe * 0.30 + avance_golpe * 0.10
