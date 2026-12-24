@@ -935,18 +935,24 @@ void vertex() {
     posicion_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-    float manchas = ruido_suelo(posicion_mundo.xz * 0.025);
-    float detalle = ruido_suelo(posicion_mundo.xz * 0.19);
-    vec3 hierba_oscura = vec3(0.16, 0.27, 0.12);
-    vec3 hierba_clara = vec3(0.34, 0.43, 0.20);
-    vec3 color = mix(hierba_oscura, hierba_clara, smoothstep(0.22, 0.82, manchas));
-    color = mix(color, vec3(0.39, 0.42, 0.24), detalle * 0.16);
-    float grano = ruido_suelo(posicion_mundo.xz * 2.4);
+    // Capas de variación para evitar que el suelo parezca una única superficie plana.
+    float manchas = ruido_suelo(posicion_mundo.xz * 0.018);
+    float parches = ruido_suelo(posicion_mundo.xz * 0.075);
+    float detalle = ruido_suelo(posicion_mundo.xz * 0.24);
+    vec3 hierba_sombra = vec3(0.105, 0.185, 0.075);
+    vec3 hierba_media = vec3(0.205, 0.315, 0.115);
+    vec3 hierba_sol = vec3(0.34, 0.405, 0.17);
+    vec3 color = mix(hierba_sombra, hierba_media, smoothstep(0.18, 0.78, manchas));
+    color = mix(color, hierba_sol, smoothstep(0.48, 0.88, parches) * 0.48);
+    // Pequeñas zonas de tierra y vegetación seca mezcladas con la hierba.
+    float tierra = smoothstep(0.70, 0.91, detalle) * (0.35 + manchas * 0.65);
+    color = mix(color, vec3(0.30, 0.255, 0.145), tierra * 0.34);
+    float grano = ruido_suelo(posicion_mundo.xz * 2.8);
     float distancia = distance(CAMERA_POSITION_WORLD, posicion_mundo);
-    float detalle_cerca = 1.0 - smoothstep(18.0, 65.0, distancia);
-    color *= 1.0 + (grano - 0.5) * 0.22 * detalle_cerca;
+    float detalle_cerca = 1.0 - smoothstep(14.0, 58.0, distancia);
+    color *= 1.0 + (grano - 0.5) * 0.30 * detalle_cerca;
     ALBEDO = color;
-    ROUGHNESS = 0.94;
+    ROUGHNESS = 0.98;
 }
 """
 	var material = ShaderMaterial.new()
