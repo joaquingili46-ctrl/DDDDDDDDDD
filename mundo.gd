@@ -1,6 +1,6 @@
 extends Node3D
 
-# V51: detalles de dragones, fauna, enemigos y fortaleza.
+# V52: brazos de primera persona mas proporcionados y estilizados.
 var mezcla_movimiento_v47: float = 0.0
 var mezcla_carrera_v47: float = 0.0
 
@@ -3836,13 +3836,14 @@ func crear_brazo_v48(padre: Node3D, palma: Node3D, derecha: bool):
 	var tela = Color("#40566c")
 	var borde = Color("#293b50")
 	var costura = Color("#71899a")
-	tramo_brazo_v48(padre, Vector3(0, -0.045, 0.13), 0.42, 0.105, 0.145, tela)
-	tramo_brazo_v48(padre, Vector3(0, -0.035, -0.095), 0.13, 0.093, 0.108, borde)
-	tramo_brazo_v48(padre, Vector3(0, -0.035, -0.155), 0.018, 0.095, 0.095, costura)
-	# Panel lateral de tela, y dos detalles del puno.
+	# V52: mangas mas estilizadas; conservamos el tamano de las manos.
+	tramo_brazo_v48(padre, Vector3(0, -0.045, 0.11), 0.36, 0.080, 0.108, tela)
+	tramo_brazo_v48(padre, Vector3(0, -0.035, -0.095), 0.115, 0.071, 0.083, borde)
+	tramo_brazo_v48(padre, Vector3(0, -0.035, -0.145), 0.015, 0.074, 0.074, costura)
+	# Panel lateral mas fino y detalles discretos del puno.
 	var lado = 1.0 if derecha else -1.0
-	esfera(padre, Vector3(lado * 0.098, -0.025, 0.06), Vector3(0.018, 0.075, 0.25), Color("#506b81"))
-	esfera(padre, Vector3(lado * 0.083, 0.005, -0.095), Vector3(0.035, 0.025, 0.045), costura)
+	esfera(padre, Vector3(lado * 0.074, -0.025, 0.06), Vector3(0.014, 0.058, 0.21), Color("#506b81"))
+	esfera(padre, Vector3(lado * 0.065, 0.005, -0.095), Vector3(0.026, 0.019, 0.038), costura)
 	crear_mano_detallada(palma, derecha)
 
 func crear_dedo_articulado(padre: Node3D, posicion: Vector3,
