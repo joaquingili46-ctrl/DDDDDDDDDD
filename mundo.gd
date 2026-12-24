@@ -171,6 +171,8 @@ var zonas_lago: Array[Dictionary] = []
 var segmentos_rio: Array[Dictionary] = []
 var zonas_tierra_segura: Array[Dictionary] = []
 var audio_ambiente: AudioStreamPlayer
+var audio_musica_ambiente: AudioStreamPlayer
+var musica_ambiente_habilitada = true
 var sonidos_cache: Dictionary = {}
 var tipo_ambiente_actual = ""
 var sonido_habilitado = true
@@ -333,7 +335,7 @@ func _ready():
 	crear_menu_principal()
 	get_viewport().size_changed.connect(actualizar_layout_resolucion)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | SPACE: flotar | SHIFT: acelerar | V: sonido | H: fabricar | M: mapa | F3: FPS")
+	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | SPACE: flotar | SHIFT: acelerar | V: sonidos | B: música | H: fabricar | M: mapa | F3: FPS")
 
 
 func crear_menu_principal():
@@ -447,7 +449,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 46"
+			version.text = "VERSIÓN 53 — MUNDO RENOVADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -469,6 +471,13 @@ func mostrar_pagina_menu(pagina: String):
 			slider.custom_minimum_size = Vector2(340, 28)
 			contenido_menu_principal.add_child(slider)
 			slider.value_changed.connect(cambiar_volumen_general)
+
+			var check_musica = CheckButton.new()
+			check_musica.text = "Música ambiental suave"
+			check_musica.button_pressed = musica_ambiente_habilitada
+			check_musica.add_theme_font_size_override("font_size", 14)
+			contenido_menu_principal.add_child(check_musica)
+			check_musica.toggled.connect(cambiar_musica_ambiente)
 
 			var etiqueta_calidad = Label.new()
 			etiqueta_calidad.text = "CALIDAD GRÁFICA"
@@ -535,6 +544,8 @@ func iniciar_juego():
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if audio_ambiente != null:
 		audio_ambiente.stream_paused = false
+	if audio_musica_ambiente != null:
+		audio_musica_ambiente.stream_paused = false
 	mostrar_aviso("¡Bienvenido a Eclipse Frontier! Explorá, construí y sobreviví.")
 
 
@@ -629,6 +640,7 @@ func actualizar_layout_resolucion():
 func guardar_opciones():
 	var config = ConfigFile.new()
 	config.set_value("audio", "volumen_general", volumen_general)
+	config.set_value("audio", "musica_ambiente", musica_ambiente_habilitada)
 	config.set_value("video", "resolucion", resolucion_seleccionada)
 	config.set_value("video", "calidad_grafica", calidad_grafica)
 	config.set_value("video", "pantalla_completa", pantalla_completa)
@@ -730,6 +742,7 @@ func cargar_opciones():
 	var config = ConfigFile.new()
 	if config.load("user://eclipse_frontier_opciones.cfg") == OK:
 		volumen_general = clampf(float(config.get_value("audio", "volumen_general", 0.80)), 0.0, 1.0)
+		musica_ambiente_habilitada = bool(config.get_value("audio", "musica_ambiente", true))
 		var resolucion_guardada = config.get_value("video", "resolucion", Vector2i(1280, 720))
 		if typeof(resolucion_guardada) == TYPE_VECTOR2I and resoluciones_disponibles.has(resolucion_guardada):
 			resolucion_seleccionada = resolucion_guardada
@@ -744,6 +757,12 @@ func crear_audio_juego():
 	audio_ambiente.name = "AmbienteProcedural"
 	audio_ambiente.volume_db = -25.0
 	add_child(audio_ambiente)
+
+	audio_musica_ambiente = AudioStreamPlayer.new()
+	audio_musica_ambiente.name = "MusicaAmbienteOriginal"
+	audio_musica_ambiente.stream = generar_musica_ambiente_v53()
+	audio_musica_ambiente.volume_db = -29.0
+	add_child(audio_musica_ambiente)
 	aplicar_volumen_general()
 	tipo_ambiente_actual = ""
 	reloj_sonido_animales = randf_range(9.0, 16.0)
@@ -831,6 +850,54 @@ func generar_stream_sonido(tipo: String, duracion_s: float, en_bucle: bool = fal
 	return stream
 
 
+func generar_musica_ambiente_v53() -> AudioStreamWAV:
+	# Melodía ambiental original, lenta y suave; no requiere archivos externos.
+	var frecuencia = 22050
+	var duracion = 12.0
+	var muestras = int(frecuencia * duracion)
+	var datos = PackedByteArray()
+	datos.resize(muestras * 2)
+	var notas = [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 392.00,
+		261.63, 329.63, 392.00, 523.25, 293.66, 349.23, 440.00, 349.23]
+	var bajos = [130.81, 110.00, 87.31, 98.00]
+	for i in range(muestras):
+		var t = float(i) / float(frecuencia)
+		var acorde = int(floor(t / 3.0)) % bajos.size()
+		var local = fposmod(t, 0.75)
+		var indice_nota = int(floor(t / 0.75)) % notas.size()
+		var envolvente = exp(-local * 2.0)
+		var pad = sin(TAU * bajos[acorde] * t) * 0.035
+		pad += sin(TAU * bajos[acorde] * 1.5 * t) * 0.014
+		pad += sin(TAU * bajos[acorde] * 2.0 * t) * 0.009
+		var campana = sin(TAU * notas[indice_nota] * t) * envolvente * 0.045
+		campana += sin(TAU * notas[indice_nota] * 2.0 * t) * envolvente * 0.009
+		var fade = minf(1.0, t / 0.5, (duracion - t) / 0.5)
+		var valor = clampi(int(round((pad + campana) * maxf(0.0, fade) * 32767.0)), -32768, 32767)
+		var entero = valor & 0xffff
+		datos[i * 2] = entero & 0xff
+		datos[i * 2 + 1] = (entero >> 8) & 0xff
+	var stream = AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = frecuencia
+	stream.stereo = false
+	stream.data = datos
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = muestras
+	return stream
+
+
+func cambiar_musica_ambiente(activada: bool):
+	musica_ambiente_habilitada = activada
+	if audio_musica_ambiente != null:
+		if activada and sonido_habilitado:
+			if not audio_musica_ambiente.is_playing():
+				audio_musica_ambiente.play()
+		else:
+			audio_musica_ambiente.stop()
+	guardar_opciones()
+
+
 func obtener_sonido(tipo: String) -> AudioStreamWAV:
 	if not sonidos_cache.has(tipo):
 		var duracion_s = 3.2 if tipo.begins_with("ambiente_") else (0.62 if tipo == "sonido_arbol_caida" else 0.30)
@@ -855,7 +922,13 @@ func actualizar_audio_ambiente(delta: float):
 	if not sonido_habilitado:
 		if audio_ambiente.is_playing():
 			audio_ambiente.stop()
+		if audio_musica_ambiente != null and audio_musica_ambiente.is_playing():
+			audio_musica_ambiente.stop()
 		return
+	if audio_musica_ambiente != null and musica_ambiente_habilitada and not audio_musica_ambiente.is_playing():
+		audio_musica_ambiente.play()
+	elif audio_musica_ambiente != null and not musica_ambiente_habilitada and audio_musica_ambiente.is_playing():
+		audio_musica_ambiente.stop()
 	var nuevo_ambiente = "ambiente_bosque"
 	if jugador != null:
 		if esta_en_mar(jugador.global_position):
@@ -1108,10 +1181,9 @@ void fragment() {
     vec3 color = mix(agua_profunda.rgb, agua_superficie.rgb, 0.48 + ondas * 0.12);
     color += vec3(0.28, 0.38, 0.42) * reflejo * 0.16;
     ALBEDO = color;
-    METALLIC = 0.12;
-    ROUGHNESS = 0.16;
-    SPECULAR = 0.9;
-    ALPHA = 0.96;
+    METALLIC = 0.025;
+    ROUGHNESS = 0.28;
+    SPECULAR = 0.62;
 }
 """
 	var material = ShaderMaterial.new()
@@ -1171,8 +1243,8 @@ func esfera(padre: Node3D, pos: Vector3,
 		malla_esfera_compartida = SphereMesh.new()
 		malla_esfera_compartida.radius = 0.5
 		malla_esfera_compartida.height = 1.0
-		malla_esfera_compartida.radial_segments = 10
-		malla_esfera_compartida.rings = 6
+		malla_esfera_compartida.radial_segments = 16
+		malla_esfera_compartida.rings = 10
 	mesh.mesh = malla_esfera_compartida
 	mesh.material_override = obtener_material_visual(color)
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2144,10 +2216,10 @@ func crear_lago(pos: Vector3, tamano: Vector2):
 	plano.subdivide_depth = 28
 	agua.mesh = plano
 	if material_agua_lagos == null:
-		material_agua_lagos = crear_material_agua(Color("#16485c"), Color("#5aa1b1"), 0.075)
+		material_agua_lagos = crear_material_agua(Color("#10394d"), Color("#3f91a9"), 0.008)
 	agua.material_override = material_agua_lagos
 	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	agua.position = Vector3(pos.x, 0.045, pos.z)
+	agua.position = Vector3(pos.x, 0.072, pos.z)
 	agua.scale = Vector3(tamano.x, 1.0, tamano.y)
 	add_child(agua)
 	zonas_lago.append({"centro": pos, "radio": tamano})
@@ -2222,7 +2294,7 @@ func esta_en_agua(pos: Vector3) -> bool:
 
 
 func nivel_agua_en(pos: Vector3) -> float:
-	return 0.045 if esta_en_lago_o_rio(pos) else -0.34
+	return 0.072 if esta_en_lago_o_rio(pos) else -0.34
 
 
 func restaurar_colision_terreno():
@@ -5612,7 +5684,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	if tipo in ["Ciervo", "Alce", "Zorro", "Lobo"]:
 		for x_oreja in [-0.18, 0.18]:
 			esfera(animal, Vector3(x_oreja, 1.36 if tipo in ["Ciervo", "Alce"] else 1.0, -0.43), Vector3(0.13, 0.25, 0.12), color_cuerpo.darkened(0.08))
-	# V49: rasgos de silueta propios de cada especie.
+	# V53: fauna, mercaderes, cabañas y agua renovados.
 	detallar_animal_v49(animal, tipo, color_cuerpo)
 	var col = CollisionShape3D.new()
 	var shape = SphereShape3D.new()
@@ -5909,6 +5981,8 @@ func _input(event):
 					juego_pausado = true
 					if audio_ambiente != null:
 						audio_ambiente.stream_paused = true
+					if audio_musica_ambiente != null:
+						audio_musica_ambiente.stream_paused = true
 					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 					mostrar_pagina_menu("pausa")
 			KEY_TAB:
@@ -5921,7 +5995,12 @@ func _input(event):
 				sonido_habilitado = not sonido_habilitado
 				if not sonido_habilitado and audio_ambiente != null:
 					audio_ambiente.stop()
+				if not sonido_habilitado and audio_musica_ambiente != null:
+					audio_musica_ambiente.stop()
 				mostrar_aviso("Sonido activado" if sonido_habilitado else "Sonido desactivado")
+			KEY_B:
+				cambiar_musica_ambiente(not musica_ambiente_habilitada)
+				mostrar_aviso("Música ambiental activada" if musica_ambiente_habilitada else "Música ambiental desactivada")
 			KEY_F3:
 				mostrar_rendimiento = not mostrar_rendimiento
 				if etiqueta_rendimiento != null:
