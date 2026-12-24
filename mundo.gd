@@ -1,6 +1,6 @@
 extends Node3D
 
-# ECLIPSE FRONTIER - VERSION 43 | CUEVAS Y CASCADAS DETALLADAS
+# ECLIPSE FRONTIER - VERSION 44 | BIOMAS Y PAISAJES DE MUNDO ABIERTO
 
 var jugador: CharacterBody3D
 var camara: Camera3D
@@ -206,6 +206,7 @@ var reloj_rendimiento = 0.0
 var malla_esfera_compartida: SphereMesh
 var mallas_caja_compartidas: Dictionary = {}
 var mallas_cilindro_compartidas: Dictionary = {}
+var malla_cobertura_bioma: ArrayMesh
 
 # Recursos visuales compartidos para reducir draw calls y memoria.
 var materiales_compartidos: Dictionary = {}
@@ -442,7 +443,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 43"
+			version.text = "VERSIÓN 44"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -1508,28 +1509,192 @@ func crear_zona_bioma(pos: Vector3, tam: Vector2, color: Color, nombre: String):
 
 
 func crear_zona_bioma_organica(pos: Vector3, tam: Vector2, color: Color, nombre: String, semilla: int):
-	# Varias manchas ovaladas superpuestas dan un borde menos geométrico que un rectángulo.
+	# Un único parche irregular con transición suave sustituye a los discos superpuestos.
 	var rng = RandomNumberGenerator.new()
 	rng.seed = semilla * 7919
-	for i in range(9):
-		var parche = MeshInstance3D.new()
-		var forma = CylinderMesh.new()
-		forma.top_radius = 1.0
-		forma.bottom_radius = 1.0
-		forma.height = 0.018
-		forma.radial_segments = 16
-		parche.mesh = forma
-		parche.name = "Bioma_%s_%d" % [nombre.replace(" ", "_"), i]
-		var material = StandardMaterial3D.new()
-		material.albedo_color = color.lightened(rng.randf_range(0.0, 0.045)) if i % 2 == 0 else color.darkened(rng.randf_range(0.0, 0.05))
-		material.roughness = 1.0
-		parche.material_override = material
-		var factor = 1.0 if i == 0 else rng.randf_range(0.30, 0.58)
-		parche.scale = Vector3(tam.x * 0.5 * factor, 1.0, tam.y * 0.5 * factor)
-		parche.position = pos + Vector3(rng.randf_range(-tam.x * 0.22, tam.x * 0.22), 0.012 + i * 0.0005, rng.randf_range(-tam.y * 0.22, tam.y * 0.22))
-		add_child(parche)
+	var segmentos = 56
+	var puntos_interior: Array[Vector3] = []
+	var puntos_medio: Array[Vector3] = []
+	var puntos_borde: Array[Vector3] = []
+	for i in range(segmentos):
+		var angulo = TAU * float(i) / float(segmentos)
+		var irregularidad = 1.0 + sin(angulo * 3.0 + float(semilla)) * 0.065
+		irregularidad += sin(angulo * 7.0 + float(semilla) * 0.7) * 0.032
+		irregularidad += rng.randf_range(-0.018, 0.018)
+		var radio_x = tam.x * 0.5 * irregularidad
+		var radio_z = tam.y * 0.5 * irregularidad
+		var borde = Vector3(cos(angulo) * radio_x, 0.0, sin(angulo) * radio_z)
+		puntos_interior.append(borde * 0.70)
+		puntos_medio.append(borde * 0.87)
+		puntos_borde.append(borde)
+
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var centro = Vector3.ZERO
+	for i in range(segmentos):
+		var siguiente = (i + 1) % segmentos
+		# Centro e interior.
+		st.set_color(Color(1, 1, 1, 1))
+		st.add_vertex(centro)
+		st.set_color(Color(1, 1, 1, 1))
+		st.add_vertex(puntos_interior[siguiente])
+		st.set_color(Color(1, 1, 1, 1))
+		st.add_vertex(puntos_interior[i])
+		# Transición interior-media.
+		st.set_color(Color(1, 1, 1, 1))
+		st.add_vertex(puntos_interior[i])
+		st.set_color(Color(1, 1, 1, 1))
+		st.add_vertex(puntos_interior[siguiente])
+		st.set_color(Color(0.82, 0.82, 0.82, 1))
+		st.add_vertex(puntos_medio[siguiente])
+		st.set_color(Color(1, 1, 1, 1))
+		st.add_vertex(puntos_interior[i])
+		st.set_color(Color(0.82, 0.82, 0.82, 1))
+		st.add_vertex(puntos_medio[siguiente])
+		st.set_color(Color(0.82, 0.82, 0.82, 1))
+		st.add_vertex(puntos_medio[i])
+		# Borde mezclado con el color natural del suelo.
+		st.set_color(Color(0.82, 0.82, 0.82, 1))
+		st.add_vertex(puntos_medio[i])
+		st.set_color(Color(0.82, 0.82, 0.82, 1))
+		st.add_vertex(puntos_medio[siguiente])
+		st.set_color(Color(0, 0, 0, 1))
+		st.add_vertex(puntos_borde[siguiente])
+		st.set_color(Color(0.82, 0.82, 0.82, 1))
+		st.add_vertex(puntos_medio[i])
+		st.set_color(Color(0, 0, 0, 1))
+		st.add_vertex(puntos_borde[siguiente])
+		st.set_color(Color(0, 0, 0, 1))
+		st.add_vertex(puntos_borde[i])
+	st.generate_normals()
+	var parche = MeshInstance3D.new()
+	parche.name = "Bioma_%s_Terreno" % nombre.replace(" ", "_")
+	parche.mesh = st.commit()
+	parche.material_override = crear_material_transicion_bioma(color)
+	parche.position = pos + Vector3(0, 0.018, 0)
+	add_child(parche)
 	objetos_mapa.append(pos)
 
+	# Vegetación de suelo en una sola llamada de dibujo por bioma (MultiMesh).
+	var cantidad_cobertura = 165
+	if nombre == "Desierto":
+		cantidad_cobertura = 72
+	elif nombre == "Tundra":
+		cantidad_cobertura = 118
+	elif nombre == "Pantano":
+		cantidad_cobertura = 185
+	crear_cobertura_bioma(pos, tam, color, semilla, cantidad_cobertura)
+
+
+func crear_material_transicion_bioma(color: Color) -> ShaderMaterial:
+	var clave = "transicion_bioma_v1_" + color.to_html(true)
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 tono_bioma : source_color = vec4(0.26, 0.39, 0.22, 1.0);
+varying vec3 posicion_bioma;
+void vertex() {
+	posicion_bioma = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	float manchas = sin(posicion_bioma.x * 0.035 + sin(posicion_bioma.z * 0.027) * 2.0) * 0.5 + 0.5;
+	float grano = fract(sin(dot(floor(posicion_bioma.xz * 0.72), vec2(127.1, 311.7))) * 43758.5453);
+	vec3 tono = tono_bioma.rgb * (0.84 + manchas * 0.16 + grano * 0.08);
+	vec3 suelo_base = vec3(0.20, 0.31, 0.12);
+	ALBEDO = mix(suelo_base, tono, clamp(COLOR.r, 0.0, 1.0));
+	ROUGHNESS = 0.98;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("tono_bioma", color)
+	materiales_compartidos[clave] = material
+	return material
+
+
+func obtener_malla_cobertura_bioma() -> ArrayMesh:
+	if malla_cobertura_bioma != null:
+		return malla_cobertura_bioma
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(4):
+		var angulo = TAU * float(i) / 4.0 + 0.28
+		var direccion = Vector3(cos(angulo), 0, sin(angulo))
+		var lateral = Vector3(-direccion.z, 0, direccion.x) * 0.075
+		var altura = 0.30 + float(i % 2) * 0.11
+		var base_izq = -lateral
+		var base_der = lateral
+		var punta = direccion * 0.10 + Vector3(0, altura, 0)
+		st.add_vertex(base_izq)
+		st.add_vertex(punta)
+		st.add_vertex(base_der)
+		st.add_vertex(base_der)
+		st.add_vertex(punta)
+		st.add_vertex(base_izq)
+	malla_cobertura_bioma = st.commit()
+	return malla_cobertura_bioma
+
+
+func crear_material_cobertura_bioma(color: Color) -> ShaderMaterial:
+	var clave = "cobertura_bioma_v1_" + color.to_html(true)
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 tono_base : source_color = vec4(0.28, 0.43, 0.18, 1.0);
+varying vec3 posicion_hierba;
+varying float altura_hierba;
+void vertex() {
+	posicion_hierba = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	altura_hierba = VERTEX.y;
+}
+void fragment() {
+	float variacion = fract(sin(dot(floor(posicion_hierba.xz * 4.0), vec2(127.1, 311.7))) * 43758.5453);
+	float punta = smoothstep(0.04, 0.42, altura_hierba);
+	vec3 tono = tono_base.rgb * (0.78 + variacion * 0.30 + punta * 0.10);
+	ALBEDO = tono;
+	ROUGHNESS = 0.94;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("tono_base", color)
+	materiales_compartidos[clave] = material
+	return material
+
+
+func crear_cobertura_bioma(centro: Vector3, tam: Vector2, color: Color, semilla: int, cantidad: int):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = semilla * 65537
+	var multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = obtener_malla_cobertura_bioma()
+	multimesh.instance_count = cantidad
+	for i in range(cantidad):
+		var angulo = rng.randf_range(0.0, TAU)
+		var radio = sqrt(rng.randf()) * 0.47
+		var local_x = cos(angulo) * tam.x * radio
+		var local_z = sin(angulo) * tam.y * radio
+		var mundo = Vector3(centro.x + local_x, 0.0, centro.z + local_z)
+		if Vector2(mundo.x, mundo.z).length() < 16.0 or esta_en_lago_o_rio(mundo):
+			# Se conserva la instancia, pero se escala a cero para no compactar el MultiMesh.
+			multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3(0, -1000, 0)))
+			continue
+		var escala = rng.randf_range(0.72, 1.32)
+		var base = Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * escala)
+		multimesh.set_instance_transform(i, Transform3D(base, Vector3(local_x, 0.025, local_z)))
+	var cobertura = MultiMeshInstance3D.new()
+	cobertura.name = "Vegetacion_Suelo_%d" % semilla
+	cobertura.multimesh = multimesh
+	cobertura.material_override = crear_material_cobertura_bioma(color.lerp(Color("#a8b77a"), 0.12))
+	cobertura.position = centro
+	add_child(cobertura)
+	registrar_culling_visual(cobertura, 240.0)
 
 func poblar_bioma(centro: Vector3, tam: Vector2, variedad_arbol: int, cantidad_arboles: int, cantidad_plantas: int, recurso: String, color: Color, forma_planta: String, semilla: int):
 	var rng = RandomNumberGenerator.new()
