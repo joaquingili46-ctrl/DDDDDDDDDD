@@ -2067,6 +2067,15 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 		placa.material_override = material_vientre
 		crear_cono_visual(raiz_cola, Vector3(0, 0.18 - float(j) * 0.025, 0.35 + float(j) * 0.34), 0.10, 0.24 - float(j) * 0.025, acento.darkened(0.15))
 
+	# Placas laterales y crestas de cuello, para reforzar la silueta dracónica.
+	for lado in [-1.0, 1.0]:
+		for j in range(6):
+			var z_escama = -0.55 + float(j) * 0.34
+			var escama_lateral = esfera(dragon, Vector3(lado * 0.79, 1.12, z_escama), Vector3(0.095, 0.12, 0.17), color.lightened(0.12))
+			escama_lateral.material_override = piel
+		for j in range(3):
+			var z_cuello = -1.05 + float(j) * 0.25
+			crear_rama_visual(dragon, Vector3(lado * 0.37, 1.46, z_cuello), Vector3(lado * 0.48, 1.62, z_cuello - 0.06), 0.045, acento)
 	var col = CollisionShape3D.new()
 	col.name = "Colision_Dragon"
 	var shape = SphereShape3D.new()
@@ -2217,8 +2226,8 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var esfera_col = SphereShape3D.new()
 	esfera_col.radius = 1.0
 	col.shape = esfera_col
-	col.position.y = alto * 0.72
-	col.scale = Vector3(ancho, alto, ancho)
+	col.position.y = alto * 0.78
+	col.scale = Vector3(ancho, alto * 1.34, ancho)
 	montana.add_child(col)
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
@@ -2239,6 +2248,21 @@ func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: 
 	visual.position = centro + Vector3(0, alto * 0.5, 0)
 	visual.rotation.y = randf_range(-0.22, 0.22)
 	return visual
+
+
+func crear_junco_orilla_v53(base: Vector3, color: Color):
+	var grupo = Node3D.new()
+	grupo.name = "Juncos_Orilla"
+	grupo.position = base
+	add_child(grupo)
+	for i in range(4):
+		var angulo = TAU * float(i) / 4.0
+		var lateral = Vector3(cos(angulo) * 0.13, 0, sin(angulo) * 0.13)
+		var alto = 0.62 + float(i % 2) * 0.22
+		crear_rama_visual(grupo, lateral, lateral + Vector3(0.02, alto, 0), 0.025, color)
+		crear_rama_visual(grupo, lateral + Vector3(0.02, alto * 0.55, 0), lateral + Vector3(0.20 * cos(angulo + 0.6), alto * 0.78, 0.20 * sin(angulo + 0.6)), 0.018, color.lightened(0.12))
+		crear_cilindro_visual(grupo, lateral + Vector3(0.02, alto + 0.06, 0), 0.045, 0.045, 0.16, Color("#886b42"), 8)
+	return grupo
 
 
 func crear_lago(pos: Vector3, tamano: Vector2):
@@ -2267,6 +2291,18 @@ func crear_lago(pos: Vector3, tamano: Vector2):
 	orilla.position = Vector3(pos.x, 0.015, pos.z)
 	orilla.scale = Vector3(tamano.x + 1.3, 1.0, tamano.y + 1.3)
 	add_child(orilla)
+	# Vegetación acuática y hojas flotantes para que la orilla se lea como un lago.
+	for i in range(3):
+		var angulo = TAU * float(i) / 3.0 + 0.35
+		var hoja_pos = Vector3(pos.x + cos(angulo) * tamano.x * 0.52, 0.092, pos.z + sin(angulo) * tamano.y * 0.52)
+		var hoja_agua = esfera(self, hoja_pos, Vector3(0.42, 0.025, 0.24), Color("#477b4d"))
+		hoja_agua.rotation.y = -angulo
+		if i == 1:
+			esfera(self, hoja_pos + Vector3(0, 0.035, 0), Vector3(0.10, 0.08, 0.10), Color("#e7d6a0"))
+	for i in range(4):
+		var angulo_junco = TAU * float(i) / 4.0
+		var base_junco = Vector3(pos.x + cos(angulo_junco) * tamano.x * 0.92, 0, pos.z + sin(angulo_junco) * tamano.y * 0.92)
+		crear_junco_orilla_v53(base_junco, Color("#63834b"))
 	objetos_mapa.append(pos)
 
 
@@ -5225,6 +5261,18 @@ func crear_puesto_comerciante_v53(padre: Node3D, color_toldo: Color, texto: Stri
 			caja(padre, Vector3(0.13, 0.95, 0.13), Vector3(x, 0.47, z), madera)
 		crear_rama_visual(padre, Vector3(x, 1.82, 0.15), Vector3(x, 2.65, -0.28), 0.075, madera)
 	caja(padre, Vector3(3.35, 0.16, 2.05), Vector3(0, 2.67, -0.08), color_toldo, false)
+	# Caseta trasera: pared, estantes laterales y tejado pequeño a dos aguas.
+	caja(padre, Vector3(3.25, 2.1, 0.16), Vector3(0, 1.10, 1.30), Color("#62452f"))
+	for x in [-1.58, 1.58]:
+		caja(padre, Vector3(0.16, 2.45, 1.55), Vector3(x, 1.23, 0.73), Color("#76543a"))
+		caja(padre, Vector3(0.18, 2.8, 0.18), Vector3(x, 1.4, 1.35), Color("#4c3527"))
+	var techo_caseta_izq = caja(padre, Vector3(2.15, 0.16, 2.6), Vector3(-0.83, 2.95, 0.73), Color("#59402e"))
+	techo_caseta_izq.rotation.z = 0.42
+	var techo_caseta_der = caja(padre, Vector3(2.15, 0.16, 2.6), Vector3(0.83, 2.95, 0.73), Color("#59402e"))
+	techo_caseta_der.rotation.z = -0.42
+	caja(padre, Vector3(0.18, 0.18, 2.75), Vector3(0, 3.38, 0.73), Color("#8e6743"))
+	caja(padre, Vector3(2.75, 0.12, 0.10), Vector3(0, 1.55, 1.19), Color("#a57a4c"))
+	caja(padre, Vector3(2.60, 0.10, 0.10), Vector3(0, 1.98, 1.19), Color("#a57a4c"))
 	caja(padre, Vector3(3.35, 0.16, 0.15), Vector3(0, 2.55, -1.03), color_toldo.darkened(0.16))
 	for i in range(5):
 		var x = -1.25 + float(i) * 0.625
