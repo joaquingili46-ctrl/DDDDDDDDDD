@@ -1,6 +1,6 @@
 extends Node3D
 
-# V50: fauna, enemigos, cofres y torreones detallados.
+# V51: detalles de dragones, fauna, enemigos y fortaleza.
 var mezcla_movimiento_v47: float = 0.0
 var mezcla_carrera_v47: float = 0.0
 
@@ -1977,6 +1977,19 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 			var z = -0.52 + float(i) * 0.42
 			var escama = esfera(dragon, Vector3(lado * 0.78, 1.12, z), Vector3(0.12, 0.14, 0.21), color.lightened(0.16))
 			escama.material_override = piel
+
+	# V51: placas ventrales, cejas, colmillos y espinas de la cola.
+	for lado in [-1.0, 1.0]:
+		var ceja = esfera(dragon, Vector3(lado * 0.39, 1.81, -1.66), Vector3(0.22, 0.10, 0.35), color.darkened(0.20))
+		ceja.rotation.z = lado * 0.15
+		for j in range(2):
+			var z = -1.96 - float(j) * 0.20
+			crear_rama_visual(dragon, Vector3(lado * 0.20, 1.29, z), Vector3(lado * 0.20, 1.12, z - 0.025), 0.035, Color("#e8d9b5"))
+	for j in range(4):
+		var z = -0.72 + float(j) * 0.22
+		var placa = esfera(dragon, Vector3(0, 0.66, z), Vector3(0.48, 0.12, 0.23), tono_vientre.darkened(0.08))
+		placa.material_override = material_vientre
+		crear_cono_visual(raiz_cola, Vector3(0, 0.18 - float(j) * 0.025, 0.35 + float(j) * 0.34), 0.10, 0.24 - float(j) * 0.025, acento.darkened(0.15))
 
 	var col = CollisionShape3D.new()
 	col.name = "Colision_Dragon"
