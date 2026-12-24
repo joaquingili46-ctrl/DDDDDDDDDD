@@ -1,0 +1,5891 @@
+extends Node3D
+
+# ECLIPSE FRONTIER - VERSION 38 | OPTIMIZADA
+
+var jugador: CharacterBody3D
+var camara: Camera3D
+var luz: DirectionalLight3D
+var interfaz: CanvasLayer
+var estado: Label
+var barra_objetivo: Label
+var barra_recurso: ProgressBar
+var aviso: Label
+var panel: Panel
+var mano: Node3D
+var brazo_izq_ref: Node3D
+var brazo_der_ref: Node3D
+var mano_izq_ref: Node3D
+var mano_der_ref: Node3D
+var dedos_izq_ref: Array[Node3D] = []
+var dedos_der_ref: Array[Node3D] = []
+var pulgar_izq_ref: Node3D
+var pulgar_der_ref: Node3D
+var cuerpo_ref: Node3D
+var pierna_izq_ref: Node3D
+var pierna_der_ref: Node3D
+var reloj_animacion = 0.0
+var balanceo_golpe = 0.0
+var tiempo_golpe = -1.0
+var duracion_golpe = 0.62
+var impulso_camara = 0.0
+var reloj_reposo = 0.0
+var impacto_visual_pendiente = false
+var posicion_impacto_pendiente = Vector3.ZERO
+var tipo_impacto_pendiente = ""
+var barra_vida: ProgressBar
+var barra_energia: ProgressBar
+var barra_hambre: ProgressBar
+var barra_sed: ProgressBar
+var barra_cansancio: ProgressBar
+var mapa_hud
+var barra_rapida: HBoxContainer
+var ranuras_rapidas: Array[PanelContainer] = []
+var etiquetas_rapidas: Array[Label] = []
+var energia = 100.0
+var energia_max = 100.0
+var objetos_mapa: Array[Vector3] = []
+var centros_islas: Array[Vector3] = []
+var mapa_abierto = false
+
+class MiniMapa extends Control:
+	var jugador_ref: Node3D
+	var puntos: Array[Vector3] = []
+	var islas: Array[Vector3] = []
+	var grande = false
+
+	func _draw():
+		var area = size
+		var fondo = Rect2(Vector2.ZERO, area)
+		var color_fondo = Color("#17485b") if grande else Color("#17251f")
+		var color_tierra = Color("#6b9657") if grande else Color("#345b3c")
+		draw_rect(fondo, color_fondo, true)
+		draw_rect(Rect2(Vector2(5, 5), area - Vector2(10, 10)), color_tierra, true)
+
+		var centro = area * 0.5
+		var escala = 0.29 if grande else 2.0
+
+		if grande:
+			var tam_continente = Vector2(960.0, 960.0) * escala
+			draw_rect(Rect2(centro - tam_continente * 0.5, tam_continente), Color("#6b9657"), true)
+			for isla_pos in islas:
+				var punto_isla = centro + Vector2(isla_pos.x, isla_pos.z) * escala
+				draw_circle(punto_isla, 27.0, Color("#927f63"))
+				draw_circle(punto_isla, 23.0, Color("#719957"))
+
+		for i in range(1, 5):
+			var x = area.x * i / 5.0
+			var y = area.y * i / 5.0
+			draw_line(Vector2(x, 7), Vector2(x, area.y - 7), Color(0.72, 0.82, 0.66, 0.13), 1.0)
+			draw_line(Vector2(7, y), Vector2(area.x - 7, y), Color(0.72, 0.82, 0.66, 0.13), 1.0)
+
+		var posicion_flecha = centro
+		if jugador_ref != null and is_instance_valid(jugador_ref):
+			var pos_j = jugador_ref.global_position
+			var referencia = Vector2.ZERO if grande else Vector2(pos_j.x, pos_j.z)
+			for punto in puntos:
+				var delta = Vector2(punto.x, punto.z) - referencia
+				var dibujar = centro + delta * escala
+				if fondo.has_point(dibujar):
+					draw_circle(dibujar, 4.0 if grande else 2.5, Color("#8fc46b"))
+					draw_circle(dibujar, 1.5, Color("#d7edb5"))
+			if grande:
+				posicion_flecha = centro + Vector2(pos_j.x, pos_j.z) * escala
+
+		var flecha = PackedVector2Array([
+			posicion_flecha + Vector2(0, -9),
+			posicion_flecha + Vector2(6, 7),
+			posicion_flecha + Vector2(0, 4),
+			posicion_flecha + Vector2(-6, 7)
+		])
+		draw_colored_polygon(flecha, Color("#ffd34e"))
+		draw_circle(posicion_flecha, 3.0, Color.WHITE)
+		draw_rect(fondo, Color("#b8c9a8"), false, 2.0)
+
+
+var velocidad = 5.0
+var sensibilidad = 0.002
+var vida = 100.0
+var vida_max = 100.0
+var hambre = 100.0
+var sed = 100.0
+var cansancio = 100.0
+var cansancio_max = 100.0
+var fuerza = 1
+var resistencia = 1
+var nivel = 1
+var xp = 0
+var monedas = 0
+var noches = 0
+var tiempo = 0.0
+var duracion = 240.0
+var noche = false
+var terminado = false
+var muriendo = false
+var reapareciendo = false
+var reloj_muerte = 0.0
+var reloj_reaparicion = 0.0
+var duracion_animacion_muerte = 1.65
+var duracion_animacion_reaparicion = 1.10
+var tiempo_proteccion_reaparicion = 0.0
+var camara_posicion_muerte = Vector3(0, 0.65, 0)
+var camara_rotacion_muerte = Vector3.ZERO
+var camara_posicion_reaparicion = Vector3(0, 0.42, 0)
+var camara_rotacion_reaparicion = Vector3(-0.24, 0, 0.42)
+var pantalla_muerte: Control
+var fondo_muerte: ColorRect
+var panel_muerte: PanelContainer
+var titulo_muerte: Label
+var detalle_muerte: Label
+var boton_reaparecer: Button
+var menu = ""
+var equipado = "Manos"
+var aviso_reloj = 0.0
+var hud_reloj = 0.0
+var accion_pendiente = ""
+var objetivo_venta: Node3D
+var objetivo_fogata: Node3D
+var cofre_actual: Node3D
+var dragones: Array[Node3D] = []
+var dragon_companero: Node3D = null
+var dragon_montado = false
+var reloj_ataque_dragones = 0.0
+var nubes: Array[Node3D] = []
+var sol_visual: Node3D
+var barco_montado = false
+var barco_actual: StaticBody3D = null
+var en_cueva = false
+var posicion_exterior_cueva = Vector3.ZERO
+var mina_interior_creada = false
+var nivel_mina_actual = 0
+var estacion_fabricacion = ""
+var nadando = false
+var tiempo_ahogo = 0.0
+var aviso_ahogo_mostrado = false
+var chaleco_salvavidas = false
+var aletas_nado = false
+var zonas_lago: Array[Dictionary] = []
+var segmentos_rio: Array[Dictionary] = []
+var zonas_tierra_segura: Array[Dictionary] = []
+var audio_ambiente: AudioStreamPlayer
+var sonidos_cache: Dictionary = {}
+var tipo_ambiente_actual = ""
+var sonido_habilitado = true
+var reloj_sonido_animales = 0.0
+var reloj_sonido_pasos = 0.0
+var reloj_sonido_enemigo = 0.0
+var reloj_sonido_fuego = 0.0
+var tiburones: Array[Node3D] = []
+var magos: Array[Node3D] = []
+var fuentes_danio_fuego: Array[Node3D] = []
+var fuentes_danio_contacto: Array[Node3D] = []
+var zonas_lava: Array[Dictionary] = []
+var siguiendo_caida = false
+var altura_maxima_caida = 0.0
+var colision_nado_desactivada = false
+var reloj_danio_ahogo = 0.0
+var reloj_aviso_peligro = 0.0
+var amuleto_proteccion = false
+# Excavación libre del terreno con pala. Cada celda se puede excavar una sola vez.
+var ultimo_punto_objetivo = Vector3.ZERO
+var ultimo_normal_objetivo = Vector3.UP
+var celdas_suelo_excavadas: Dictionary = {}
+
+# OPTIMIZACIÓN: calidad, culling de objetos lejanos y reutilización de mallas.
+# Por defecto arranca en BAJO para equipos modestos.
+var calidad_grafica = 0 # 0 = Bajo, 1 = Medio, 2 = Alto
+var selector_calidad_menu: OptionButton
+var nodos_culling: Array[Node3D] = []
+var reloj_culling = 0.0
+var reloj_peligros_opt = 0.0
+var reloj_audio_opt = 0.0
+var reloj_ia_opt = 0.0
+var nodos_visibles_activos = 0
+var etiqueta_rendimiento: Label
+var mostrar_rendimiento = false
+var reloj_rendimiento = 0.0
+var malla_esfera_compartida: SphereMesh
+var mallas_caja_compartidas: Dictionary = {}
+var mallas_cilindro_compartidas: Dictionary = {}
+
+# Recursos visuales compartidos para reducir draw calls y memoria.
+var materiales_compartidos: Dictionary = {}
+var material_agua_oceano: ShaderMaterial
+var material_agua_lagos: ShaderMaterial
+var material_cielo_visual: ProceduralSkyMaterial
+var entorno_visual: Environment
+
+# Menú principal y opciones persistentes.
+var juego_iniciado = false
+var juego_pausado = false
+var capa_menu_principal: CanvasLayer
+var raiz_menu_principal: Control
+var tarjeta_menu_principal: PanelContainer
+var contenido_menu_principal: VBoxContainer
+var estado_menu_principal = "inicio"
+var regreso_opciones = "inicio"
+var volumen_general = 0.80
+var resolucion_seleccionada = Vector2i(1280, 720)
+var pantalla_completa = false
+var resoluciones_disponibles: Array[Vector2i] = [
+	Vector2i(1024, 576),
+	Vector2i(1152, 648),
+	Vector2i(1280, 720),
+	Vector2i(1600, 900),
+	Vector2i(1920, 1080)
+]
+var etiqueta_volumen_menu: Label
+var selector_resolucion_menu: OptionButton
+var check_pantalla_completa_menu: CheckButton
+
+var inventario = {
+	"Madera": 0,
+	"Piedra": 0,
+	"Fibra": 0,
+	"Carne": 0,
+	"Carne cocida": 0,
+	"Bayas": 0,
+	"Agua": 0,
+	"Hierro": 0,
+	"Oro": 0,
+	"Cuero": 0,
+	"Plumas": 0,
+	"Flechas": 0,
+	"Pescado": 0,
+	"Cristal dracónico": 0,
+	"Perlas": 0,
+	"Esencia arcana": 0,
+	"Cristal lunar": 0,
+	"Obsidiana": 0,
+	"Hongos": 0,
+	"Hierbas medicinales": 0,
+	"Flores lunares": 0,
+	"Resina": 0,
+	"Mesa de carpintería": 0,
+	"Yunque": 0
+}
+
+var herramientas = ["Manos"]
+var ultimo_golpe = -1000
+
+var recetas = {
+	"Hacha madera": {"Madera": 5, "Fibra": 2},
+	"Hacha piedra": {"Madera": 3, "Piedra": 4},
+	"Hacha hierro": {"Madera": 3, "Hierro": 4},
+	"Pico madera": {"Madera": 6, "Fibra": 2},
+	"Pico piedra": {"Madera": 3, "Piedra": 5},
+	"Pico hierro": {"Madera": 3, "Hierro": 4},
+	"Puerta": {"Madera": 6},
+	"Pared": {"Madera": 5},
+	"Suelo": {"Madera": 4},
+	"Fogata": {"Madera": 4, "Piedra": 4},
+	"Arco": {"Madera": 8, "Fibra": 6},
+	"Flechas x5": {"Madera": 2, "Piedra": 2, "Plumas": 3},
+	"Espada de hierro": {"Madera": 2, "Hierro": 7},
+	"Espada de piedra": {"Madera": 3, "Piedra": 8},
+	"Pala": {"Madera": 5, "Fibra": 4},
+	"Barco": {"Madera": 28, "Fibra": 12, "Hierro": 2},
+	"Chaleco salvavidas": {"Fibra": 12, "Cuero": 4},
+	"Aletas": {"Fibra": 8, "Cuero": 3},
+	"Báculo arcano": {"Madera": 12, "Cristal dracónico": 2, "Esencia arcana": 4},
+	"Amuleto de protección": {"Cuero": 5, "Cristal lunar": 2, "Esencia arcana": 3},
+	"Poción curativa": {"Hierbas medicinales": 3, "Hongos": 2, "Agua": 1},
+	"Mesa de carpintería": {"Madera": 16, "Fibra": 4, "Piedra": 6},
+	"Yunque": {"Madera": 8, "Piedra": 18, "Hierro": 8}
+}
+
+var desbloqueados = {}
+var mejoras = {}
+var enemigos = []
+var animales = []
+var vendedores = []
+
+var danos = {
+	"Manos": 2,
+	"Piedra": 5,
+	"Hacha madera": 6,
+	"Hacha piedra": 10,
+	"Hacha hierro": 16,
+	"Pico madera": 4,
+	"Pico piedra": 8,
+	"Pico hierro": 14,
+	"Espada de hierro": 24,
+	"Espada de piedra": 13,
+	"Espada del guardián": 38,
+	"Arco": 18,
+	"Pala": 7,
+	"Báculo arcano": 28
+}
+
+
+func _ready():
+	cargar_opciones()
+	crear_mundo()
+	aplicar_calidad_grafica()
+	crear_jugador()
+	crear_interfaz()
+	crear_audio_juego()
+	desbloquear()
+	crear_menu_principal()
+	get_viewport().size_changed.connect(actualizar_layout_resolucion)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | SPACE: flotar | SHIFT: acelerar | V: sonido | H: fabricar | M: mapa | F3: FPS")
+
+
+func crear_menu_principal():
+	capa_menu_principal = CanvasLayer.new()
+	capa_menu_principal.name = "MenuPrincipal"
+	capa_menu_principal.layer = 30
+	add_child(capa_menu_principal)
+
+	raiz_menu_principal = Control.new()
+	raiz_menu_principal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	raiz_menu_principal.mouse_filter = Control.MOUSE_FILTER_STOP
+	capa_menu_principal.add_child(raiz_menu_principal)
+
+	var fondo = ColorRect.new()
+	fondo.color = Color(0.018, 0.035, 0.045, 0.94)
+	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
+	raiz_menu_principal.add_child(fondo)
+
+	# Bandas decorativas sobrias para que el menú tenga identidad propia.
+	var franja_superior = ColorRect.new()
+	franja_superior.color = Color("#526f54")
+	franja_superior.anchor_right = 1.0
+	franja_superior.offset_bottom = 5
+	raiz_menu_principal.add_child(franja_superior)
+	var franja_inferior = ColorRect.new()
+	franja_inferior.color = Color("#526f54")
+	franja_inferior.anchor_top = 1.0
+	franja_inferior.anchor_right = 1.0
+	franja_inferior.anchor_bottom = 1.0
+	franja_inferior.offset_top = -5
+	raiz_menu_principal.add_child(franja_inferior)
+
+	var centro = CenterContainer.new()
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	raiz_menu_principal.add_child(centro)
+
+	tarjeta_menu_principal = PanelContainer.new()
+	tarjeta_menu_principal.custom_minimum_size = Vector2(470, 0)
+	var estilo = StyleBoxFlat.new()
+	estilo.bg_color = Color(0.055, 0.075, 0.085, 0.98)
+	estilo.set_border_width_all(2)
+	estilo.border_color = Color("#718a73")
+	estilo.set_corner_radius_all(14)
+	estilo.content_margin_left = 34
+	estilo.content_margin_right = 34
+	estilo.content_margin_top = 30
+	estilo.content_margin_bottom = 30
+	tarjeta_menu_principal.add_theme_stylebox_override("panel", estilo)
+	centro.add_child(tarjeta_menu_principal)
+
+	contenido_menu_principal = VBoxContainer.new()
+	contenido_menu_principal.add_theme_constant_override("separation", 12)
+	tarjeta_menu_principal.add_child(contenido_menu_principal)
+	mostrar_pagina_menu("inicio")
+
+
+func limpiar_contenido_menu():
+	if contenido_menu_principal == null:
+		return
+	for hijo in contenido_menu_principal.get_children():
+		contenido_menu_principal.remove_child(hijo)
+		hijo.queue_free()
+
+
+func agregar_titulo_menu(texto: String, tamano: int = 30):
+	var titulo = Label.new()
+	titulo.text = texto
+	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo.add_theme_font_size_override("font_size", tamano)
+	titulo.add_theme_color_override("font_color", Color("#f0e8d4"))
+	contenido_menu_principal.add_child(titulo)
+	return titulo
+
+
+func agregar_boton_menu(texto: String, accion: Callable):
+	var boton = Button.new()
+	boton.text = texto
+	boton.custom_minimum_size = Vector2(330, 48)
+	boton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	boton.add_theme_font_size_override("font_size", 17)
+	contenido_menu_principal.add_child(boton)
+	boton.pressed.connect(accion)
+	return boton
+
+
+func mostrar_pagina_menu(pagina: String):
+	estado_menu_principal = pagina
+	if raiz_menu_principal == null:
+		return
+	raiz_menu_principal.show()
+	limpiar_contenido_menu()
+	etiqueta_volumen_menu = null
+	selector_resolucion_menu = null
+	selector_calidad_menu = null
+	check_pantalla_completa_menu = null
+
+	match pagina:
+		"inicio":
+			agregar_titulo_menu("ECLIPSE FRONTIER", 34)
+			var subtitulo = Label.new()
+			subtitulo.text = "SUPERVIVENCIA  •  EXPLORACIÓN  •  AVENTURA"
+			subtitulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			subtitulo.add_theme_font_size_override("font_size", 11)
+			subtitulo.add_theme_color_override("font_color", Color("#a9b8a6"))
+			contenido_menu_principal.add_child(subtitulo)
+			var separador = Control.new()
+			separador.custom_minimum_size.y = 14
+			contenido_menu_principal.add_child(separador)
+			agregar_boton_menu("JUGAR", Callable(self, "iniciar_juego"))
+			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
+			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
+			var version = Label.new()
+			version.text = "VERSIÓN 37"
+			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			version.add_theme_font_size_override("font_size", 10)
+			version.add_theme_color_override("font_color", Color("#84918a"))
+			contenido_menu_principal.add_child(version)
+
+		"opciones_inicio", "opciones_pausa":
+			agregar_titulo_menu("OPCIONES", 28)
+			var texto_audio = Label.new()
+			texto_audio.text = "VOLUMEN GENERAL: %d%%" % int(round(volumen_general * 100.0))
+			texto_audio.add_theme_font_size_override("font_size", 14)
+			texto_audio.add_theme_color_override("font_color", Color("#e0e6dc"))
+			contenido_menu_principal.add_child(texto_audio)
+			etiqueta_volumen_menu = texto_audio
+			var slider = HSlider.new()
+			slider.min_value = 0.0
+			slider.max_value = 100.0
+			slider.step = 1.0
+			slider.value = volumen_general * 100.0
+			slider.custom_minimum_size = Vector2(340, 28)
+			contenido_menu_principal.add_child(slider)
+			slider.value_changed.connect(cambiar_volumen_general)
+
+			var etiqueta_calidad = Label.new()
+			etiqueta_calidad.text = "CALIDAD GRÁFICA"
+			etiqueta_calidad.add_theme_font_size_override("font_size", 14)
+			etiqueta_calidad.add_theme_color_override("font_color", Color("#e0e6dc"))
+			contenido_menu_principal.add_child(etiqueta_calidad)
+			selector_calidad_menu = OptionButton.new()
+			selector_calidad_menu.custom_minimum_size = Vector2(340, 40)
+			selector_calidad_menu.add_item("BAJO - MEJOR RENDIMIENTO")
+			selector_calidad_menu.add_item("MEDIO - EQUILIBRADO")
+			selector_calidad_menu.add_item("ALTO - MÁS EXIGENTE")
+			selector_calidad_menu.select(clampi(calidad_grafica, 0, 2))
+			contenido_menu_principal.add_child(selector_calidad_menu)
+			selector_calidad_menu.item_selected.connect(cambiar_calidad_grafica)
+
+			var etiqueta_video = Label.new()
+			etiqueta_video.text = "RESOLUCIÓN DE VENTANA"
+			etiqueta_video.add_theme_font_size_override("font_size", 14)
+			etiqueta_video.add_theme_color_override("font_color", Color("#e0e6dc"))
+			contenido_menu_principal.add_child(etiqueta_video)
+			selector_resolucion_menu = OptionButton.new()
+			selector_resolucion_menu.custom_minimum_size = Vector2(340, 40)
+			for resolucion in resoluciones_disponibles:
+				selector_resolucion_menu.add_item("%d x %d" % [resolucion.x, resolucion.y])
+			var indice_resolucion = resoluciones_disponibles.find(resolucion_seleccionada)
+			selector_resolucion_menu.select(maxi(0, indice_resolucion))
+			selector_resolucion_menu.disabled = pantalla_completa
+			contenido_menu_principal.add_child(selector_resolucion_menu)
+			selector_resolucion_menu.item_selected.connect(cambiar_resolucion)
+
+			check_pantalla_completa_menu = CheckButton.new()
+			check_pantalla_completa_menu.text = "Pantalla completa"
+			check_pantalla_completa_menu.button_pressed = pantalla_completa
+			check_pantalla_completa_menu.add_theme_font_size_override("font_size", 14)
+			contenido_menu_principal.add_child(check_pantalla_completa_menu)
+			check_pantalla_completa_menu.toggled.connect(cambiar_pantalla_completa)
+
+			var nota = Label.new()
+			nota.text = "Los cambios se guardan automáticamente.\nEn pantalla completa se usa la resolución del monitor."
+			nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			nota.add_theme_font_size_override("font_size", 11)
+			nota.add_theme_color_override("font_color", Color("#9eaaa2"))
+			contenido_menu_principal.add_child(nota)
+			var pagina_volver = "inicio" if pagina == "opciones_inicio" else "pausa"
+			agregar_boton_menu("VOLVER", Callable(self, "volver_desde_opciones").bind(pagina_volver))
+
+		"pausa":
+			agregar_titulo_menu("JUEGO EN PAUSA", 28)
+			agregar_boton_menu("CONTINUAR", Callable(self, "reanudar_juego"))
+			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_pausa"))
+			var nota_pausa = Label.new()
+			nota_pausa.text = "ESC para volver al juego"
+			nota_pausa.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			nota_pausa.add_theme_font_size_override("font_size", 11)
+			nota_pausa.add_theme_color_override("font_color", Color("#9eaaa2"))
+			contenido_menu_principal.add_child(nota_pausa)
+
+
+func iniciar_juego():
+	juego_iniciado = true
+	juego_pausado = false
+	if raiz_menu_principal != null:
+		raiz_menu_principal.hide()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if audio_ambiente != null:
+		audio_ambiente.stream_paused = false
+	mostrar_aviso("¡Bienvenido a Eclipse Frontier! Explorá, construí y sobreviví.")
+
+
+func reanudar_juego():
+	juego_pausado = false
+	if raiz_menu_principal != null:
+		raiz_menu_principal.hide()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if audio_ambiente != null:
+		audio_ambiente.stream_paused = false
+
+
+func abrir_opciones_inicio():
+	regreso_opciones = "inicio"
+	mostrar_pagina_menu("opciones_inicio")
+
+
+func abrir_opciones_pausa():
+	regreso_opciones = "pausa"
+	mostrar_pagina_menu("opciones_pausa")
+
+
+func volver_desde_opciones(pagina: String):
+	mostrar_pagina_menu(pagina)
+
+
+func salir_del_juego():
+	guardar_opciones()
+	get_tree().quit()
+
+
+func cambiar_volumen_general(valor: float):
+	volumen_general = clampf(valor / 100.0, 0.0, 1.0)
+	aplicar_volumen_general()
+	if etiqueta_volumen_menu != null:
+		etiqueta_volumen_menu.text = "VOLUMEN GENERAL: %d%%" % int(round(volumen_general * 100.0))
+	guardar_opciones()
+
+
+func aplicar_volumen_general():
+	var bus_master = AudioServer.get_bus_index("Master")
+	if bus_master >= 0:
+		AudioServer.set_bus_mute(bus_master, volumen_general <= 0.001)
+		AudioServer.set_bus_volume_db(bus_master, linear_to_db(maxf(volumen_general, 0.001)))
+
+
+func cambiar_resolucion(indice: int):
+	if indice < 0 or indice >= resoluciones_disponibles.size():
+		return
+	resolucion_seleccionada = resoluciones_disponibles[indice]
+	if not pantalla_completa:
+		DisplayServer.window_set_size(resolucion_seleccionada)
+		centrar_ventana()
+	actualizar_layout_resolucion()
+	guardar_opciones()
+
+
+func cambiar_pantalla_completa(activada: bool):
+	pantalla_completa = activada
+	if selector_resolucion_menu != null:
+		selector_resolucion_menu.disabled = pantalla_completa
+	aplicar_modo_pantalla()
+	guardar_opciones()
+
+
+func aplicar_modo_pantalla():
+	if pantalla_completa:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_size(resolucion_seleccionada)
+		centrar_ventana()
+
+
+func centrar_ventana():
+	var pantalla = DisplayServer.screen_get_size()
+	var posicion = Vector2i(
+		maxi(0, int((pantalla.x - resolucion_seleccionada.x) / 2)),
+		maxi(0, int((pantalla.y - resolucion_seleccionada.y) / 2))
+	)
+	DisplayServer.window_set_position(posicion)
+
+
+func actualizar_layout_resolucion():
+	if aviso != null:
+		var vista = get_viewport().get_visible_rect().size
+		aviso.position = Vector2(vista.x / 2.0 - 300.0, vista.y - 85.0)
+	if panel != null:
+		panel.position = get_viewport().get_visible_rect().size / 2.0 - panel.size / 2.0
+
+
+func guardar_opciones():
+	var config = ConfigFile.new()
+	config.set_value("audio", "volumen_general", volumen_general)
+	config.set_value("video", "resolucion", resolucion_seleccionada)
+	config.set_value("video", "calidad_grafica", calidad_grafica)
+	config.set_value("video", "pantalla_completa", pantalla_completa)
+	var error_guardado = config.save("user://eclipse_frontier_opciones.cfg")
+	if error_guardado != OK:
+		push_warning("No se pudieron guardar las opciones: %s" % error_string(error_guardado))
+
+
+func cambiar_calidad_grafica(indice: int):
+	calidad_grafica = clampi(indice, 0, 2)
+	aplicar_calidad_grafica()
+	guardar_opciones()
+
+
+func aplicar_calidad_grafica():
+	# Baja la resolución interna 3D sin cambiar el tamaño de la ventana.
+	var viewport = get_viewport()
+	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	viewport.msaa_3d = Viewport.MSAA_DISABLED
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	Engine.max_fps = 60
+
+	if calidad_grafica == 0:
+		viewport.scaling_3d_scale = 0.70
+	elif calidad_grafica == 1:
+		viewport.scaling_3d_scale = 0.82
+	else:
+		viewport.scaling_3d_scale = 1.0
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+
+	if entorno_visual != null:
+		entorno_visual.glow_enabled = calidad_grafica >= 2
+		entorno_visual.fog_enabled = calidad_grafica >= 2
+		if calidad_grafica == 0:
+			entorno_visual.ambient_light_energy = 0.82
+			entorno_visual.fog_density = 0.00020
+		elif calidad_grafica == 1:
+			entorno_visual.ambient_light_energy = 0.76
+			entorno_visual.fog_density = 0.00028
+		else:
+			entorno_visual.ambient_light_energy = 0.72
+			entorno_visual.fog_density = 0.00038
+
+	if luz != null:
+		luz.shadow_enabled = calidad_grafica >= 2
+		luz.directional_shadow_max_distance = 110.0 if calidad_grafica == 0 else (170.0 if calidad_grafica == 1 else 280.0)
+		if calidad_grafica == 0:
+			luz.light_energy = 1.0 if not noche else 0.16
+	
+	# Los nodos visuales creados más tarde leen calidad_grafica al construirse.
+	_aplicar_sombras_recursivo(self)
+
+
+func _aplicar_sombras_recursivo(nodo: Node):
+	if nodo is GeometryInstance3D:
+		var visual = nodo as GeometryInstance3D
+		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for hijo in nodo.get_children():
+		_aplicar_sombras_recursivo(hijo)
+
+
+func registrar_culling_visual(nodo: Node3D, distancia: float = 180.0):
+	if nodo == null:
+		return
+	nodo.set_meta("ef_distancia_culling", distancia)
+	if nodo is CollisionObject3D:
+		nodo.set_meta("ef_capa_original", nodo.collision_layer)
+		nodo.set_meta("ef_mascara_original", nodo.collision_mask)
+	nodos_culling.append(nodo)
+
+
+func actualizar_culling_mundo():
+	if jugador == null:
+		return
+	var posicion_jugador = Vector2(jugador.global_position.x, jugador.global_position.z)
+	nodos_visibles_activos = 0
+	for i in range(nodos_culling.size() - 1, -1, -1):
+		var nodo = nodos_culling[i]
+		if not is_instance_valid(nodo):
+			nodos_culling.remove_at(i)
+			continue
+		var distancia_maxima = float(nodo.get_meta("ef_distancia_culling", 180.0))
+		var posicion_nodo = Vector2(nodo.global_position.x, nodo.global_position.z)
+		var visible_cerca = posicion_jugador.distance_squared_to(posicion_nodo) <= distancia_maxima * distancia_maxima
+		if nodo.visible != visible_cerca:
+			nodo.visible = visible_cerca
+			if nodo is CollisionObject3D:
+				if visible_cerca:
+					nodo.collision_layer = int(nodo.get_meta("ef_capa_original", 1))
+					nodo.collision_mask = int(nodo.get_meta("ef_mascara_original", 1))
+				else:
+					nodo.collision_layer = 0
+					nodo.collision_mask = 0
+		if visible_cerca:
+			nodos_visibles_activos += 1
+
+
+func cargar_opciones():
+	var config = ConfigFile.new()
+	if config.load("user://eclipse_frontier_opciones.cfg") == OK:
+		volumen_general = clampf(float(config.get_value("audio", "volumen_general", 0.80)), 0.0, 1.0)
+		var resolucion_guardada = config.get_value("video", "resolucion", Vector2i(1280, 720))
+		if typeof(resolucion_guardada) == TYPE_VECTOR2I and resoluciones_disponibles.has(resolucion_guardada):
+			resolucion_seleccionada = resolucion_guardada
+		pantalla_completa = bool(config.get_value("video", "pantalla_completa", false))
+		calidad_grafica = clampi(int(config.get_value("video", "calidad_grafica", 0)), 0, 2)
+	aplicar_volumen_general()
+	aplicar_modo_pantalla()
+
+
+func crear_audio_juego():
+	audio_ambiente = AudioStreamPlayer.new()
+	audio_ambiente.name = "AmbienteProcedural"
+	audio_ambiente.volume_db = -25.0
+	add_child(audio_ambiente)
+	aplicar_volumen_general()
+	tipo_ambiente_actual = ""
+	reloj_sonido_animales = randf_range(9.0, 16.0)
+	reloj_sonido_pasos = 0.0
+	actualizar_audio_ambiente(0.0)
+
+
+func generar_stream_sonido(tipo: String, duracion_s: float, en_bucle: bool = false) -> AudioStreamWAV:
+	# Pequeños efectos sintetizados por código: no requieren archivos externos.
+	var frecuencia_muestreo = 22050
+	var cantidad_muestras = maxi(1, int(frecuencia_muestreo * duracion_s))
+	var datos = PackedByteArray()
+	datos.resize(cantidad_muestras * 2)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = abs(hash(tipo)) + 91827
+	for i in range(cantidad_muestras):
+		var t = float(i) / float(frecuencia_muestreo)
+		var ruido = rng.randf_range(-1.0, 1.0)
+		var muestra = 0.0
+		var envolvente = 1.0
+		match tipo:
+			"ambiente_mar":
+				var ola = 0.5 + 0.5 * sin(TAU * 0.19 * t)
+				muestra = ruido * (0.055 + ola * 0.11) + sin(TAU * 58.0 * t) * 0.025 + sin(TAU * 91.0 * t) * 0.018
+			"ambiente_agua":
+				muestra = ruido * 0.035 + sin(TAU * 145.0 * t) * 0.025 + sin(TAU * 210.0 * t) * 0.012
+			"ambiente_bosque":
+				var brisa = 0.5 + 0.5 * sin(TAU * 0.11 * t)
+				var canto = pow(maxf(0.0, sin(TAU * 0.42 * t)), 18.0)
+				muestra = ruido * (0.018 + brisa * 0.025) + sin(TAU * 82.0 * t) * 0.012 + canto * sin(TAU * (1050.0 + 180.0 * sin(t * 2.0)) * t) * 0.035
+			"sonido_madera":
+				envolvente = exp(-t * 17.0)
+				muestra = (sin(TAU * 112.0 * t) * 0.55 + sin(TAU * 238.0 * t) * 0.22 + ruido * 0.45) * envolvente * 0.55
+			"sonido_piedra":
+				envolvente = exp(-t * 22.0)
+				muestra = (sin(TAU * 185.0 * t) * 0.28 + ruido * 0.72) * envolvente * 0.62
+			"sonido_excavar":
+				envolvente = exp(-t * 13.0)
+				muestra = (ruido * 0.48 + sin(TAU * 78.0 * t) * 0.32 + sin(TAU * 164.0 * t) * 0.14) * envolvente * 0.42
+			"sonido_arbusto":
+				envolvente = exp(-t * 11.0)
+				muestra = ruido * envolvente * 0.24 + sin(TAU * 310.0 * t) * envolvente * 0.08
+			"sonido_arbol_caida":
+				var golpe_inicio = exp(-t * 5.5)
+				var golpe_final = exp(-maxf(0.0, t - 0.32) * 8.0)
+				muestra = (sin(TAU * (58.0 - 20.0 * t) * t) * 0.5 + ruido * 0.35) * golpe_inicio * 0.42 + ruido * golpe_final * 0.10
+			"sonido_ave":
+				envolvente = maxf(0.0, sin(PI * t / maxf(0.05, duracion_s)))
+				var f = 850.0 + 600.0 * sin(TAU * 2.8 * t)
+				muestra = sin(TAU * f * t) * envolvente * 0.28
+			"sonido_animal":
+				envolvente = exp(-t * 7.0)
+				muestra = (sin(TAU * 92.0 * t) * 0.48 + sin(TAU * 147.0 * t) * 0.20 + ruido * 0.24) * envolvente * 0.42
+			"sonido_fuego":
+				envolvente = exp(-t * 9.0)
+				muestra = (ruido * 0.62 + sin(TAU * 520.0 * t) * 0.16 + sin(TAU * 170.0 * t) * 0.12) * envolvente * 0.22
+			"sonido_magia":
+				envolvente = maxf(0.0, 1.0 - t / duracion_s)
+				muestra = (sin(TAU * (260.0 + 900.0 * t) * t) * 0.5 + sin(TAU * 720.0 * t) * 0.2) * envolvente * 0.45
+			"sonido_danio":
+				envolvente = exp(-t * 12.0)
+				muestra = (sin(TAU * 72.0 * t) * 0.45 + ruido * 0.35) * envolvente * 0.5
+			"sonido_agua":
+				envolvente = maxf(0.0, 1.0 - t / duracion_s)
+				muestra = (ruido * 0.45 + sin(TAU * (330.0 + 90.0 * t) * t) * 0.25) * envolvente * 0.45
+			"sonido_paso":
+				envolvente = exp(-t * 24.0)
+				muestra = (ruido * 0.45 + sin(TAU * 95.0 * t) * 0.35) * envolvente * 0.25
+			_:
+				envolvente = exp(-t * 14.0)
+				muestra = (ruido * 0.5 + sin(TAU * 130.0 * t) * 0.4) * envolvente * 0.35
+		var valor = clampi(int(round(muestra * 32767.0)), -32768, 32767)
+		var sin_signo = valor & 0xffff
+		datos[i * 2] = sin_signo & 0xff
+		datos[i * 2 + 1] = (sin_signo >> 8) & 0xff
+	var stream = AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = frecuencia_muestreo
+	stream.stereo = false
+	stream.data = datos
+	if en_bucle:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = cantidad_muestras
+	return stream
+
+
+func obtener_sonido(tipo: String) -> AudioStreamWAV:
+	if not sonidos_cache.has(tipo):
+		var duracion_s = 3.2 if tipo.begins_with("ambiente_") else (0.62 if tipo == "sonido_arbol_caida" else 0.30)
+		sonidos_cache[tipo] = generar_stream_sonido(tipo, duracion_s, tipo.begins_with("ambiente_"))
+	return sonidos_cache[tipo] as AudioStreamWAV
+
+
+func reproducir_sonido(tipo: String, volumen_db: float = -8.0):
+	if not sonido_habilitado:
+		return
+	var reproductor = AudioStreamPlayer.new()
+	reproductor.stream = obtener_sonido(tipo)
+	reproductor.volume_db = volumen_db
+	add_child(reproductor)
+	reproductor.finished.connect(reproductor.queue_free)
+	reproductor.play()
+
+
+func actualizar_audio_ambiente(delta: float):
+	if audio_ambiente == null:
+		return
+	if not sonido_habilitado:
+		if audio_ambiente.is_playing():
+			audio_ambiente.stop()
+		return
+	var nuevo_ambiente = "ambiente_bosque"
+	if jugador != null:
+		if esta_en_mar(jugador.global_position):
+			nuevo_ambiente = "ambiente_mar"
+		elif esta_en_lago_o_rio(jugador.global_position):
+			nuevo_ambiente = "ambiente_agua"
+	if nuevo_ambiente != tipo_ambiente_actual or not audio_ambiente.is_playing():
+		audio_ambiente.stream = obtener_sonido(nuevo_ambiente)
+		audio_ambiente.play()
+		tipo_ambiente_actual = nuevo_ambiente
+	audio_ambiente.volume_db = -25.0 if nuevo_ambiente == "ambiente_bosque" else (-20.0 if nuevo_ambiente == "ambiente_mar" else -27.0)
+	reloj_sonido_animales -= delta
+	if nuevo_ambiente == "ambiente_bosque" and reloj_sonido_animales <= 0.0:
+		if randf() < 0.72:
+			reproducir_sonido("sonido_ave", -20.0)
+		else:
+			reproducir_sonido("sonido_animal", -24.0)
+		reloj_sonido_animales = randf_range(12.0, 22.0)
+
+
+func obtener_material_visual(color: Color, rugosidad: float = 0.84, metalico: float = 0.0) -> StandardMaterial3D:
+	var clave = color.to_html(true) + "_" + str(int(rugosidad * 100.0)) + "_" + str(int(metalico * 100.0))
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as StandardMaterial3D
+	var material = StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = rugosidad
+	material.metallic = metalico
+	material.specular = 0.38
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	materiales_compartidos[clave] = material
+	return material
+
+
+func crear_material_corteza(color: Color) -> ShaderMaterial:
+	var clave = "corteza_" + color.to_html(true)
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as ShaderMaterial
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform vec4 tono_base : source_color = vec4(0.42, 0.25, 0.13, 1.0);
+varying vec3 posicion_corteza;
+void vertex() {
+    posicion_corteza = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+    float veta = sin(posicion_corteza.y * 8.5 + sin(posicion_corteza.x * 3.2 + posicion_corteza.z * 2.7) * 1.4);
+    float variacion = smoothstep(-0.85, 0.85, veta);
+    vec3 color_madera = tono_base.rgb * mix(0.72, 1.12, variacion);
+    ALBEDO = color_madera;
+    ROUGHNESS = 0.96;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("tono_base", color)
+	materiales_compartidos[clave] = material
+	return material
+
+
+func crear_material_suelo() -> ShaderMaterial:
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+varying vec3 posicion_mundo;
+float hash_suelo(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float ruido_suelo(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash_suelo(i);
+    float b = hash_suelo(i + vec2(1.0, 0.0));
+    float c = hash_suelo(i + vec2(0.0, 1.0));
+    float d = hash_suelo(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void vertex() {
+    posicion_mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+    float manchas = ruido_suelo(posicion_mundo.xz * 0.025);
+    float detalle = ruido_suelo(posicion_mundo.xz * 0.19);
+    vec3 hierba_oscura = vec3(0.16, 0.27, 0.12);
+    vec3 hierba_clara = vec3(0.34, 0.43, 0.20);
+    vec3 color = mix(hierba_oscura, hierba_clara, smoothstep(0.22, 0.82, manchas));
+    color = mix(color, vec3(0.39, 0.42, 0.24), detalle * 0.16);
+    float grano = ruido_suelo(posicion_mundo.xz * 2.4);
+    float distancia = distance(CAMERA_POSITION_WORLD, posicion_mundo);
+    float detalle_cerca = 1.0 - smoothstep(18.0, 65.0, distancia);
+    color *= 1.0 + (grano - 0.5) * 0.22 * detalle_cerca;
+    ALBEDO = color;
+    ROUGHNESS = 0.94;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	return material
+
+
+func crear_material_agua(color_profundo: Color, color_superficie: Color, fuerza_ola: float) -> ShaderMaterial:
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec4 agua_profunda : source_color = vec4(0.04, 0.19, 0.29, 1.0);
+uniform vec4 agua_superficie : source_color = vec4(0.22, 0.52, 0.65, 1.0);
+uniform float fuerza_ola = 0.12;
+uniform float velocidad_ola = 1.0;
+void vertex() {
+    vec3 posicion_mundo_agua = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    float ola_a = sin(posicion_mundo_agua.x * 0.026 + TIME * velocidad_ola);
+    float ola_b = cos(posicion_mundo_agua.z * 0.021 - TIME * velocidad_ola * 0.83);
+    VERTEX.y += (ola_a * 0.65 + ola_b * 0.35) * fuerza_ola;
+}
+void fragment() {
+    float ondas = sin(UV.x * 42.0 + TIME * 1.05) * cos(UV.y * 31.0 - TIME * 0.82);
+    float reflejo = smoothstep(0.70, 0.98, ondas);
+    vec3 color = mix(agua_profunda.rgb, agua_superficie.rgb, 0.48 + ondas * 0.12);
+    color += vec3(0.28, 0.38, 0.42) * reflejo * 0.16;
+    ALBEDO = color;
+    METALLIC = 0.12;
+    ROUGHNESS = 0.16;
+    SPECULAR = 0.9;
+    ALPHA = 0.96;
+}
+"""
+	var material = ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("agua_profunda", color_profundo)
+	material.set_shader_parameter("agua_superficie", color_superficie)
+	material.set_shader_parameter("fuerza_ola", fuerza_ola)
+	material.set_shader_parameter("velocidad_ola", 1.0)
+	return material
+
+
+func obtener_malla_caja(tam: Vector3) -> BoxMesh:
+	var clave = "%.3f|%.3f|%.3f" % [tam.x, tam.y, tam.z]
+	if mallas_caja_compartidas.has(clave):
+		return mallas_caja_compartidas[clave] as BoxMesh
+	var forma = BoxMesh.new()
+	forma.size = tam
+	mallas_caja_compartidas[clave] = forma
+	return forma
+
+
+func obtener_malla_cilindro(radio_superior: float, radio_inferior: float, alto: float, segmentos: int) -> CylinderMesh:
+	var clave = "%.3f|%.3f|%.3f|%d" % [radio_superior, radio_inferior, alto, segmentos]
+	if mallas_cilindro_compartidas.has(clave):
+		return mallas_cilindro_compartidas[clave] as CylinderMesh
+	var forma = CylinderMesh.new()
+	forma.top_radius = radio_superior
+	forma.bottom_radius = radio_inferior
+	forma.height = alto
+	forma.radial_segments = segmentos
+	mallas_cilindro_compartidas[clave] = forma
+	return forma
+
+
+func caja(padre: Node3D, tam: Vector3, pos: Vector3,
+		color: Color, colision: bool = false):
+	var mesh = MeshInstance3D.new()
+	mesh.mesh = obtener_malla_caja(tam)
+	mesh.material_override = obtener_material_visual(color)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(mesh)
+	mesh.position = pos
+	if colision:
+		var col = CollisionShape3D.new()
+		var shape = BoxShape3D.new()
+		shape.size = tam
+		col.shape = shape
+		padre.add_child(col)
+		col.position = pos
+	return mesh
+
+
+func esfera(padre: Node3D, pos: Vector3,
+		tam: Vector3, color: Color):
+	var mesh = MeshInstance3D.new()
+	if malla_esfera_compartida == null:
+		malla_esfera_compartida = SphereMesh.new()
+		malla_esfera_compartida.radius = 0.5
+		malla_esfera_compartida.height = 1.0
+		malla_esfera_compartida.radial_segments = 10
+		malla_esfera_compartida.rings = 6
+	mesh.mesh = malla_esfera_compartida
+	mesh.material_override = obtener_material_visual(color)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(mesh)
+	mesh.position = pos
+	mesh.scale = tam
+	return mesh
+
+
+func crear_cilindro_visual(padre: Node3D, pos: Vector3, radio_superior: float, radio_inferior: float, alto: float, color: Color, segmentos: int = 8):
+	var visual = MeshInstance3D.new()
+	visual.mesh = obtener_malla_cilindro(radio_superior, radio_inferior, alto, segmentos)
+	visual.material_override = obtener_material_visual(color, 0.92)
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visual.position = pos
+	padre.add_child(visual)
+	return visual
+
+
+func crear_rama_visual(padre: Node3D, inicio: Vector3, fin: Vector3, radio: float, color: Color):
+	var direccion = fin - inicio
+	var largo = maxf(0.1, direccion.length())
+	var rama = crear_cilindro_visual(padre, (inicio + fin) * 0.5, radio * 0.70, radio, largo, color, 8)
+	rama.quaternion = Quaternion(Vector3.UP, direccion.normalized())
+	return rama
+
+
+func crear_mundo():
+	var ambiente = WorldEnvironment.new()
+	var env = Environment.new()
+	# Cielo procedural con horizonte suave, en vez de un color plano.
+	var cielo = Sky.new()
+	material_cielo_visual = ProceduralSkyMaterial.new()
+	var material_cielo = material_cielo_visual
+	material_cielo.sky_top_color = Color("#3976a4")
+	material_cielo.sky_horizon_color = Color("#b9d9e8")
+	material_cielo.ground_bottom_color = Color("#293b35")
+	material_cielo.ground_horizon_color = Color("#91a88c")
+	cielo.sky_material = material_cielo
+	env.background_mode = Environment.BG_SKY
+	env.sky = cielo
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#c7d8e2")
+	env.ambient_light_energy = 0.72
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.fog_enabled = true
+	env.fog_light_color = Color("#a9c9d7")
+	env.fog_density = 0.00038
+	env.glow_enabled = true
+	env.glow_intensity = 0.32
+	env.glow_strength = 0.55
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.08
+	entorno_visual = env
+	ambiente.environment = env
+	add_child(ambiente)
+
+	luz = DirectionalLight3D.new()
+	luz.rotation_degrees = Vector3(-48, -32, 0)
+	luz.light_color = Color("#fff0d8")
+	luz.light_energy = 1.18
+	luz.shadow_enabled = true
+	luz.shadow_bias = 0.045
+	luz.directional_shadow_max_distance = 420.0
+	add_child(luz)
+	crear_cielo_detallado()
+	crear_oceano()
+
+	var suelo = StaticBody3D.new()
+	suelo.name = "Terreno_Continente_Excavable"
+	suelo.set_meta("suelo_excavable", true)
+	add_child(suelo)
+	var malla_suelo = caja(suelo, Vector3(960, 0.2, 960),
+		Vector3(0, -0.1, 0), Color("#527b40"), true)
+	malla_suelo.material_override = crear_material_suelo()
+
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 12345
+
+	for i in range(145):
+		var p = Vector3(rng.randf_range(-150, 150), 0,
+			rng.randf_range(-150, 150))
+		if p.length() > 5:
+			crear_arbol(p)
+
+	for i in range(58):
+		crear_roca(Vector3(rng.randf_range(-135, 135), 0,
+			rng.randf_range(-135, 135)))
+
+	for i in range(55):
+		crear_arbusto(Vector3(rng.randf_range(-120, 120), 0,
+			rng.randf_range(-120, 120)))
+
+	# Nuevos recursos comestibles repartidos por el bosque.
+	for i in range(22):
+		crear_planta_bayas(Vector3(rng.randf_range(-130, 130), 0,
+			rng.randf_range(-130, 130)))
+
+	# Dos puntos de agua fáciles de encontrar durante la exploración.
+	crear_fuente_agua(Vector3(-8, 0, -10))
+	crear_fuente_agua(Vector3(32, 0, 24))
+
+	crear_arbol(Vector3(3, 0, -5))
+	crear_roca(Vector3(-3, 0, -5))
+	crear_piedrita(Vector3(-1, 0, -2))
+	for i in range(18):
+		crear_piedrita(Vector3(rng.randf_range(-35, 35), 0, rng.randf_range(-35, 35)))
+	crear_arbusto(Vector3(0, 0, -7))
+
+	for i in range(34):
+		crear_animal(Vector3(rng.randf_range(-245, 245), 0,
+			rng.randf_range(-245, 245)))
+
+	# Dragones raros: se encuentran explorando, no aparecen cerca del refugio inicial.
+	crear_dragon(Vector3(-88, 0, -118), "Dragon de bosque", Color("#4d9b68"), 1.0)
+	crear_dragon(Vector3(138, 0, 78), "Dragon de fuego", Color("#c85b37"), 1.15)
+	crear_dragon(Vector3(82, 0, -132), "Dragon de hielo", Color("#75b9d1"), 1.05)
+	crear_dragon(Vector3(-145, 0, 22), "Dragon ancestral", Color("#9875bd"), 1.3)
+
+	# Puesto inicial de mejoras y red de mercaderes especializados.
+	# El vendedor del inicio conserva las mejoras de habilidades.
+	crear_vendedor(Vector3(12, 0, -18))
+	# Un mercader del continente inicia el sistema de trueque por oro.
+	crear_vendedor_isla(Vector3(175, 0, 165), "Mercader del Continente", "campesino", Color("#b88a52"))
+
+	# Refugios separados para premiar la exploración.
+	crear_cabana(Vector3(-72, 0, -58), 0.35, 0)
+	crear_cabana(Vector3(78, 0, -105), -0.55, 1)
+	crear_cabana(Vector3(-118, 0, 82), 0.8, 2)
+	crear_cabana(Vector3(122, 0, 48), -0.25, 3)
+	crear_cabana(Vector3(18, 0, 132), 0.1, 4)
+
+	# Relieve y zonas naturales para que el mapa tenga más variedad.
+	crear_montana(Vector3(-125, 0, -105), 19.0, 13.0)
+	crear_montana(Vector3(-145, 0, -72), 13.0, 10.0)
+	crear_montana(Vector3(132, 0, -118), 21.0, 15.0)
+	crear_montana(Vector3(105, 0, -142), 14.0, 10.0)
+	crear_montana(Vector3(145, 0, 118), 18.0, 12.0)
+	crear_montana(Vector3(-142, 0, 132), 17.0, 12.0)
+
+	# Lagos en zonas separadas del punto inicial y de las cabañas.
+	crear_lago(Vector3(-92, 0, 18), Vector2(13, 9))
+	crear_lago(Vector3(62, 0, 72), Vector2(16, 11))
+	crear_lago(Vector3(5, 0, -125), Vector2(12, 8))
+
+	# Solo una fortaleza principal en el continente, lejos de lagos y ríos.
+	# La segunda fortaleza queda en la isla arcana, a una gran distancia.
+	crear_castillo(Vector3(-365, 0, -115), 0.25, 0)
+
+	# Río serpenteante en el sector este del mapa.
+	crear_rio([Vector3(118, 0, -65), Vector3(105, 0, -35), Vector3(119, 0, -5), Vector3(104, 0, 25), Vector3(116, 0, 55), Vector3(96, 0, 85)])
+
+	# BIOMAS DEL CONTINENTE PRINCIPAL: el terreno ahora mide 960 x 960.
+	# Los parches ovalados y la vegetación propia rompen la apariencia de llanura uniforme.
+	crear_zona_bioma_organica(Vector3(-305, 0.012, -275), Vector2(205, 185), Color("#426746"), "Bosque ancestral", 11)
+	crear_zona_bioma_organica(Vector3(-300, 0.013, 55), Vector2(190, 225), Color("#365e43"), "Bosque de secuoyas", 12)
+	crear_zona_bioma_organica(Vector3(-295, 0.014, 295), Vector2(205, 165), Color("#52684f"), "Pantano", 13)
+	crear_zona_bioma_organica(Vector3(300, 0.015, 65), Vector2(215, 205), Color("#8b7447"), "Bosque otoñal", 14)
+	crear_zona_bioma_organica(Vector3(305, 0.016, -305), Vector2(195, 180), Color("#91a6a5"), "Tundra", 15)
+	crear_zona_bioma_organica(Vector3(305, 0.017, 305), Vector2(205, 180), Color("#c1a16b"), "Desierto", 16)
+	crear_zona_bioma_organica(Vector3(5, 0.018, -35), Vector2(190, 165), Color("#829b57"), "Pradera dorada", 17)
+
+	crear_lago(Vector3(-340, 0, 265), Vector2(18, 12))
+	crear_lago(Vector3(360, 0, 210), Vector2(17, 12))
+	crear_lago(Vector3(270, 0, -390), Vector2(15, 10))
+	crear_rio([Vector3(-430, 0, 120), Vector3(-390, 0, 150), Vector3(-350, 0, 175), Vector3(-315, 0, 210)])
+
+	# Bosques con árboles de siluetas distintas: secuoyas, sauces, pinos y copas otoñales.
+	poblar_bioma(Vector3(-305, 0, -275), Vector2(190, 170), 2, 20, 15, "Hongos", Color("#aa78c7"), "hongo", 11)
+	poblar_bioma(Vector3(-300, 0, 55), Vector2(175, 205), 2, 22, 10, "Hierbas medicinales", Color("#83b86c"), "helecho", 12)
+	poblar_bioma(Vector3(-295, 0, 295), Vector2(185, 145), 4, 10, 16, "Hongos", Color("#a879c5"), "hongo", 13)
+	poblar_bioma(Vector3(300, 0, 65), Vector2(190, 180), 3, 18, 15, "Flores lunares", Color("#e2bd68"), "flor", 14)
+	poblar_bioma(Vector3(305, 0, -305), Vector2(175, 160), 1, 14, 10, "Hierbas medicinales", Color("#a8c7b7"), "helecho", 15)
+	poblar_bioma(Vector3(5, 0, -35), Vector2(165, 140), 0, 6, 18, "Flores lunares", Color("#e6c65e"), "flor", 17)
+
+	# Vegetación de borde y rocas en las regiones que antes estaban casi vacías.
+	for i in range(38):
+		var borde_pos = Vector3(rng.randf_range(-445, 445), 0, rng.randf_range(-445, 445))
+		if borde_pos.length() > 260.0 and not esta_en_lago_o_rio(borde_pos):
+			crear_arbol(borde_pos)
+	for i in range(28):
+		crear_roca(Vector3(rng.randf_range(-440, 440), 0, rng.randf_range(-440, 440)))
+
+	# Nuevos relieves y lagunas secundarias para que cada zona tenga puntos de referencia.
+	crear_montana(Vector3(390, 0, -390), 26.0, 18.0)
+	crear_montana(Vector3(425, 0, -340), 18.0, 13.0)
+	crear_montana(Vector3(-410, 0, -385), 23.0, 16.0)
+	crear_montana(Vector3(-395, 0, -325), 15.0, 11.0)
+
+	# Fauna por hábitat: nuevos osos, alces, cabras, búhos, cocodrilos y nutrias.
+	for i in range(4):
+		crear_animal(Vector3(rng.randf_range(-385, -235), 0, rng.randf_range(-355, -190)), "Oso")
+	for i in range(7):
+		crear_animal(Vector3(rng.randf_range(-390, -215), 0, rng.randf_range(-170, 5)), "Alce")
+	for i in range(6):
+		crear_animal(Vector3(rng.randf_range(235, 420), 0, rng.randf_range(-385, -220)), "Cabra montes")
+	for i in range(6):
+		crear_animal(Vector3(rng.randf_range(220, 400), 0, rng.randf_range(-15, 165)), "Buho")
+	for i in range(7):
+		crear_animal(Vector3(rng.randf_range(-380, -215), 0, rng.randf_range(235, 390)), "Cocodrilo")
+	for i in range(4):
+		crear_animal(Vector3(rng.randf_range(-360, -210), 0, rng.randf_range(180, 340)), "Nutria")
+
+	# Recursos especiales: peces, cristales y cactus en las zonas correspondientes.
+	for i in range(12):
+		crear_recurso_especial(Vector3(randf_range(45, 82), 0, randf_range(60, 88)), "Pescado", Color("#6bbbd0"))
+	for i in range(14):
+		crear_recurso_especial(Vector3(randf_range(300, 420), 0, randf_range(280, 405)), "Cristal dracónico", Color("#a77be8"))
+	for i in range(28):
+		crear_cactus(Vector3(randf_range(230, 430), 0, randf_range(220, 430)))
+
+	# Ruinas antiguas del continente: pequeños objetivos de exploración con cofres.
+	crear_ruina_antigua(Vector3(-420, 0, 35), 0)
+	crear_ruina_antigua(Vector3(420, 0, 35), 1)
+	crear_ruina_antigua(Vector3(0, 0, 425), 2)
+
+	# Más lagos distribuidos por el continente.
+	crear_lago(Vector3(-48, 0, 104), Vector2(10, 7))
+	crear_lago(Vector3(128, 0, -28), Vector2(12, 8))
+	crear_lago(Vector3(-148, 0, -18), Vector2(9, 7))
+	crear_lago(Vector3(22, 0, 154), Vector2(11, 7))
+	crear_lago(Vector3(154, 0, 112), Vector2(10, 7))
+	crear_lago(Vector3(-18, 0, -168), Vector2(11, 8))
+	crear_lago(Vector3(-118, 0, 130), Vector2(9, 6))
+
+	# Cuatro islas grandes con biomas, recursos y una entrada de mina cada una.
+	crear_isla(Vector3(-640, 0, 0), "Isla del Bosque", Color("#668c50"), 0)
+	crear_isla(Vector3(640, 0, 0), "Isla Rocosa", Color("#8a806c"), 1)
+	crear_isla(Vector3(0, 0, -640), "Isla Boreal", Color("#78949a"), 2)
+	crear_isla(Vector3(0, 0, 640), "Isla Tropical", Color("#6c9a58"), 3)
+
+	# Cuatro islas lejanas nuevas: el archipiélago ahora ocupa una región mucho mayor.
+	crear_isla(Vector3(-900, 0, -900), "Isla de las Sombras", Color("#655b78"), 4)
+	crear_isla(Vector3(900, 0, -900), "Isla Volcánica", Color("#a36a4b"), 5)
+	crear_isla(Vector3(-900, 0, 900), "Isla de Cristal", Color("#7891b7"), 6)
+	crear_isla(Vector3(900, 0, 900), "Isla Arcana", Color("#587e9b"), 7)
+
+	# Cada isla tiene un comerciante especializado; sus objetos se pagan con oro minado.
+	crear_vendedor_isla(Vector3(-640, 0, 0) + Vector3(48, 0, -6), "Herbolario del Bosque", "boticario", Color("#668c50"))
+	crear_vendedor_isla(Vector3(640, 0, 0) + Vector3(48, 0, -6), "Herrero de la Isla Rocosa", "herrero", Color("#8a806c"))
+	crear_vendedor_isla(Vector3(0, 0, -640) + Vector3(48, 0, -6), "Cazador Boreal", "cazador", Color("#78949a"))
+	crear_vendedor_isla(Vector3(0, 0, 640) + Vector3(48, 0, -6), "Marinero Tropical", "marinero", Color("#6c9a58"))
+	crear_vendedor_isla(Vector3(-900, 0, -900) + Vector3(48, 0, -6), "Mercader de las Sombras", "ocultista", Color("#655b78"))
+	crear_vendedor_isla(Vector3(900, 0, -900) + Vector3(48, 0, -6), "Forjador Volcánico", "forjador", Color("#a36a4b"))
+	crear_vendedor_isla(Vector3(-900, 0, 900) + Vector3(48, 0, -6), "Cristalero", "cristalero", Color("#7891b7"))
+	crear_vendedor_isla(Vector3(900, 0, 900) + Vector3(48, 0, -6), "Comerciante Arcano", "arcano", Color("#587e9b"))
+
+	# Torres antiguas, magos guardianes y una zona volcánica peligrosa.
+	crear_torre_arcana(Vector3(-900, 0, -900) + Vector3(8, 0, -8), Color("#8066a8"))
+	crear_torre_arcana(Vector3(-900, 0, 900) + Vector3(8, 0, -8), Color("#7bb7db"))
+	crear_torre_arcana(Vector3(900, 0, 900) + Vector3(8, 0, -8), Color("#9c80de"))
+	crear_mago(Vector3(-900, 0, -900) + Vector3(-22, 0, 22), "Mago de sombras", Color("#79589f"), 0)
+	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
+	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
+	crear_mago(Vector3(900, 0, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
+	crear_zona_lava(Vector3(900, 0.06, -900) + Vector3(25, 0, 20), Vector2(18, 13))
+
+	# Una fortaleza remota protege el acceso al archipiélago arcano.
+	crear_castillo(Vector3(900, 0, 900) + Vector3(-28, 0, -24), -0.45, 3)
+
+	# Entradas de mina grandes y visibles en el continente.
+	crear_cueva(Vector3(-158, 0, -82), "MINA DEL BOSQUE")
+	crear_cueva(Vector3(176, 0, -72), "MINA DE LA TUNDRA")
+
+	# Se eliminó la fortaleza del desierto para evitar castillos demasiado juntos.
+	# El botín de exploración del desierto queda en ruinas y campamentos menores.
+
+	# Naufragios explorables en las rutas marítimas entre el continente y las islas.
+	crear_naufragio(Vector3(535, -0.22, 155), 0.35, 0)
+	crear_naufragio(Vector3(-535, -0.22, -155), -0.6, 1)
+	crear_naufragio(Vector3(155, -0.22, -535), 0.95, 2)
+
+	# Relieves nuevos, colocados solo en zonas libres del continente.
+	crear_paisajes_v39()
+
+	# Tiburones patrullan el océano; solo persiguen al jugador que está nadando.
+	crear_tiburon(Vector3(535, -0.10, 35), 0)
+	crear_tiburon(Vector3(-535, -0.10, 110), 1)
+	crear_tiburon(Vector3(75, -0.10, 535), 2)
+	crear_tiburon(Vector3(-90, -0.10, -535), 3)
+	crear_tiburon(Vector3(535, -0.10, -260), 4)
+	crear_tiburon(Vector3(-535, -0.10, 260), 5)
+	crear_tiburon(Vector3(620, -0.10, 135), 6)
+	crear_tiburon(Vector3(-615, -0.10, -125), 7)
+	crear_tiburon(Vector3(760, -0.10, 820), 8)
+	crear_tiburon(Vector3(-780, -0.10, -820), 9)
+
+
+func crear_cielo_detallado():
+	# Sol visible, además de la luz direccional que ilumina el terreno.
+	sol_visual = Node3D.new()
+	sol_visual.name = "Sol"
+	add_child(sol_visual)
+	var disco_solar = esfera(sol_visual, Vector3.ZERO, Vector3(10, 10, 10), Color("#ffe7a1"))
+	var material_sol = StandardMaterial3D.new()
+	material_sol.albedo_color = Color("#ffe7a1")
+	material_sol.emission_enabled = true
+	material_sol.emission = Color("#ffd16a")
+	material_sol.emission_energy_multiplier = 1.25
+	disco_solar.material_override = material_sol
+	var halo_solar = esfera(sol_visual, Vector3.ZERO, Vector3(13, 13, 13), Color(1.0, 0.78, 0.38, 0.16))
+	var material_halo = StandardMaterial3D.new()
+	material_halo.albedo_color = Color(1.0, 0.78, 0.38, 0.13)
+	material_halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material_halo.emission_enabled = true
+	material_halo.emission = Color("#ffbe58")
+	material_halo.emission_energy_multiplier = 0.42
+	halo_solar.material_override = material_halo
+	sol_visual.position = Vector3(-65, 72, -105)
+	for i in range(10):
+		var nube = Node3D.new()
+		add_child(nube)
+		var x = randf_range(-1200, 1200)
+		var z = randf_range(-1200, 1200)
+		nube.position = Vector3(x, randf_range(34, 49), z)
+		var tono = Color("#ffffff") if randf() > 0.25 else Color("#dce8f1")
+		for j in range(5):
+			var escala = randf_range(3.0, 5.5)
+			esfera(nube, Vector3(randf_range(-5, 5), randf_range(-0.5, 1.2), randf_range(-2, 2)), Vector3(escala, escala * 0.42, escala * 0.68), tono)
+		nubes.append(nube)
+
+
+func crear_zona_bioma(pos: Vector3, tam: Vector2, color: Color, nombre: String):
+	var zona = MeshInstance3D.new()
+	var malla = PlaneMesh.new()
+	malla.size = tam
+	zona.mesh = malla
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 1.0
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	zona.material_override = mat
+	zona.position = pos
+	zona.name = "Bioma_" + nombre
+	add_child(zona)
+
+
+func crear_zona_bioma_organica(pos: Vector3, tam: Vector2, color: Color, nombre: String, semilla: int):
+	# Varias manchas ovaladas superpuestas dan un borde menos geométrico que un rectángulo.
+	var rng = RandomNumberGenerator.new()
+	rng.seed = semilla * 7919
+	for i in range(9):
+		var parche = MeshInstance3D.new()
+		var forma = CylinderMesh.new()
+		forma.top_radius = 1.0
+		forma.bottom_radius = 1.0
+		forma.height = 0.018
+		forma.radial_segments = 16
+		parche.mesh = forma
+		parche.name = "Bioma_%s_%d" % [nombre.replace(" ", "_"), i]
+		var material = StandardMaterial3D.new()
+		material.albedo_color = color.lightened(rng.randf_range(0.0, 0.045)) if i % 2 == 0 else color.darkened(rng.randf_range(0.0, 0.05))
+		material.roughness = 1.0
+		parche.material_override = material
+		var factor = 1.0 if i == 0 else rng.randf_range(0.30, 0.58)
+		parche.scale = Vector3(tam.x * 0.5 * factor, 1.0, tam.y * 0.5 * factor)
+		parche.position = pos + Vector3(rng.randf_range(-tam.x * 0.22, tam.x * 0.22), 0.012 + i * 0.0005, rng.randf_range(-tam.y * 0.22, tam.y * 0.22))
+		add_child(parche)
+	objetos_mapa.append(pos)
+
+
+func poblar_bioma(centro: Vector3, tam: Vector2, variedad_arbol: int, cantidad_arboles: int, cantidad_plantas: int, recurso: String, color: Color, forma_planta: String, semilla: int):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = semilla * 104729
+	for i in range(maxi(1, int(round(cantidad_arboles * 0.65)))):
+		var punto = Vector3(centro.x + rng.randf_range(-tam.x * 0.5, tam.x * 0.5), 0.0, centro.z + rng.randf_range(-tam.y * 0.5, tam.y * 0.5))
+		if Vector2(punto.x, punto.z).length() > 18.0 and not esta_en_lago_o_rio(punto):
+			crear_arbol(punto, variedad_arbol)
+	for i in range(maxi(1, int(round(cantidad_plantas * 0.62)))):
+		var punto_planta = Vector3(centro.x + rng.randf_range(-tam.x * 0.5, tam.x * 0.5), 0.0, centro.z + rng.randf_range(-tam.y * 0.5, tam.y * 0.5))
+		if not esta_en_lago_o_rio(punto_planta):
+			crear_planta_bioma(punto_planta, recurso, color, forma_planta)
+
+
+func crear_planta_bioma(pos: Vector3, recurso: String, color: Color, forma_planta: String):
+	var planta = StaticBody3D.new()
+	planta.position = pos
+	planta.set_meta("vida", 7)
+	planta.set_meta("vida_max", 7)
+	planta.set_meta("tipo", "arbusto")
+	planta.set_meta("recurso", recurso)
+	planta.set_meta("cantidad", 1)
+	add_child(planta)
+	match forma_planta:
+		"hongo":
+			caja(planta, Vector3(0.10, 0.28, 0.10), Vector3(0, 0.14, 0), Color("#e8d7bd"))
+			esfera(planta, Vector3(0, 0.31, 0), Vector3(0.44, 0.22, 0.44), color)
+			esfera(planta, Vector3(0.12, 0.39, -0.08), Vector3(0.08, 0.06, 0.08), Color.WHITE)
+		"flor":
+			caja(planta, Vector3(0.045, 0.48, 0.045), Vector3(0, 0.24, 0), Color("#56874a"))
+			esfera(planta, Vector3(0, 0.50, 0), Vector3(0.13, 0.13, 0.13), Color("#e7c84e"))
+			for angulo in range(5):
+				var a = TAU * float(angulo) / 5.0
+				esfera(planta, Vector3(cos(a) * 0.12, 0.51, sin(a) * 0.12), Vector3(0.12, 0.08, 0.12), color)
+		"helecho":
+			caja(planta, Vector3(0.05, 0.44, 0.05), Vector3(0, 0.22, 0), Color("#477c43"))
+			for lado in [-1.0, 1.0]:
+				for i in range(3):
+					var hoja = caja(planta, Vector3(0.09, 0.035, 0.52), Vector3(lado * (0.12 + i * 0.06), 0.12 + i * 0.11, -0.05), color)
+					hoja.rotation.z = lado * 0.48
+		"juncos":
+			for i in range(4):
+				var tallo = caja(planta, Vector3(0.045, 0.72 + randf_range(0.0, 0.25), 0.045), Vector3(randf_range(-0.15, 0.15), 0.38, randf_range(-0.15, 0.15)), color)
+				tallo.rotation.z = randf_range(-0.12, 0.12)
+	var col = CollisionShape3D.new()
+	var forma = SphereShape3D.new()
+	forma.radius = 0.30
+	col.shape = forma
+	col.position.y = 0.30
+	planta.add_child(col)
+	registrar_culling_visual(planta, 135.0)
+
+
+func crear_ruina_antigua(pos: Vector3, indice: int):
+	var ruina = Node3D.new()
+	ruina.name = "Ruina_Antigua_%d" % indice
+	ruina.position = pos
+	add_child(ruina)
+	var piedra = Color("#777b7b") if indice != 2 else Color("#8d806b")
+	var piso = MeshInstance3D.new()
+	var disco = CylinderMesh.new()
+	disco.top_radius = 7.0
+	disco.bottom_radius = 7.0
+	disco.height = 0.18
+	disco.radial_segments = 24
+	piso.mesh = disco
+	var mat_piso = StandardMaterial3D.new()
+	mat_piso.albedo_color = Color("#625f59")
+	mat_piso.roughness = 1.0
+	piso.material_override = mat_piso
+	piso.position.y = 0.10
+	ruina.add_child(piso)
+
+	# Las columnas y el obelisco comparten un StaticBody3D para que sus colisiones sean válidas.
+	var estructura = StaticBody3D.new()
+	estructura.name = "Estructura_Ruina"
+	ruina.add_child(estructura)
+	for i in range(7):
+		var angulo = TAU * float(i) / 7.0
+		var alto = 3.2 + float((i + indice) % 3) * 0.8
+		var columna = caja(estructura, Vector3(0.8, alto, 0.8), Vector3(cos(angulo) * 5.2, alto * 0.5, sin(angulo) * 5.2), piedra, true)
+		columna.rotation.y = angulo
+	caja(estructura, Vector3(1.0, 7.0, 1.0), Vector3(0, 3.5, 0), piedra.darkened(0.12), true)
+	esfera(estructura, Vector3(0, 7.5, 0), Vector3(1.0, 1.4, 1.0), Color("#a78be8" if indice == 2 else "#83a9a0"))
+
+	var cofre_ruina = StaticBody3D.new()
+	cofre_ruina.position = Vector3(2.5, 0, 2.0)
+	cofre_ruina.set_meta("cofre", true)
+	cofre_ruina.set_meta("abierto", false)
+	cofre_ruina.set_meta("botin", {"Esencia arcana": 2 + indice, "Hierbas medicinales": 2, "Hierro": 3 + indice})
+	ruina.add_child(cofre_ruina)
+	caja(cofre_ruina, Vector3(1.2, 0.7, 0.9), Vector3(0, 0.4, 0), Color("#80542f"), true)
+	caja(cofre_ruina, Vector3(1.28, 0.15, 0.96), Vector3(0, 0.83, 0), Color("#b88948"))
+	var cartel = Label3D.new()
+	cartel.text = "RUINAS ANTIGUAS"
+	cartel.position = Vector3(0, 9.5, 0)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.modulate = Color("#e4d8b8")
+	ruina.add_child(cartel)
+	objetos_mapa.append(pos)
+
+func crear_recurso_especial(pos: Vector3, recurso: String, color: Color):
+	var nodo = StaticBody3D.new()
+	nodo.position = pos
+	nodo.set_meta("vida", 8)
+	nodo.set_meta("vida_max", 8)
+	nodo.set_meta("tipo", "arbusto")
+	nodo.set_meta("recurso", recurso)
+	nodo.set_meta("cantidad", 1)
+	add_child(nodo)
+	esfera(nodo, Vector3(0, 0.45, 0), Vector3(0.48, 0.75, 0.48), color)
+	var col = CollisionShape3D.new()
+	var shape = SphereShape3D.new()
+	shape.radius = 0.55
+	col.shape = shape
+	col.position.y = 0.45
+	nodo.add_child(col)
+	registrar_culling_visual(nodo, 150.0)
+
+
+func crear_cactus(pos: Vector3):
+	var cactus = StaticBody3D.new()
+	cactus.position = pos
+	cactus.set_meta("vida", 10)
+	cactus.set_meta("vida_max", 10)
+	cactus.set_meta("tipo", "arbusto")
+	cactus.set_meta("recurso", "Fibra")
+	cactus.set_meta("cantidad", 2)
+	add_child(cactus)
+	caja(cactus, Vector3(0.38, 2.0, 0.38), Vector3(0, 1.0, 0), Color("#4c8b4b"), true)
+	caja(cactus, Vector3(1.0, 0.28, 0.28), Vector3(0.48, 1.15, 0), Color("#4c8b4b"), false)
+	registrar_peligro_contacto(cactus, 1.25, 7.0)
+	registrar_culling_visual(cactus, 150.0)
+
+
+func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
+	var dragon = StaticBody3D.new()
+	dragon.name = nombre.replace(" ", "_")
+	dragon.position = pos
+	dragon.scale = Vector3.ONE * escala
+	dragon.set_meta("dragon", true)
+	dragon.set_meta("nombre_dragon", nombre)
+	dragon.set_meta("domesticado", false)
+	dragon.set_meta("vida", 95 if nombre != "Dragon ancestral" else 160)
+	dragon.set_meta("vida_max", 95 if nombre != "Dragon ancestral" else 160)
+	dragon.set_meta("tipo", "dragon")
+	dragon.set_meta("ataque", 12 if nombre != "Dragon ancestral" else 20)
+	dragon.set_meta("altura_vuelo", 3.0 if nombre == "Dragon de bosque" else (9.0 if nombre == "Dragon de fuego" else (6.0 if nombre == "Dragon de hielo" else 13.0)))
+	dragon.set_meta("velocidad_vuelo", 1.0 if nombre == "Dragon de bosque" else (1.45 if nombre == "Dragon de fuego" else 1.15))
+	dragon.set_meta("reloj_ataque", randf_range(0.0, 1.5))
+	dragon.set_meta("rumbo", Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized())
+	dragon.set_meta("fase", randf_range(0.0, TAU))
+	add_child(dragon)
+	esfera(dragon, Vector3(0, 1.05, 0), Vector3(0.9, 0.85, 1.55), color)
+	esfera(dragon, Vector3(0, 1.35, -0.85), Vector3(0.68, 0.62, 0.78), color.lightened(0.12))
+	esfera(dragon, Vector3(0, 1.18, -1.35), Vector3(0.42, 0.3, 0.48), color.darkened(0.12))
+	for lado in [-1.0, 1.0]:
+		# Alas con membrana y nervaduras en lugar de dos simples óvalos.
+		var ala = MeshInstance3D.new()
+		var plano_ala = PlaneMesh.new()
+		plano_ala.size = Vector2(1.55, 1.25)
+		ala.mesh = plano_ala
+		var material_ala = StandardMaterial3D.new()
+		material_ala.albedo_color = Color(color.r * 0.62, color.g * 0.62, color.b * 0.62, 0.78)
+		material_ala.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material_ala.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material_ala.roughness = 0.72
+		ala.material_override = material_ala
+		dragon.add_child(ala)
+		ala.position = Vector3(lado * 1.05, 1.42, 0.18)
+		ala.rotation = Vector3(PI * 0.5, lado * 0.12, lado * -0.20)
+		crear_rama_visual(dragon, Vector3(lado * 0.40, 1.30, 0.10), Vector3(lado * 1.82, 1.72, 0.20), 0.085, color.darkened(0.20))
+		crear_rama_visual(dragon, Vector3(lado * 0.68, 1.25, 0.18), Vector3(lado * 1.76, 0.93, 0.22), 0.06, color.darkened(0.20))
+		esfera(dragon, Vector3(lado * 0.48, 1.72, -0.9), Vector3(0.12, 0.48, 0.12), Color("#e8d9b0"))
+		esfera(dragon, Vector3(lado * 0.25, 1.48, -1.12), Vector3(0.10, 0.10, 0.10), Color("#ffdc66"))
+		esfera(dragon, Vector3(lado * 0.42, 0.55, 0.55), Vector3(0.22, 0.7, 0.22), color.darkened(0.18))
+	var cola = esfera(dragon, Vector3(0, 0.95, 1.12), Vector3(0.3, 0.3, 1.35), color.darkened(0.15))
+	esfera(dragon, Vector3(0, 0.98, 1.82), Vector3(0.42, 0.25, 0.45), color.lightened(0.1))
+	# Placas dorsales y escamas más oscuras para dar volumen al lomo.
+	for i in range(4):
+		crear_cono_visual(dragon, Vector3(0, 1.55, 0.35 + float(i) * 0.34), 0.17 - float(i) * 0.018, 0.42 - float(i) * 0.035, color.lightened(0.10))
+	for lado in [-1.0, 1.0]:
+		crear_cono_visual(dragon, Vector3(lado * 0.20, 1.80, -1.08), 0.12, 0.42, Color("#e7d5ae"))
+	var col = CollisionShape3D.new()
+	var shape = SphereShape3D.new()
+	shape.radius = 1.15
+	col.shape = shape
+	col.position.y = 1.0
+	dragon.add_child(col)
+	dragones.append(dragon)
+
+
+func domesticar_o_montar_dragon(dragon: Node3D):
+	if not is_instance_valid(dragon):
+		return
+	if not bool(dragon.get_meta("domesticado", false)):
+		var especie = str(dragon.get_meta("nombre_dragon", "Dragon de bosque"))
+		var comida = "Bayas"
+		var cantidad = 6
+		if especie == "Dragon de fuego":
+			comida = "Carne cocida"
+			cantidad = 4
+		elif especie == "Dragon de hielo":
+			comida = "Pescado"
+			cantidad = 4
+		elif especie == "Dragon ancestral":
+			comida = "Cristal dracónico"
+			cantidad = 3
+		if int(inventario.get(comida, 0)) < cantidad:
+			mostrar_aviso("%s necesita %d %s para confiar en vos" % [especie, cantidad, comida])
+			return
+		inventario[comida] -= cantidad
+		dragon.set_meta("domesticado", true)
+		dragon_companero = dragon
+		mostrar_aviso("¡Domesticaste al %s! Volvé a interactuar para montarlo." % str(dragon.get_meta("nombre_dragon")))
+		actualizar_hud()
+		return
+	if dragon_companero == dragon and not dragon_montado:
+		dragon_montado = true
+		var pos = dragon.global_position
+		dragon.get_parent().remove_child(dragon)
+		jugador.add_child(dragon)
+		dragon.position = Vector3(0, -1.25, -0.65)
+		dragon.rotation = Vector3.ZERO
+		mostrar_aviso("Montura activada: SHIFT para acelerar, ESPACIO para volar")
+	else:
+		desmontar_dragon()
+
+
+func desmontar_dragon():
+	if not dragon_montado or not is_instance_valid(dragon_companero):
+		dragon_montado = false
+		return
+	var pos = jugador.global_position + jugador.global_transform.basis.x * 1.8
+	jugador.remove_child(dragon_companero)
+	add_child(dragon_companero)
+	dragon_companero.global_position = pos
+	dragon_montado = false
+	mostrar_aviso("Te bajaste del dragon")
+
+
+func crear_montana(pos: Vector3, ancho: float, alto: float):
+	var montana = StaticBody3D.new()
+	montana.position = pos
+	add_child(montana)
+	var piedra_base = Color("#68766b")
+	var forma = SphereMesh.new()
+	forma.radius = 1.0
+	forma.height = 2.0
+	forma.radial_segments = 11
+	forma.rings = 6
+	var malla = MeshInstance3D.new()
+	malla.mesh = forma
+	malla.material_override = obtener_material_visual(piedra_base, 1.0)
+	malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	montana.add_child(malla)
+	malla.position.y = alto * 0.72
+	malla.scale = Vector3(ancho, alto, ancho)
+	# Rocas secundarias rompen la silueta de esfera perfecta.
+	for i in range(3):
+		var angulo = TAU * float(i) / 3.0 + 0.45
+		var roca = esfera(montana, Vector3(cos(angulo) * ancho * 0.46, alto * 0.25, sin(angulo) * ancho * 0.46), Vector3(ancho * 0.48, alto * 0.60, ancho * 0.42), piedra_base.lightened(0.06 * float(i)))
+		roca.rotation.z = -0.12 + float(i) * 0.08
+	# Cumbres claras en las montañas altas para reconocer la tundra desde lejos.
+	if alto >= 15.0:
+		var nieve = esfera(montana, Vector3(0, alto * 1.38, 0), Vector3(ancho * 0.54, alto * 0.30, ancho * 0.54), Color("#d8e3df"))
+		nieve.scale = Vector3(ancho * 0.52, alto * 0.28, ancho * 0.52)
+	var col = CollisionShape3D.new()
+	var esfera_col = SphereShape3D.new()
+	esfera_col.radius = 1.0
+	col.shape = esfera_col
+	col.position.y = alto * 0.72
+	col.scale = Vector3(ancho, alto, ancho)
+	montana.add_child(col)
+	objetos_mapa.append(pos)
+	registrar_culling_visual(montana, 300.0)
+
+
+func crear_lago(pos: Vector3, tamano: Vector2):
+	var agua = MeshInstance3D.new()
+	var plano = PlaneMesh.new()
+	plano.size = Vector2(2, 2)
+	plano.subdivide_width = 28
+	plano.subdivide_depth = 28
+	agua.mesh = plano
+	if material_agua_lagos == null:
+		material_agua_lagos = crear_material_agua(Color("#16485c"), Color("#5aa1b1"), 0.075)
+	agua.material_override = material_agua_lagos
+	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	agua.position = Vector3(pos.x, 0.045, pos.z)
+	agua.scale = Vector3(tamano.x, 1.0, tamano.y)
+	add_child(agua)
+	zonas_lago.append({"centro": pos, "radio": tamano})
+	var orilla = MeshInstance3D.new()
+	var disco = CylinderMesh.new()
+	disco.top_radius = 1.0
+	disco.bottom_radius = 1.0
+	disco.height = 0.08
+	disco.radial_segments = 48
+	orilla.mesh = disco
+	orilla.material_override = obtener_material_visual(Color("#a99b70"), 1.0)
+	orilla.position = Vector3(pos.x, 0.015, pos.z)
+	orilla.scale = Vector3(tamano.x + 1.3, 1.0, tamano.y + 1.3)
+	add_child(orilla)
+	objetos_mapa.append(pos)
+
+
+func esta_en_mar(pos: Vector3) -> bool:
+	if en_cueva:
+		return false
+	var dentro_continente = absf(pos.x) <= 480.0 and absf(pos.z) <= 480.0
+	if dentro_continente:
+		return false
+	for centro_isla in centros_islas:
+		var distancia_isla = Vector2(pos.x - centro_isla.x, pos.z - centro_isla.z).length()
+		if distancia_isla <= 82.0:
+			return false
+	return true
+
+
+func distancia_a_segmento_2d(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab = b - a
+	var largo_cuadrado = ab.length_squared()
+	if largo_cuadrado <= 0.001:
+		return p.distance_to(a)
+	var t = clampf((p - a).dot(ab) / largo_cuadrado, 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+func esta_en_lago_o_rio(pos: Vector3) -> bool:
+	for zona in zonas_lago:
+		var centro: Vector3 = zona["centro"]
+		var radio: Vector2 = zona["radio"]
+		var dx = (pos.x - centro.x) / maxf(1.0, radio.x * 0.88)
+		var dz = (pos.z - centro.z) / maxf(1.0, radio.y * 0.88)
+		if dx * dx + dz * dz <= 1.0:
+			return true
+	for tramo in segmentos_rio:
+		var inicio: Vector3 = tramo["inicio"]
+		var fin: Vector3 = tramo["fin"]
+		var distancia = distancia_a_segmento_2d(Vector2(pos.x, pos.z), Vector2(inicio.x, inicio.z), Vector2(fin.x, fin.z))
+		if distancia <= float(tramo["ancho"]):
+			return true
+	return false
+
+
+func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
+	for zona in zonas_tierra_segura:
+		var centro: Vector3 = zona["centro"]
+		var radio: Vector2 = zona["radio"]
+		if absf(pos.x - centro.x) <= radio.x and absf(pos.z - centro.z) <= radio.y:
+			return true
+	return false
+
+
+func esta_en_agua(pos: Vector3) -> bool:
+	# Las explanadas de castillos y sus alrededores nunca se consideran agua,
+	# aunque un lago o un tramo de río pase cerca de la estructura.
+	if esta_en_zona_tierra_segura(pos):
+		return false
+	return esta_en_mar(pos) or esta_en_lago_o_rio(pos)
+
+
+func nivel_agua_en(pos: Vector3) -> float:
+	return 0.045 if esta_en_lago_o_rio(pos) else -0.34
+
+
+func restaurar_colision_terreno():
+	if jugador != null and colision_nado_desactivada:
+		jugador.set_collision_mask_value(1, true)
+		colision_nado_desactivada = false
+
+
+func actualizar_estado_nado() -> bool:
+	if jugador == null:
+		return false
+	if barco_montado or dragon_montado or en_cueva:
+		if nadando:
+			nadando = false
+			tiempo_ahogo = 0.0
+			reloj_danio_ahogo = 0.0
+		restaurar_colision_terreno()
+		return false
+	var pos = jugador.global_position
+	var agua = esta_en_agua(pos)
+	var superficie = nivel_agua_en(pos)
+	if agua and (nadando or pos.y <= superficie + 1.55):
+		if not nadando:
+			nadando = true
+			tiempo_ahogo = 0.0
+			reloj_danio_ahogo = 0.0
+			aviso_ahogo_mostrado = false
+			jugador.set_collision_mask_value(1, false)
+			colision_nado_desactivada = true
+			jugador.global_position.y = superficie - 0.22
+			mostrar_aviso("Entraste al agua: mantené ESPACIO para sacar la cabeza y nadá hacia la costa.")
+			reproducir_sonido("sonido_agua", -10.0)
+	elif nadando and not agua:
+		nadando = false
+		tiempo_ahogo = 0.0
+		reloj_danio_ahogo = 0.0
+		aviso_ahogo_mostrado = false
+		restaurar_colision_terreno()
+		jugador.global_position.y = maxf(jugador.global_position.y, 0.95)
+		cansancio = minf(cansancio_max, cansancio + 8.0)
+		mostrar_aviso("Llegaste a tierra firme. Recuperás el aliento.")
+		reproducir_sonido("sonido_agua", -12.0)
+	return nadando
+
+
+func actualizar_superficie_nado(delta: float, moviendo: bool):
+	if not nadando or jugador == null:
+		return
+	var superficie = nivel_agua_en(jugador.global_position)
+	var quiere_subir = Input.is_key_pressed(KEY_SPACE)
+	var corre = Input.is_key_pressed(KEY_SHIFT) and moviendo
+	var gasto = 0.45 + (0.65 if moviendo else 0.15) + (1.25 if quiere_subir else 0.0) + (0.85 if corre else 0.0)
+	if chaleco_salvavidas:
+		gasto *= 0.78
+	if aletas_nado:
+		gasto *= 0.90
+	cansancio = maxf(0.0, cansancio - delta * gasto)
+	if quiere_subir and cansancio > 0.0:
+		var objetivo_y = superficie - 0.22
+		jugador.global_position.y = move_toward(jugador.global_position.y, objetivo_y, delta * 2.6)
+	else:
+		var velocidad_hundimiento = 0.48 if cansancio > 0.0 else 1.35
+		jugador.global_position.y -= delta * velocidad_hundimiento
+	var cabeza_y = jugador.global_position.y + camara.position.y
+	if cabeza_y < superficie - 0.08:
+		tiempo_ahogo += delta
+		if tiempo_ahogo >= 1.5:
+			reloj_danio_ahogo += delta
+			if reloj_danio_ahogo >= 0.75:
+				reloj_danio_ahogo = 0.0
+				vida = maxf(0.0, vida - 6.0)
+				if vida <= 0.0:
+					iniciar_muerte()
+		if not aviso_ahogo_mostrado:
+			mostrar_aviso("¡Te estás hundiendo! Mantené ESPACIO para salir a la superficie.")
+			aviso_ahogo_mostrado = true
+	else:
+		tiempo_ahogo = maxf(0.0, tiempo_ahogo - delta * 2.0)
+		reloj_danio_ahogo = 0.0
+		aviso_ahogo_mostrado = false
+
+
+func registrar_peligro_fuego(nodo: Node3D, radio: float, danio_por_segundo: float):
+	nodo.set_meta("radio_danio", radio)
+	nodo.set_meta("danio_segundo", danio_por_segundo)
+	fuentes_danio_fuego.append(nodo)
+
+
+func registrar_peligro_contacto(nodo: Node3D, radio: float, danio_por_segundo: float):
+	nodo.set_meta("radio_contacto", radio)
+	nodo.set_meta("danio_contacto", danio_por_segundo)
+	fuentes_danio_contacto.append(nodo)
+
+
+func crear_zona_lava(pos: Vector3, tamano: Vector2):
+	var lava = MeshInstance3D.new()
+	var plano = PlaneMesh.new()
+	plano.size = tamano
+	lava.mesh = plano
+	var material = StandardMaterial3D.new()
+	material.albedo_color = Color("#d94b24")
+	material.emission_enabled = true
+	material.emission = Color("#ff4c16")
+	material.emission_energy_multiplier = 0.8
+	material.roughness = 0.4
+	lava.material_override = material
+	lava.position = pos
+	add_child(lava)
+	var borde = MeshInstance3D.new()
+	var borde_malla = PlaneMesh.new()
+	borde_malla.size = tamano + Vector2(2.5, 2.5)
+	borde.mesh = borde_malla
+	var borde_mat = StandardMaterial3D.new()
+	borde_mat.albedo_color = Color("#4b3734")
+	borde_mat.roughness = 1.0
+	borde.material_override = borde_mat
+	borde.position = pos + Vector3(0, -0.035, 0)
+	add_child(borde)
+	zonas_lava.append({"centro": pos, "radio": tamano * 0.5})
+	objetos_mapa.append(pos)
+
+
+func actualizar_danio_caida():
+	if jugador == null or nadando or barco_montado or dragon_montado or en_cueva:
+		siguiendo_caida = false
+		return
+	if not jugador.is_on_floor():
+		if jugador.velocity.y < -0.3:
+			if not siguiendo_caida:
+				altura_maxima_caida = jugador.global_position.y
+				siguiendo_caida = true
+			else:
+				altura_maxima_caida = maxf(altura_maxima_caida, jugador.global_position.y)
+	elif siguiendo_caida:
+		var distancia_caida = altura_maxima_caida - jugador.global_position.y
+		siguiendo_caida = false
+		if distancia_caida > 6.0:
+			var danio_caida = (distancia_caida - 6.0) * 4.0
+			vida = maxf(0.0, vida - danio_caida)
+			mostrar_aviso("¡Caída fuerte! -%d de vida" % int(ceil(danio_caida)))
+			if vida <= 0.0:
+				iniciar_muerte()
+
+
+func actualizar_peligros(delta: float):
+	if jugador == null or tiempo_proteccion_reaparicion > 0.0:
+		return
+	var posicion = jugador.global_position
+	var danio_total = 0.0
+	var cerca_fuego = false
+	for i in range(fuentes_danio_fuego.size() - 1, -1, -1):
+		var fuente = fuentes_danio_fuego[i]
+		if not is_instance_valid(fuente):
+			fuentes_danio_fuego.remove_at(i)
+			continue
+		var distancia_horizontal = Vector2(posicion.x - fuente.global_position.x, posicion.z - fuente.global_position.z).length()
+		var distancia_vertical = absf(posicion.y - fuente.global_position.y)
+		if distancia_horizontal <= float(fuente.get_meta("radio_danio", 2.0)) and distancia_vertical < 3.0:
+			cerca_fuego = true
+			danio_total += float(fuente.get_meta("danio_segundo", 8.0))
+	for i in range(fuentes_danio_contacto.size() - 1, -1, -1):
+		var peligro = fuentes_danio_contacto[i]
+		if not is_instance_valid(peligro):
+			fuentes_danio_contacto.remove_at(i)
+			continue
+		var distancia_contacto = Vector2(posicion.x - peligro.global_position.x, posicion.z - peligro.global_position.z).length()
+		if distancia_contacto <= float(peligro.get_meta("radio_contacto", 1.0)) and absf(posicion.y - peligro.global_position.y) < 3.0:
+			danio_total += float(peligro.get_meta("danio_contacto", 5.0))
+	for zona in zonas_lava:
+		var centro: Vector3 = zona["centro"]
+		var radio: Vector2 = zona["radio"]
+		var dx = absf(posicion.x - centro.x) / maxf(1.0, radio.x)
+		var dz = absf(posicion.z - centro.z) / maxf(1.0, radio.y)
+		if dx <= 1.0 and dz <= 1.0 and posicion.y < centro.y + 2.0:
+			danio_total += 18.0
+	if cerca_fuego:
+		reloj_sonido_fuego -= delta
+		if reloj_sonido_fuego <= 0.0:
+			reproducir_sonido("sonido_fuego", -22.0)
+			reloj_sonido_fuego = 2.8
+	else:
+		reloj_sonido_fuego = 0.0
+	if danio_total > 0.0:
+		vida = maxf(0.0, vida - danio_total * delta)
+		reloj_aviso_peligro += delta
+		if reloj_aviso_peligro >= 1.0:
+			reloj_aviso_peligro = 0.0
+			mostrar_aviso("¡Cuidado! Un peligro del entorno te está lastimando.")
+		if vida <= 0.0:
+			iniciar_muerte()
+
+
+func crear_torre_arcana(pos: Vector3, color: Color):
+	var torre = Node3D.new()
+	torre.position = pos
+	torre.name = "Torre_Arcana"
+	add_child(torre)
+	var piedra = StaticBody3D.new()
+	torre.add_child(piedra)
+	caja(piedra, Vector3(12, 0.65, 12), Vector3(0, 0.33, 0), Color("#454b5c"), true)
+	caja(piedra, Vector3(14, 1.2, 14), Vector3(0, 10.2, 0), Color("#777b8e"))
+	for x in [-4.5, 4.5]:
+		for z in [-4.5, 4.5]:
+			caja(piedra, Vector3(1.2, 13, 1.2), Vector3(x, 6.5, z), Color("#34394a"), true)
+			esfera(torre, Vector3(x, 13.5, z), Vector3(0.8, 0.8, 0.8), color)
+	esfera(torre, Vector3(0, 11.5, 0), Vector3(1.7, 2.3, 1.7), color)
+	var luz_torre = OmniLight3D.new()
+	luz_torre.light_color = color
+	luz_torre.light_energy = 1.5
+	luz_torre.omni_range = 15.0
+	luz_torre.position.y = 11.0
+	torre.add_child(luz_torre)
+	var cartel = Label3D.new()
+	cartel.text = "TORRE ARCANA"
+	cartel.position = Vector3(0, 14.5, 0)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.modulate = Color("#e8ddff")
+	torre.add_child(cartel)
+	objetos_mapa.append(pos)
+
+
+func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
+	var mago = StaticBody3D.new()
+	mago.name = nombre.replace(" ", "_")
+	mago.position = pos
+	mago.set_meta("mago", true)
+	mago.set_meta("enemigo", true)
+	mago.set_meta("vida", 125 + indice * 20)
+	mago.set_meta("vida_max", 125 + indice * 20)
+	mago.set_meta("recompensa", 55 + indice * 20)
+	mago.set_meta("reloj_lanzamiento", randf_range(1.0, 2.5))
+	mago.set_meta("danio_magico", 9 + indice * 2)
+	add_child(mago)
+	caja(mago, Vector3(0.9, 1.55, 0.65), Vector3(0, 0.95, 0), color, true)
+	esfera(mago, Vector3(0, 1.95, -0.05), Vector3(0.62, 0.62, 0.62), Color("#c8a88e"))
+	esfera(mago, Vector3(0, 2.02, -0.33), Vector3(0.48, 0.20, 0.16), Color("#241f33"))
+	caja(mago, Vector3(0.12, 2.1, 0.12), Vector3(0.72, 1.0, 0), Color("#59452f"))
+	esfera(mago, Vector3(0.72, 2.2, 0), Vector3(0.42, 0.42, 0.42), color)
+	var col = CollisionShape3D.new()
+	var forma = CapsuleShape3D.new()
+	forma.radius = 0.55
+	forma.height = 2.8
+	col.shape = forma
+	col.position.y = 1.35
+	mago.add_child(col)
+	magos.append(mago)
+	objetos_mapa.append(pos)
+
+
+func crear_proyectil_magico(mago: Node3D):
+	reproducir_sonido("sonido_magia", -9.0)
+	var proyectil = Node3D.new()
+	proyectil.name = "ProyectilArcano"
+	add_child(proyectil)
+	proyectil.global_position = mago.global_position + Vector3(0, 2.0, 0)
+	var color = Color("#a78be8")
+	esfera(proyectil, Vector3.ZERO, Vector3(0.48, 0.48, 0.48), color)
+	var luz_orbe = OmniLight3D.new()
+	luz_orbe.light_color = color
+	luz_orbe.light_energy = 1.5
+	luz_orbe.omni_range = 4.0
+	proyectil.add_child(luz_orbe)
+	var destino = jugador.global_position + Vector3(0, 0.35, 0)
+	var danio = float(mago.get_meta("danio_magico", 10))
+	var tween = create_tween()
+	tween.tween_property(proyectil, "global_position", destino, 0.9)
+	tween.tween_callback(resolver_proyectil_magico.bind(proyectil, destino, danio))
+
+
+func resolver_proyectil_magico(proyectil: Node3D, destino: Vector3, danio: float):
+	if is_instance_valid(proyectil):
+		proyectil.queue_free()
+	if jugador == null or muriendo or reapareciendo or tiempo_proteccion_reaparicion > 0.0:
+		return
+	if jugador.global_position.distance_to(destino) <= 3.0:
+		if amuleto_proteccion:
+			danio *= 0.65
+		vida = maxf(0.0, vida - danio)
+		reproducir_sonido("sonido_danio", -7.0)
+		mostrar_aviso("¡Un mago te alcanzó con magia! -%d vida" % int(danio))
+		if vida <= 0.0:
+			iniciar_muerte()
+
+
+func actualizar_magia(delta: float):
+	if jugador == null or barco_montado or dragon_montado or en_cueva or nadando:
+		return
+	for mago in magos:
+		if not is_instance_valid(mago):
+			continue
+		var reloj = maxf(0.0, float(mago.get_meta("reloj_lanzamiento", 0.0)) - delta)
+		var distancia = mago.global_position.distance_to(jugador.global_position)
+		if distancia < 30.0 and distancia > 3.0 and reloj <= 0.0:
+			crear_proyectil_magico(mago)
+			reloj = 3.4
+		mago.set_meta("reloj_lanzamiento", reloj)
+
+
+func crear_tiburon(pos: Vector3, indice: int):
+	var tiburon = Node3D.new()
+	tiburon.name = "Tiburon_%d" % indice
+	tiburon.position = pos
+	tiburon.set_meta("origen", pos)
+	tiburon.set_meta("fase", randf_range(0.0, TAU))
+	tiburon.set_meta("reloj_ataque", randf_range(0.2, 2.0))
+	tiburon.set_meta("rumbo", Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).normalized())
+	add_child(tiburon)
+	var gris = Color("#697b84")
+	esfera(tiburon, Vector3(0, 0, 0), Vector3(1.0, 0.48, 2.5), gris)
+	esfera(tiburon, Vector3(0, -0.02, -1.0), Vector3(0.72, 0.36, 1.0), gris.lightened(0.12))
+	# Aleta dorsal y cola estilizadas.
+	var dorsal = caja(tiburon, Vector3(0.14, 0.72, 0.62), Vector3(0, 0.48, 0.1), gris.darkened(0.12))
+	dorsal.rotation.z = -0.18
+	var cola_izq = caja(tiburon, Vector3(0.12, 0.55, 0.95), Vector3(0, 0.0, 1.55), gris)
+	cola_izq.rotation.x = -0.32
+	var aleta_izq = caja(tiburon, Vector3(1.0, 0.10, 0.72), Vector3(-0.72, -0.12, 0.1), gris)
+	var aleta_der = caja(tiburon, Vector3(1.0, 0.10, 0.72), Vector3(0.72, -0.12, 0.1), gris)
+	aleta_izq.rotation.y = -0.20
+	aleta_der.rotation.y = 0.20
+	esfera(tiburon, Vector3(0, -0.08, -1.18), Vector3(0.13, 0.10, 0.12), Color("#20252a"))
+	tiburones.append(tiburon)
+
+
+func actualizar_tiburones(delta: float):
+	var jugador_en_mar = nadando and esta_en_mar(jugador.global_position) and not barco_montado and not dragon_montado
+	for tiburon in tiburones:
+		if not is_instance_valid(tiburon):
+			continue
+		if tiburon.global_position.distance_squared_to(jugador.global_position) > 260.0 * 260.0 and not jugador_en_mar:
+			continue
+		var origen: Vector3 = tiburon.get_meta("origen", tiburon.global_position)
+		var fase = float(tiburon.get_meta("fase", 0.0)) + delta * 0.8
+		tiburon.set_meta("fase", fase)
+		var distancia = Vector2(tiburon.global_position.x - jugador.global_position.x, tiburon.global_position.z - jugador.global_position.z).length()
+		if jugador_en_mar and distancia < 48.0:
+			var reloj = maxf(0.0, float(tiburon.get_meta("reloj_ataque", 0.0)) - delta)
+			var direccion = jugador.global_position - tiburon.global_position
+			direccion.y = 0.0
+			if direccion.length() > 0.1:
+				direccion = direccion.normalized()
+				tiburon.global_position += direccion * 3.6 * delta
+				tiburon.rotation.y = atan2(-direccion.x, -direccion.z)
+			if distancia < 2.6:
+				if reloj <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
+					vida = maxf(0.0, vida - 11.0)
+					reproducir_sonido("sonido_danio", -6.0)
+					reloj = 2.0
+					mostrar_aviso("¡Un tiburón se acercó demasiado! -11 de vida. Volvé a la costa.")
+					if vida <= 0.0:
+						iniciar_muerte()
+			tiburon.set_meta("reloj_ataque", reloj)
+		else:
+			var rumbo: Vector3 = tiburon.get_meta("rumbo", Vector3.FORWARD)
+			if randf() < delta * 0.16:
+				rumbo = Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).normalized()
+			tiburon.set_meta("rumbo", rumbo)
+			var patrulla = origen + Vector3(cos(fase) * 5.0, 0.0, sin(fase * 0.7) * 5.0)
+			tiburon.global_position = tiburon.global_position.lerp(patrulla, delta * 0.45)
+			if rumbo.length() > 0.1:
+				tiburon.rotation.y = atan2(-rumbo.x, -rumbo.z)
+		tiburon.global_position.y = -0.08 + sin(fase * 2.0) * 0.07
+		# Movimiento leve de cola para que no parezcan objetos quietos.
+		var cola = tiburon.get_child(3) if tiburon.get_child_count() > 3 else null
+		if cola is Node3D:
+			cola.rotation.y = sin(fase * 4.0) * 0.16
+
+
+func crear_naufragio(pos: Vector3, giro: float, indice: int):
+	var naufragio = Node3D.new()
+	naufragio.name = "Naufragio_%d" % indice
+	naufragio.position = pos
+	naufragio.rotation.y = giro
+	add_child(naufragio)
+	# Restos de un barco antiguo medio hundido, usados como punto de exploración.
+	caja(naufragio, Vector3(3.8, 0.35, 8.0), Vector3(0, -0.12, 0), Color("#533c2d"))
+	caja(naufragio, Vector3(0.35, 1.5, 5.5), Vector3(-1.65, 0.35, 0.2), Color("#765238"))
+	caja(naufragio, Vector3(0.35, 1.2, 4.8), Vector3(1.55, 0.28, -0.5), Color("#765238"))
+	var mastil = caja(naufragio, Vector3(0.18, 4.2, 0.18), Vector3(0, 1.8, -0.4), Color("#61442d"))
+	mastil.rotation.z = 0.25
+	caja(naufragio, Vector3(2.2, 1.1, 0.18), Vector3(0.6, 2.2, -0.4), Color("#6c5140"))
+	var cofre_marino = StaticBody3D.new()
+	cofre_marino.name = "Cofre_Naufragio"
+	cofre_marino.position = Vector3(0.0, -0.18, 2.25)
+	cofre_marino.set_meta("cofre", true)
+	cofre_marino.set_meta("abierto", false)
+	var botin = {"Perlas": 2 + indice, "Hierro": 3 + indice, "Monedas": 25 + indice * 15, "Pescado": 2}
+	if indice == 2:
+		botin["Cristal dracónico"] = 1
+	cofre_marino.set_meta("botin", botin)
+	naufragio.add_child(cofre_marino)
+	caja(cofre_marino, Vector3(1.25, 0.75, 0.95), Vector3(0, 0.38, 0), Color("#80542f"), true)
+	caja(cofre_marino, Vector3(1.3, 0.16, 1.0), Vector3(0, 0.84, 0), Color("#b88948"))
+	var cartel = Label3D.new()
+	cartel.text = "NAUFRAGIO"
+	cartel.font_size = 26
+	cartel.modulate = Color("#c8e3e7")
+	cartel.position = Vector3(0, 1.5, 2.2)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	naufragio.add_child(cartel)
+	objetos_mapa.append(pos)
+
+
+func crear_rio(puntos: Array):
+	for i in range(puntos.size() - 1):
+		var inicio = puntos[i]
+		var fin = puntos[i + 1]
+		var tramo = fin - inicio
+		segmentos_rio.append({"inicio": inicio, "fin": fin, "ancho": 4.2})
+		var agua = MeshInstance3D.new()
+		var plano = PlaneMesh.new()
+		plano.size = Vector2(1, 1)
+		agua.mesh = plano
+		var material = StandardMaterial3D.new()
+		material.albedo_color = Color("#367f9d")
+		material.roughness = 0.22
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		agua.material_override = material
+		agua.position = (inicio + fin) * 0.5 + Vector3(0, 0.052, 0)
+		agua.rotation.y = atan2(tramo.x, tramo.z)
+		agua.scale = Vector3(7.0, 1.0, tramo.length() * 0.62)
+		add_child(agua)
+		objetos_mapa.append(agua.position)
+
+
+func crear_barco(pos: Vector3) -> StaticBody3D:
+	var barco = StaticBody3D.new()
+	barco.name = "Barco_Fabricado"
+	barco.position = pos
+	barco.set_meta("barco", true)
+	add_child(barco)
+
+	# Casco de madera con proa estrecha, cubierta y dos remos.
+	caja(barco, Vector3(2.3, 0.48, 4.8), Vector3(0, 0.0, 0), Color("#805633"))
+	caja(barco, Vector3(1.85, 0.18, 3.9), Vector3(0, 0.30, 0), Color("#b58a55"))
+	caja(barco, Vector3(2.0, 0.18, 0.18), Vector3(0, 0.28, -1.95), Color("#694629"))
+	caja(barco, Vector3(1.8, 0.18, 0.18), Vector3(0, 0.28, 1.85), Color("#694629"))
+	caja(barco, Vector3(0.16, 0.55, 0.16), Vector3(0, 0.62, 0.2), Color("#6d482b"))
+	caja(barco, Vector3(0.9, 0.12, 0.75), Vector3(0, 0.62, 0.2), Color("#9a7247"))
+	for lado in [-1.0, 1.0]:
+		var remo = caja(barco, Vector3(0.10, 0.10, 2.4), Vector3(lado * 1.35, 0.18, 0.0), Color("#a77b4b"))
+		remo.rotation.y = lado * -0.22
+
+	var colision = CollisionShape3D.new()
+	colision.name = "ColisionBarco"
+	var forma = BoxShape3D.new()
+	forma.size = Vector3(2.4, 0.8, 4.9)
+	colision.shape = forma
+	colision.position.y = 0.05
+	barco.add_child(colision)
+	return barco
+
+
+func montar_barco(barco: StaticBody3D):
+	if not is_instance_valid(barco) or barco_montado:
+		return
+	barco_actual = barco
+	barco_montado = true
+	var colision = barco.get_node_or_null("ColisionBarco") as CollisionShape3D
+	if colision != null:
+		colision.disabled = true
+	barco.collision_layer = 0
+	barco.collision_mask = 0
+	jugador.global_position.y = 0.95
+	jugador.velocity = Vector3.ZERO
+	barco.global_position = jugador.global_position - Vector3(0, 1.10, 0)
+	barco.rotation.y = jugador.rotation.y
+	mostrar_aviso("A bordo | E para bajar | WASD para navegar")
+
+
+func cerca_de_tierra(posicion: Vector3) -> bool:
+	if absf(posicion.x) <= 478.0 and absf(posicion.z) <= 478.0:
+		return true
+	for centro_isla in centros_islas:
+		var distancia = Vector2(posicion.x - centro_isla.x, posicion.z - centro_isla.z).length()
+		if distancia <= 73.0:
+			return true
+	return false
+
+
+func desmontar_barco(forzado: bool = false):
+	if not barco_montado:
+		return
+	var desembarco_en_agua = not cerca_de_tierra(jugador.global_position)
+	if is_instance_valid(barco_actual):
+		barco_actual.global_position = jugador.global_position - Vector3(0, 1.10, 0) + jugador.global_transform.basis.x * 2.0
+		barco_actual.rotation.y = jugador.rotation.y
+		barco_actual.global_position.y = -0.15
+		barco_actual.collision_layer = 1
+		barco_actual.collision_mask = 1
+		var colision = barco_actual.get_node_or_null("ColisionBarco") as CollisionShape3D
+		if colision != null:
+			colision.disabled = false
+	barco_montado = false
+	barco_actual = null
+	jugador.global_position.y = 0.95
+	jugador.velocity = Vector3.ZERO
+	nadando = false
+	tiempo_ahogo = 0.0
+	restaurar_colision_terreno()
+	if desembarco_en_agua:
+		mostrar_aviso("Saltaste al agua. WASD para nadar y SHIFT para acelerar.")
+	else:
+		mostrar_aviso("Desembarcaste")
+
+
+func crear_oceano():
+	var oceano = MeshInstance3D.new()
+	var plano = PlaneMesh.new()
+	plano.size = Vector2(3000, 3000)
+	plano.subdivide_width = 72
+	plano.subdivide_depth = 72
+	oceano.mesh = plano
+	if material_agua_oceano == null:
+		material_agua_oceano = crear_material_agua(Color("#10465c"), Color("#3b91aa"), 0.30)
+	oceano.material_override = material_agua_oceano
+	oceano.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	oceano.position = Vector3(0, -0.34, 0)
+	add_child(oceano)
+
+
+func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
+	var acantilado = MeshInstance3D.new()
+	var forma_acantilado = CylinderMesh.new()
+	forma_acantilado.top_radius = 80.0
+	forma_acantilado.bottom_radius = 101.0
+	forma_acantilado.height = 9.0
+	forma_acantilado.radial_segments = 48
+	acantilado.mesh = forma_acantilado
+	var material_acantilado = StandardMaterial3D.new()
+	material_acantilado.albedo_color = Color("#746b5d")
+	material_acantilado.roughness = 1.0
+	acantilado.material_override = material_acantilado
+	acantilado.position = pos + Vector3(0, -4.5, 0)
+	add_child(acantilado)
+
+	var playa = MeshInstance3D.new()
+	var forma_playa = CylinderMesh.new()
+	forma_playa.top_radius = 84.0
+	forma_playa.bottom_radius = 84.0
+	forma_playa.height = 0.08
+	forma_playa.radial_segments = 64
+	playa.mesh = forma_playa
+	var material_playa = StandardMaterial3D.new()
+	material_playa.albedo_color = Color("#b6a477")
+	material_playa.roughness = 1.0
+	playa.material_override = material_playa
+	playa.position = pos + Vector3(0, 0.04, 0)
+	add_child(playa)
+
+	var terreno = StaticBody3D.new()
+	terreno.position = pos
+	terreno.set_meta("suelo_excavable", true)
+	add_child(terreno)
+	var colision_terreno = CollisionShape3D.new()
+	var forma_colision = CylinderShape3D.new()
+	forma_colision.radius = 80.0
+	forma_colision.height = 0.20
+	colision_terreno.shape = forma_colision
+	colision_terreno.position.y = 0.10
+	terreno.add_child(colision_terreno)
+
+	var superficie = MeshInstance3D.new()
+	var forma_superficie = CylinderMesh.new()
+	forma_superficie.top_radius = 79.0
+	forma_superficie.bottom_radius = 79.0
+	forma_superficie.height = 0.12
+	forma_superficie.radial_segments = 64
+	superficie.mesh = forma_superficie
+	var material_superficie = StandardMaterial3D.new()
+	material_superficie.albedo_color = color
+	material_superficie.roughness = 1.0
+	superficie.material_override = material_superficie
+	superficie.position.y = 0.14
+	terreno.add_child(superficie)
+
+	centros_islas.append(pos)
+	objetos_mapa.append(pos)
+	var cartel = Label3D.new()
+	cartel.text = nombre
+	cartel.position = pos + Vector3(0, 2.8, 0)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.font_size = 42
+	cartel.pixel_size = 0.009
+	cartel.modulate = Color("#fff2d2")
+	add_child(cartel)
+
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 8100 + indice * 73
+	for i in range(9):
+		var angulo = rng.randf_range(0.0, TAU)
+		var distancia = rng.randf_range(18.0, 61.0)
+		var punto = Vector3(pos.x + cos(angulo) * distancia, 0.20, pos.z + sin(angulo) * distancia)
+		if indice == 1 and i % 3 == 0:
+			crear_roca(punto)
+		else:
+			crear_arbol(punto)
+	for i in range(5):
+		var angulo_roca = rng.randf_range(0.0, TAU)
+		var distancia_roca = rng.randf_range(22.0, 66.0)
+		crear_roca(Vector3(pos.x + cos(angulo_roca) * distancia_roca, 0.20, pos.z + sin(angulo_roca) * distancia_roca))
+
+	crear_lago(pos + Vector3(18, 0.20, -18), Vector2(10, 7))
+	crear_cueva(pos + Vector3(-30, 0.20, 28), nombre + " - Cueva")
+	if indice == 1 or indice == 3:
+		crear_recurso_especial(pos + Vector3(35, 0.20, 30), "Cristal dracónico", Color("#a77be8"))
+
+
+func crear_cueva(pos: Vector3, nombre: String):
+	var entrada = StaticBody3D.new()
+	entrada.name = nombre.replace(" ", "_")
+	entrada.position = pos
+	entrada.set_meta("cueva_entrada", true)
+	add_child(entrada)
+	registrar_culling_visual(entrada, 185.0)
+
+	# Boca oscura y arco de roca para reconocer la mina desde lejos.
+	caja(entrada, Vector3(3.8, 3.8, 0.35), Vector3(0, 1.9, -0.3), Color("#171b20"))
+	caja(entrada, Vector3(0.85, 3.2, 1.15), Vector3(-1.55, 1.6, 0), Color("#55534d"))
+	caja(entrada, Vector3(0.85, 3.2, 1.15), Vector3(1.55, 1.6, 0), Color("#55534d"))
+	caja(entrada, Vector3(3.9, 0.8, 1.2), Vector3(0, 3.25, 0), Color("#625d54"))
+	caja(entrada, Vector3(4.4, 0.22, 1.8), Vector3(0, 0.08, 0.45), Color("#95866d"))
+	var objetivo_entrada = CollisionShape3D.new()
+	var forma_entrada = BoxShape3D.new()
+	forma_entrada.size = Vector3(1.25, 1.7, 0.45)
+	objetivo_entrada.shape = forma_entrada
+	objetivo_entrada.position = Vector3(0, 1.0, 0.55)
+	entrada.add_child(objetivo_entrada)
+	var cartel = Label3D.new()
+	cartel.text = nombre + "\nE PARA ENTRAR"
+	cartel.font_size = 34
+	cartel.modulate = Color("#f3d69a")
+	cartel.position = Vector3(0, 4.25, 0.15)
+	entrada.add_child(cartel)
+	objetos_mapa.append(pos)
+
+	if not mina_interior_creada:
+		crear_interior_mina()
+		mina_interior_creada = true
+
+
+func crear_interior_mina():
+	var centro = Vector3(700, -25, 700)
+	var sala = StaticBody3D.new()
+	sala.name = "Interior_Mina"
+	sala.position = centro
+	add_child(sala)
+	caja(sala, Vector3(42, 1.0, 42), Vector3.ZERO, Color("#383b3d"), true)
+	caja(sala, Vector3(42, 12, 1.0), Vector3(0, 6, -21), Color("#484744"), true)
+	caja(sala, Vector3(42, 12, 1.0), Vector3(0, 6, 21), Color("#484744"), true)
+	# Aberturas laterales de seis metros para entrar a las galerías ramificadas.
+	for lado_mina in [-1.0, 1.0]:
+		for lado_z in [-1.0, 1.0]:
+			caja(sala, Vector3(1.0, 12, 18), Vector3(lado_mina * 21, 6, lado_z * 12), Color("#484744"), true)
+	crear_galerias_ramificadas_mina(centro, 1)
+	caja(sala, Vector3(42, 1.0, 42), Vector3(0, 12, 0), Color("#292d31"))
+
+	var luz_mina = OmniLight3D.new()
+	luz_mina.light_color = Color("#e6a96b")
+	luz_mina.light_energy = 1.5
+	luz_mina.omni_range = 26
+	luz_mina.position = Vector3(0, 8, 0)
+	sala.add_child(luz_mina)
+	var cristal_luz = OmniLight3D.new()
+	cristal_luz.light_color = Color("#6ab8df")
+	cristal_luz.light_energy = 1.0
+	cristal_luz.omni_range = 11
+	cristal_luz.position = Vector3(-11, 1.8, -8)
+	sala.add_child(cristal_luz)
+
+	# Punto de salida interactivo, visible apenas entrás.
+	var salida = StaticBody3D.new()
+	salida.name = "Salida_Mina"
+	salida.position = centro + Vector3(0, 1.0, 15)
+	salida.set_meta("salida_cueva", true)
+	sala.add_child(salida)
+	caja(salida, Vector3(2.2, 2.6, 0.25), Vector3(0, 0.4, 0), Color("#274a43"))
+	var salida_col = CollisionShape3D.new()
+	var salida_forma = BoxShape3D.new()
+	salida_forma.size = Vector3(2.2, 2.5, 0.8)
+	salida_col.shape = salida_forma
+	salida_col.position.y = 0.4
+	salida.add_child(salida_col)
+	var texto_salida = Label3D.new()
+	texto_salida.text = "SALIDA\nE"
+	texto_salida.font_size = 44
+	texto_salida.modulate = Color("#a4edc4")
+	texto_salida.position = Vector3(0, 2.1, 0.2)
+	salida.add_child(texto_salida)
+
+	# Menas de hierro/cristal: requieren un pico para extraer el mineral.
+	crear_mina(centro + Vector3(-12, 1.0, -8), "Hierro", Color("#9aa4ad"))
+	crear_mina(centro + Vector3(12, 1.0, -10), "Hierro", Color("#9aa4ad"))
+	crear_mina(centro + Vector3(9, 1.0, 6), "Cristal dracónico", Color("#a77be8"))
+	crear_mina(centro + Vector3(-14, 1.0, 7), "Hierro", Color("#9aa4ad"))
+
+	# El oro es escaso: aparece en pocas vetas profundas y requiere un pico.
+	crear_mina(centro + Vector3(-4, 1.0, 2), "Oro", Color("#e8bd4b"))
+	crear_mina(centro + Vector3(15, 1.0, -2), "Oro", Color("#e8bd4b"))
+	crear_mina(centro + Vector3(-16, 1.0, -15), "Oro", Color("#e8bd4b"))
+	crear_mina(centro + Vector3(-2, 1.0, 17), "Oro", Color("#e8bd4b"))
+	crear_mina(centro + Vector3(17, 1.0, 10), "Oro", Color("#e8bd4b"))
+	crear_mina(centro + Vector3(-18, 1.0, 14), "Oro", Color("#e8bd4b"))
+	crear_mina(centro + Vector3(0, 1.0, -18), "Oro", Color("#e8bd4b"))
+	crear_mina(centro + Vector3(18, 1.0, -16), "Oro", Color("#e8bd4b"))
+
+	# Montículos enterrados: se abren con la pala y esconden recursos.
+	crear_excavacion(centro + Vector3(-5, 0.6, -13), "Hierro", 3)
+	crear_excavacion(centro + Vector3(5, 0.6, 11), "Cristal dracónico", 2)
+	crear_excavacion(centro + Vector3(14, 0.6, 2), "Hierro", 2)
+	crear_excavacion(centro + Vector3(16, 0.6, -14), "Oro", 1)
+	crear_excavacion(centro + Vector3(-17, 0.6, 16), "Oro", 1)
+	crear_escalera_mina(centro + Vector3(15, 0, -14), 2, "BAJAR AL NIVEL 2")
+
+	# Segundo y tercer nivel: cámaras separadas con mejores minerales y más riesgo.
+	crear_nivel_mina_extra(2, Vector3(760, -45, 700))
+	crear_nivel_mina_extra(3, Vector3(820, -65, 700))
+
+
+func crear_nivel_mina_extra(nivel: int, centro: Vector3):
+	var sala = StaticBody3D.new()
+	sala.name = "Interior_Mina_Nivel_%d" % nivel
+	sala.position = centro
+	add_child(sala)
+	caja(sala, Vector3(38, 1.0, 38), Vector3.ZERO, Color("#303438") if nivel == 2 else Color("#262a30"), true)
+	caja(sala, Vector3(38, 10, 1.0), Vector3(0, 5, -19), Color("#45413d"), true)
+	caja(sala, Vector3(38, 10, 1.0), Vector3(0, 5, 19), Color("#45413d"), true)
+	# Las galerías laterales se abren a ambos lados de cada nivel profundo.
+	for lado_mina in [-1.0, 1.0]:
+		for lado_z in [-1.0, 1.0]:
+			caja(sala, Vector3(1.0, 10, 16), Vector3(lado_mina * 19, 5, lado_z * 11), Color("#45413d"), true)
+	crear_galerias_ramificadas_mina(centro, nivel)
+	caja(sala, Vector3(38, 1.0, 38), Vector3(0, 10, 0), Color("#202328"))
+
+	var luz = OmniLight3D.new()
+	luz.position = Vector3(0, 7, 0)
+	luz.omni_range = 23
+	luz.light_energy = 1.2 if nivel == 2 else 0.9
+	luz.light_color = Color("#d28b5c") if nivel == 2 else Color("#8d79c2")
+	sala.add_child(luz)
+	var posiciones_antorchas = [Vector2(-14, -14), Vector2(14, -14), Vector2(-14, 14), Vector2(14, 14)]
+	for posicion_antorcha in posiciones_antorchas:
+		var antorcha = OmniLight3D.new()
+		antorcha.position = Vector3(posicion_antorcha.x, 3.0, posicion_antorcha.y)
+		antorcha.omni_range = 7
+		antorcha.light_energy = 0.65
+		antorcha.light_color = Color("#ffad62")
+		sala.add_child(antorcha)
+
+	var titulo = Label3D.new()
+	titulo.text = "NIVEL 2 - GALERÍA DE HIERRO" if nivel == 2 else "NIVEL 3 - ABISMO CRISTALINO"
+	titulo.position = Vector3(0, 4.0, -17.5)
+	titulo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	titulo.font_size = 34
+	titulo.modulate = Color("#e5bc86") if nivel == 2 else Color("#c6a9f0")
+	sala.add_child(titulo)
+
+	if nivel == 2:
+		crear_mina(centro + Vector3(-11, 1.0, -7), "Hierro", Color("#9aa4ad"))
+		crear_mina(centro + Vector3(10, 1.0, -8), "Hierro", Color("#9aa4ad"))
+		crear_mina(centro + Vector3(8, 1.0, 8), "Oro", Color("#e8bd4b"))
+		crear_mina(centro + Vector3(-12, 1.0, 9), "Oro", Color("#e8bd4b"))
+		crear_mina(centro + Vector3(0, 1.0, 0), "Obsidiana", Color("#51436f"))
+		crear_excavacion(centro + Vector3(13, 0.6, -1), "Oro", 2)
+		crear_excavacion(centro + Vector3(-4, 0.6, 13), "Hierro", 3)
+		crear_escalera_mina(centro + Vector3(14, 0, 13), 1, "SUBIR AL NIVEL 1")
+		crear_escalera_mina(centro + Vector3(-14, 0, -13), 3, "BAJAR AL NIVEL 3")
+	else:
+		crear_mina(centro + Vector3(-12, 1.0, -8), "Oro", Color("#e8bd4b"))
+		crear_mina(centro + Vector3(12, 1.0, -9), "Cristal lunar", Color("#9e83dc"))
+		crear_mina(centro + Vector3(10, 1.0, 9), "Obsidiana", Color("#51436f"))
+		crear_mina(centro + Vector3(-12, 1.0, 10), "Esencia arcana", Color("#6eb9c9"))
+		crear_mina(centro + Vector3(0, 1.0, 0), "Oro", Color("#e8bd4b"))
+		crear_excavacion(centro + Vector3(14, 0.6, -13), "Cristal lunar", 1)
+		crear_excavacion(centro + Vector3(-14, 0.6, 13), "Oro", 2)
+		crear_escalera_mina(centro + Vector3(14, 0, 13), 2, "SUBIR AL NIVEL 2")
+		crear_guardian_mina(centro + Vector3(0, 0.2, -7))
+
+
+func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
+	# Dos túneles laterales conectan la cámara principal con pequeñas salas de extracción.
+	var estructura = StaticBody3D.new()
+	estructura.name = "Galerias_Mina_Nivel_%d" % nivel
+	estructura.position = centro
+	add_child(estructura)
+	var piedra_pared = Color("#514b45") if nivel == 1 else (Color("#46434a") if nivel == 2 else Color("#40394f"))
+	var piedra_suelo = Color("#343638") if nivel == 1 else (Color("#2f3036") if nivel == 2 else Color("#282735"))
+	var madera_soporte = Color("#62452f")
+
+	for lado in [-1.0, 1.0]:
+		var x_tunel = lado * 32.5
+		# Piso y techo del túnel. El piso queda a la misma altura que la cámara principal.
+		caja(estructura, Vector3(27, 0.6, 6.0), Vector3(x_tunel, 0.20, 0), piedra_suelo, true)
+		caja(estructura, Vector3(27, 0.65, 6.8), Vector3(x_tunel, 8.1, 0), piedra_pared)
+		# Paredes longitudinales con una entrada abierta hacia la cámara lateral.
+		caja(estructura, Vector3(27, 8.0, 0.8), Vector3(x_tunel, 4.0, -3.4), piedra_pared, true)
+		caja(estructura, Vector3(27, 8.0, 0.8), Vector3(x_tunel, 4.0, 3.4), piedra_pared, true)
+
+		# Cámara de extracción: una sala secundaria al final de cada ramificación.
+		var x_sala = lado * 54.5
+		caja(estructura, Vector3(23, 0.6, 22), Vector3(x_sala, 0.20, 0), piedra_suelo, true)
+		caja(estructura, Vector3(23, 8.0, 0.8), Vector3(x_sala, 4.0, -11.0), piedra_pared, true)
+		caja(estructura, Vector3(23, 8.0, 0.8), Vector3(x_sala, 4.0, 11.0), piedra_pared, true)
+		caja(estructura, Vector3(0.8, 8.0, 22), Vector3(lado * 66.0, 4.0, 0), piedra_pared, true)
+		caja(estructura, Vector3(23, 0.65, 22), Vector3(x_sala, 8.1, 0), piedra_pared)
+
+		# Armazones de madera espaciados para dar profundidad visual al túnel.
+		for avance in [23.0, 31.0, 39.0]:
+			caja(estructura, Vector3(0.34, 7.1, 0.34), Vector3(lado * avance, 3.65, -2.82), madera_soporte)
+			caja(estructura, Vector3(0.34, 7.1, 0.34), Vector3(lado * avance, 3.65, 2.82), madera_soporte)
+			caja(estructura, Vector3(0.42, 0.38, 6.2), Vector3(lado * avance, 7.25, 0), Color("#79573a"))
+
+		# Estalactitas y estalagmitas para evitar que las salas parezcan cajas vacías.
+		for punto_roca in [Vector2(-7.0, -7.0), Vector2(6.0, -6.0), Vector2(-6.0, 7.0), Vector2(7.0, 6.0)]:
+			var estalactita = crear_cono_visual(estructura, Vector3(x_sala + punto_roca.x, 7.1, punto_roca.y), 0.52, 1.15, piedra_pared.lightened(0.12))
+			estalactita.rotation.x = PI
+			crear_cono_visual(estructura, Vector3(x_sala + punto_roca.x + 1.4, 0.55, punto_roca.y + 1.1), 0.42, 0.85, piedra_pared.darkened(0.08))
+
+		var luz_galeria = OmniLight3D.new()
+		luz_galeria.position = Vector3(lado * 46.0, 5.8, 0)
+		luz_galeria.omni_range = 13.0
+		luz_galeria.light_energy = 0.7 if nivel == 1 else 0.55
+		luz_galeria.light_color = Color("#e2a76a") if nivel < 3 else Color("#9e83dc")
+		estructura.add_child(luz_galeria)
+
+		# Un pequeño carro minero decorativo, separado del recorrido principal.
+		var carro = Node3D.new()
+		estructura.add_child(carro)
+		carro.position = Vector3(x_sala, 0.0, 7.6)
+		caja(carro, Vector3(1.55, 0.62, 1.1), Vector3(0, 0.68, 0), Color("#765338"))
+		caja(carro, Vector3(1.75, 0.12, 1.3), Vector3(0, 1.02, 0), Color("#8c6746"))
+		for rueda_x in [-0.68, 0.68]:
+			var rueda = esfera(carro, Vector3(rueda_x, 0.30, 0.0), Vector3(0.28, 0.28, 0.28), Color("#34383b"))
+
+		# Los minerales se vuelven más raros en las cámaras profundas.
+		if nivel == 1:
+			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Hierro", Color("#9aa4ad"))
+			if lado < 0.0:
+				crear_excavacion(centro + Vector3(lado * 57.0, 0.55, 6.2), "Hierro", 2)
+		elif nivel == 2:
+			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Oro", Color("#e8bd4b"))
+			if lado > 0.0:
+				crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Obsidiana", Color("#51436f"))
+		else:
+			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Cristal lunar", Color("#9e83dc"))
+			if lado < 0.0:
+				crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Esencia arcana", Color("#6eb9c9"))
+
+	# Dos cámaras secretas, una intermedia y otra en el abismo profundo.
+	if nivel == 2:
+		crear_pared_secreta_mina(centro + Vector3(-60.0, 1.6, 0.0), -1, 2)
+	elif nivel == 3:
+		crear_pared_secreta_mina(centro + Vector3(60.0, 1.6, 0.0), 1, 3)
+
+
+func crear_pared_secreta_mina(pos: Vector3, lado: int, profundidad: int):
+	var pared = StaticBody3D.new()
+	pared.name = "Pared_Secreta_Mina"
+	pared.position = pos
+	pared.set_meta("puerta_secreta_mina", true)
+	pared.set_meta("lado_secreto", lado)
+	pared.set_meta("profundidad_secreta", profundidad)
+	add_child(pared)
+	caja(pared, Vector3(0.9, 3.25, 21.4), Vector3.ZERO, Color("#49434e"), true)
+	caja(pared, Vector3(1.0, 0.30, 18.8), Vector3(0, 1.25, 0), Color("#625365"))
+	for z_local in [-7.0, -3.5, 0.0, 3.5, 7.0]:
+		crear_cono_visual(pared, Vector3(-0.52, 0.35, z_local), 0.35, 0.7, Color("#78717b"))
+	var cartel = Label3D.new()
+	cartel.text = "ROCA FRACTURADA\nPICO DE HIERRO + E"
+	cartel.position = Vector3(0, 2.4, -10.2)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.font_size = 22
+	cartel.modulate = Color("#d5c4e8")
+	pared.add_child(cartel)
+
+
+func abrir_secreto_mina(pared: Node3D):
+	if not is_instance_valid(pared):
+		return
+	if equipado != "Pico hierro":
+		mostrar_aviso("La roca está muy dura. Necesitás un Pico de hierro.")
+		return
+	var punto = pared.global_position
+	var lado = float(pared.get_meta("lado_secreto", 1))
+	var profundidad = int(pared.get_meta("profundidad_secreta", 3))
+	pared.queue_free()
+	if profundidad == 2:
+		crear_cofre_mina(punto + Vector3(lado * 2.8, -1.15, 0), {
+			"Oro": 3,
+			"Hierro": 5,
+			"Obsidiana": 1
+		})
+		crear_mina(punto + Vector3(lado * 2.7, -0.45, -6.0), "Oro", Color("#e8bd4b"))
+		ganar_xp(22)
+		mostrar_aviso("¡Encontraste una cámara oculta de la Galería de Hierro!")
+	else:
+		crear_cofre_mina(punto + Vector3(lado * 2.8, -1.15, 0), {
+			"Oro": 5,
+			"Cristal lunar": 1,
+			"Esencia arcana": 1,
+			"Obsidiana": 2
+		})
+		crear_mina(punto + Vector3(lado * 2.7, -0.45, -6.0), "Cristal lunar", Color("#9e83dc"))
+		crear_mina(punto + Vector3(lado * 2.7, -0.45, 6.0), "Esencia arcana", Color("#6eb9c9"))
+		ganar_xp(35)
+		mostrar_aviso("¡Descubriste la cámara secreta del Abismo Cristalino!")
+
+
+func crear_cofre_mina(pos: Vector3, botin: Dictionary):
+	var cofre = StaticBody3D.new()
+	cofre.name = "Cofre_Secreto_Mina"
+	cofre.position = pos
+	cofre.set_meta("cofre", true)
+	cofre.set_meta("abierto", false)
+	cofre.set_meta("botin", botin)
+	add_child(cofre)
+	caja(cofre, Vector3(1.25, 0.72, 0.92), Vector3(0, 0.38, 0), Color("#60412f"), true)
+	var tapa = Node3D.new()
+	tapa.position = Vector3(0, 0.76, -0.42)
+	cofre.add_child(tapa)
+	cofre.set_meta("tapa_cofre", tapa.get_instance_id())
+	caja(tapa, Vector3(1.30, 0.16, 0.98), Vector3(0, 0.02, 0.42), Color("#a77a43"))
+	for x_local in [-0.43, 0.43]:
+		caja(cofre, Vector3(0.09, 0.72, 0.08), Vector3(x_local, 0.38, -0.46), Color("#d2a94e"))
+	var cartel = Label3D.new()
+	cartel.text = "TESORO OCULTO"
+	cartel.position = Vector3(0, 1.45, 0)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.font_size = 22
+	cartel.modulate = Color("#e8cf8f")
+	cofre.add_child(cartel)
+
+
+func crear_escalera_mina(pos: Vector3, destino: int, texto: String):
+	var escalera = StaticBody3D.new()
+	escalera.position = pos
+	escalera.set_meta("escalera_mina", true)
+	escalera.set_meta("destino_mina", destino)
+	add_child(escalera)
+	for i in range(4):
+		caja(escalera, Vector3(1.7, 0.18, 0.55), Vector3(0, 0.18 * i, -0.48 * i), Color("#765238"), i == 0)
+	var cartel = Label3D.new()
+	cartel.text = texto + "\n[E]"
+	cartel.position = Vector3(0, 2.0, -0.5)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.font_size = 28
+	cartel.modulate = Color("#edcf98")
+	escalera.add_child(cartel)
+	var col = CollisionShape3D.new()
+	var forma = SphereShape3D.new()
+	forma.radius = 1.25
+	col.shape = forma
+	col.position = Vector3(0, 0.8, 0)
+	escalera.add_child(col)
+
+
+func crear_guardian_mina(pos: Vector3):
+	var guardian = CharacterBody3D.new()
+	guardian.position = pos
+	guardian.set_meta("enemigo", true)
+	guardian.set_meta("jefe", false)
+	guardian.set_meta("vida", 95)
+	guardian.set_meta("vida_max", 95)
+	guardian.set_meta("recompensa", 45)
+	guardian.set_meta("guardian_mina", true)
+	add_child(guardian)
+	esfera(guardian, Vector3(0, 1.0, 0), Vector3(0.8, 1.5, 0.75), Color("#4d4759"))
+	esfera(guardian, Vector3(0, 1.9, -0.05), Vector3(0.65, 0.65, 0.62), Color("#77678d"))
+	for x in [-0.18, 0.18]:
+		esfera(guardian, Vector3(x, 1.95, -0.34), Vector3(0.10, 0.10, 0.08), Color("#d7a4ed"))
+	var col = CollisionShape3D.new()
+	var forma = CapsuleShape3D.new()
+	forma.radius = 0.42
+	forma.height = 2.1
+	col.shape = forma
+	col.position.y = 1.0
+	guardian.add_child(col)
+	enemigos.append(guardian)
+
+
+func crear_mina(pos: Vector3, recurso: String, color: Color):
+	var nodo = StaticBody3D.new()
+	nodo.position = pos
+	nodo.set_meta("vida", 18)
+	nodo.set_meta("vida_max", 18)
+	nodo.set_meta("tipo", "mina")
+	nodo.set_meta("recurso", recurso)
+	var cantidad_mineral = 3 if recurso == "Hierro" else (2 if recurso in ["Oro", "Obsidiana"] else 1)
+	nodo.set_meta("cantidad", cantidad_mineral)
+	add_child(nodo)
+	esfera(nodo, Vector3(0, 0.5, 0), Vector3(1.5, 1.0, 1.25), Color("#55585a"))
+	esfera(nodo, Vector3(-0.38, 0.9, -0.12), Vector3(0.45, 0.75, 0.42), color)
+	esfera(nodo, Vector3(0.32, 0.88, 0.18), Vector3(0.4, 0.6, 0.4), color.lightened(0.15))
+	crear_cono_visual(nodo, Vector3(-0.48, 1.22, -0.10), 0.20, 0.62, color.lightened(0.22))
+	crear_cono_visual(nodo, Vector3(0.30, 1.15, 0.20), 0.17, 0.48, color.lightened(0.30))
+	if recurso in ["Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
+		var brillo_mineral = OmniLight3D.new()
+		brillo_mineral.position = Vector3(0, 1.2, 0)
+		brillo_mineral.omni_range = 3.8
+		brillo_mineral.light_energy = 0.38
+		brillo_mineral.light_color = color
+		nodo.add_child(brillo_mineral)
+	var col = CollisionShape3D.new()
+	var shape = SphereShape3D.new()
+	shape.radius = 0.9
+	col.shape = shape
+	col.position.y = 0.55
+	nodo.add_child(col)
+
+
+func crear_excavacion(pos: Vector3, recurso: String, cantidad: int):
+	var monticulo = StaticBody3D.new()
+	monticulo.position = pos
+	monticulo.set_meta("vida", 12)
+	monticulo.set_meta("vida_max", 12)
+	monticulo.set_meta("tipo", "tierra")
+	monticulo.set_meta("recurso", recurso)
+	monticulo.set_meta("cantidad", cantidad)
+	add_child(monticulo)
+	esfera(monticulo, Vector3(0, 0.32, 0), Vector3(1.5, 0.75, 1.3), Color("#826344"))
+	esfera(monticulo, Vector3(0.2, 0.48, -0.12), Vector3(0.75, 0.42, 0.65), Color("#9b7952"))
+	var col = CollisionShape3D.new()
+	var shape = SphereShape3D.new()
+	shape.radius = 0.85
+	col.shape = shape
+	col.position.y = 0.35
+	monticulo.add_child(col)
+
+
+func entrar_cueva():
+	if barco_montado:
+		desmontar_barco()
+	posicion_exterior_cueva = jugador.global_position
+	en_cueva = true
+	nivel_mina_actual = 1
+	jugador.global_position = Vector3(700, -23.35, 711)
+	jugador.rotation.y = PI
+	jugador.velocity = Vector3.ZERO
+	mostrar_aviso("Entraste a la mina. Explorá los túneles laterales y buscá las escaleras.")
+
+
+func ir_nivel_mina(nivel: int):
+	if not en_cueva:
+		return
+	var centros = {
+		1: Vector3(700, -25, 700),
+		2: Vector3(760, -45, 700),
+		3: Vector3(820, -65, 700)
+	}
+	if not centros.has(nivel):
+		return
+	nivel_mina_actual = nivel
+	var centro: Vector3 = centros[nivel]
+	jugador.global_position = centro + Vector3(0, 1.65, 11)
+	jugador.velocity = Vector3.ZERO
+	mostrar_aviso("Nivel %d: buscá las galerías laterales y sus cámaras ocultas." % nivel)
+
+
+func salir_cueva():
+	en_cueva = false
+	nivel_mina_actual = 0
+	jugador.global_position = posicion_exterior_cueva + Vector3(0, 0.1, 1.5)
+	jugador.velocity = Vector3.ZERO
+	mostrar_aviso("Saliste de la mina")
+
+
+func crear_cabana(pos: Vector3, giro: float, indice: int):
+	objetos_mapa.append(pos)
+	var cabana = Node3D.new()
+	cabana.position = pos
+	cabana.rotation.y = giro
+	cabana.set_meta("cabana", true)
+	add_child(cabana)
+
+	# Piso, paredes de madera y techo sencillo de refugio abandonado.
+	var piso = StaticBody3D.new()
+	cabana.add_child(piso)
+	caja(piso, Vector3(7.0, 0.25, 6.0), Vector3(0, 0.12, 0), Color("#72543b"), true)
+	var paredes = StaticBody3D.new()
+	cabana.add_child(paredes)
+	caja(paredes, Vector3(7.0, 2.5, 0.22), Vector3(0, 1.35, -3.0), Color("#79583d"), true)
+	caja(paredes, Vector3(0.22, 2.5, 6.0), Vector3(-3.5, 1.35, 0), Color("#79583d"), true)
+	caja(paredes, Vector3(0.22, 2.5, 6.0), Vector3(3.5, 1.35, 0), Color("#79583d"), true)
+	# Pared frontal dividida para dejar una entrada abierta.
+	caja(paredes, Vector3(2.1, 2.5, 0.22), Vector3(-2.45, 1.35, 3.0), Color("#79583d"), true)
+	caja(paredes, Vector3(2.1, 2.5, 0.22), Vector3(2.45, 1.35, 3.0), Color("#79583d"), true)
+	caja(paredes, Vector3(7.5, 0.25, 6.5), Vector3(0, 2.75, 0), Color("#493a30"), true)
+
+	# Cama interactiva: E permite dormir y adelantar hasta la mañana.
+	var cama = StaticBody3D.new()
+	cama.position = Vector3(-1.8, 0, -1.3)
+	cama.set_meta("cama", true)
+	cabana.add_child(cama)
+	caja(cama, Vector3(1.8, 0.35, 2.4), Vector3.ZERO, Color("#654b39"), true)
+	caja(cama, Vector3(1.65, 0.18, 2.1), Vector3(0, 0.25, 0), Color("#b8b2a0"))
+	caja(cama, Vector3(0.65, 0.22, 0.45), Vector3(0, 0.43, -0.72), Color("#e0d5bd"))
+
+	# Cofre persistente: cuerpo, tapa articulada y contenido visible en su menú.
+	var cofre = StaticBody3D.new()
+	cofre.position = Vector3(1.9, 0, -1.6)
+	cofre.set_meta("cofre", true)
+	cofre.set_meta("abierto", false)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 7300 + indice * 197
+	var botin = {"Madera": rng.randi_range(2, 7), "Piedra": rng.randi_range(1, 5), "Bayas": rng.randi_range(1, 3), "Agua": rng.randi_range(0, 2)}
+	if rng.randf() > 0.55:
+		botin["Carne cocida"] = 1
+	if rng.randf() > 0.72:
+		botin["Hierro"] = rng.randi_range(1, 3)
+	if rng.randf() > 0.78:
+		botin["Cuero"] = 1
+	cofre.set_meta("botin", botin)
+	cabana.add_child(cofre)
+	caja(cofre, Vector3(1.0, 0.65, 0.75), Vector3(0, 0.38, 0), Color("#80542f"), true)
+	var tapa = Node3D.new()
+	tapa.position = Vector3(0, 0.72, -0.34)
+	cofre.add_child(tapa)	
+	cofre.set_meta("tapa_cofre", tapa.get_instance_id())
+	caja(tapa, Vector3(1.04, 0.16, 0.79), Vector3(0, 0.04, 0.34), Color("#a8753d"))
+	for x in [-0.32, 0.32]:
+		caja(cofre, Vector3(0.08, 0.68, 0.08), Vector3(x, 0.38, -0.39), Color("#c69a55"))
+	var cartel = Label3D.new()
+	cartel.text = "REFUGIO" if indice == 0 else "CABAÑA"
+	cartel.position = Vector3(0, 2.15, 3.18)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.modulate = Color("#e5c99b")
+	cabana.add_child(cartel)
+
+
+func crear_castillo(pos: Vector3, giro: float, indice: int):
+	objetos_mapa.append(pos)
+	# Rectángulo seco que cubre la fortaleza, su patio y un margen alrededor.
+	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(58.0, 54.0)})
+	var castillo = Node3D.new()
+	castillo.position = pos
+	castillo.rotation.y = giro
+	castillo.name = "Fortaleza_%d" % indice
+	add_child(castillo)
+	registrar_culling_visual(castillo, 420.0)
+
+	var piedra_castillo = Color("#777b80") if indice != 2 else Color("#b49a75")
+	var piedra_clara = piedra_castillo.lightened(0.16)
+	var alto_muro = 10.0
+	var ancho = 64.0
+	var fondo = 56.0
+	var muro = StaticBody3D.new()
+	muro.name = "Murallas"
+	castillo.add_child(muro)
+
+	# Perímetro ampliado: cuatro murallas altas y una entrada central amplia.
+	caja(muro, Vector3(ancho, alto_muro, 1.5), Vector3(0, alto_muro * 0.5, -fondo * 0.5), piedra_castillo, true)
+	caja(muro, Vector3(1.5, alto_muro, fondo), Vector3(-ancho * 0.5, alto_muro * 0.5, 0), piedra_castillo, true)
+	caja(muro, Vector3(1.5, alto_muro, fondo), Vector3(ancho * 0.5, alto_muro * 0.5, 0), piedra_castillo, true)
+	# Dos tramos frontales dejan un portón de 10 metros en el centro.
+	caja(muro, Vector3(25.5, alto_muro, 1.5), Vector3(-19.25, alto_muro * 0.5, fondo * 0.5), piedra_castillo, true)
+	caja(muro, Vector3(25.5, alto_muro, 1.5), Vector3(19.25, alto_muro * 0.5, fondo * 0.5), piedra_castillo, true)
+
+	# Contrafuertes, juntas y remates de piedra para que las murallas no sean bloques lisos.
+	for x in [-25.0, -12.5, 12.5, 25.0]:
+		caja(muro, Vector3(0.55, 11.2, 2.05), Vector3(x, 5.2, -28.0), piedra_clara.darkened(0.06))
+		caja(muro, Vector3(0.55, 11.2, 2.05), Vector3(x, 5.2, 28.0), piedra_clara.darkened(0.06))
+	for z in [-18.0, -6.0, 6.0, 18.0]:
+		caja(muro, Vector3(2.05, 11.2, 0.55), Vector3(-32.0, 5.2, z), piedra_clara.darkened(0.06))
+		caja(muro, Vector3(2.05, 11.2, 0.55), Vector3(32.0, 5.2, z), piedra_clara.darkened(0.06))
+
+	# Ocho torreones y almenas para dar escala de fortaleza.
+	for x in [-32.0, 32.0]:
+		for z in [-28.0, 28.0]:
+			caja(muro, Vector3(7.5, 15.0, 7.5), Vector3(x, 7.5, z), piedra_castillo.darkened(0.08), true)
+			caja(muro, Vector3(8.2, 0.9, 8.2), Vector3(x, 15.4, z), piedra_castillo.darkened(0.2))
+			caja(muro, Vector3(7.0, 0.5, 7.0), Vector3(x, 16.0, z), piedra_clara)
+	for z in [-28.0, 28.0]:
+		for x in range(-27, 28, 4):
+			caja(muro, Vector3(1.25, 1.0, 1.7), Vector3(float(x), 8.3, z), piedra_clara)
+	for x in [-32.0, 32.0]:
+		for z in range(-24, 25, 4):
+			caja(muro, Vector3(1.7, 1.0, 1.25), Vector3(x, 8.3, float(z)), piedra_clara)
+
+	# Pilares del portón y arco superior: la entrada se reconoce desde lejos.
+	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(-7.5, 5.0, 28.0), piedra_clara, true)
+	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(7.5, 5.0, 28.0), piedra_clara, true)
+	caja(muro, Vector3(17.5, 1.8, 2.0), Vector3(0, 10.2, 28.0), piedra_clara, true)
+
+	var suelo_castillo = StaticBody3D.new()
+	castillo.add_child(suelo_castillo)
+	caja(suelo_castillo, Vector3(60, 0.35, 52), Vector3(0, 0.12, 0), Color("#77736b") if indice != 2 else Color("#b19a72"), true)
+
+	# Torre del homenaje en el centro, con salón y tejado elevado.
+	var torre = StaticBody3D.new()
+	torre.name = "Torre_del_Homenaje"
+	castillo.add_child(torre)
+	caja(torre, Vector3(18, 10.0, 16), Vector3(0, 5.0, -4.0), piedra_castillo.darkened(0.12), true)
+	caja(torre, Vector3(20, 1.4, 18), Vector3(0, 10.2, -4.0), piedra_clara)
+	caja(torre, Vector3(6.5, 6.0, 0.5), Vector3(0, 3.5, 4.5), piedra_clara, true)
+	# Ventanas y banderas exteriores.
+	for x in [-5.5, 5.5]:
+		caja(torre, Vector3(1.0, 1.8, 0.16), Vector3(x, 5.2, 3.62), Color("#263d4b"))
+	var color_bandera = Color("#8e3544") if indice == 0 else (Color("#315b83") if indice == 1 else Color("#b58a36"))
+	caja(castillo, Vector3(0.22, 8.0, 0.22), Vector3(0, 10.0, 24.0), Color("#493a2b"))
+	caja(castillo, Vector3(3.4, 1.8, 0.12), Vector3(1.65, 12.5, 24.0), color_bandera)
+	caja(castillo, Vector3(0.22, 6.0, 0.22), Vector3(0, 8.0, -28.5), Color("#493a2b"))
+	caja(castillo, Vector3(2.8, 1.4, 0.12), Vector3(1.3, 10.0, -28.5), color_bandera)
+
+	# Braseros en el patio: sirven como puntos de referencia al explorar.
+	for punto_fuego in [Vector3(-22, 0, -16), Vector3(22, 0, -16), Vector3(-22, 0, 18), Vector3(22, 0, 18)]:
+		var brasero = Node3D.new()
+		brasero.position = punto_fuego
+		castillo.add_child(brasero)
+		caja(brasero, Vector3(0.9, 0.35, 0.9), Vector3(0, 0.18, 0), Color("#4d5052"))
+		esfera(brasero, Vector3(0, 0.62, 0), Vector3(0.45, 0.75, 0.45), Color("#e87935"))
+		var luz_brasero = OmniLight3D.new()
+		luz_brasero.light_color = Color("#ff9a4a")
+		luz_brasero.light_energy = 0.8
+		luz_brasero.omni_range = 7.0
+		luz_brasero.position.y = 0.9
+		brasero.add_child(luz_brasero)
+		registrar_peligro_fuego(brasero, 2.8, 9.0)
+
+	# Cofre de recompensa dentro del patio, separado del jefe.
+	var cofre_castillo = StaticBody3D.new()
+	cofre_castillo.position = Vector3(18, 0, 10)
+	cofre_castillo.set_meta("cofre", true)
+	cofre_castillo.set_meta("abierto", false)
+	# Los cofres ya no regalan equipo ni grandes cantidades de materiales.
+	# La mayor recompensa debe venir de explorar y derrotar al guardián.
+	var botin_castillo = {
+		"Hierro": randi_range(1, 3),
+		"Madera": randi_range(1, 3),
+		"Monedas": 8 + indice * 4
+	}
+	if indice >= 3:
+		botin_castillo["Cristal lunar"] = 1
+	cofre_castillo.set_meta("botin", botin_castillo)
+	castillo.add_child(cofre_castillo)
+	caja(cofre_castillo, Vector3(1.8, 1.0, 1.25), Vector3(0, 0.55, 0), Color("#80542f"), true)
+	caja(cofre_castillo, Vector3(1.9, 0.2, 1.35), Vector3(0, 1.15, 0), Color("#b88948"))
+	var cartel_cofre = Label3D.new()
+	cartel_cofre.text = "TESORO"
+	cartel_cofre.position = Vector3(0, 2.0, 0)
+	cartel_cofre.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_cofre.font_size = 26
+	cofre_castillo.add_child(cartel_cofre)
+
+	crear_jefe(pos + Vector3(0, 1, -20), indice)
+
+
+func crear_jefe(pos: Vector3, indice: int):
+	var jefe = CharacterBody3D.new()
+	jefe.position = pos
+	jefe.set_meta("enemigo", true)
+	jefe.set_meta("jefe", true)
+	jefe.set_meta("vida", 190 + indice * 50)
+	jefe.set_meta("vida_max", 190 + indice * 50)
+	jefe.set_meta("recompensa", 120 + indice * 80)
+	add_child(jefe)
+	esfera(jefe, Vector3(0, 1.05, 0), Vector3(1.0, 2.0, 0.85), Color("#343747"))
+	esfera(jefe, Vector3(0, 2.15, 0), Vector3(0.78, 0.78, 0.72), Color("#55576a"))
+	for x in [-0.22, 0.22]:
+		esfera(jefe, Vector3(x, 2.2, -0.34), Vector3(0.14, 0.14, 0.1), Color("#ffbd55"))
+	esfera(jefe, Vector3(0, 1.55, -0.52), Vector3(0.3, 0.8, 0.12), Color("#8b303d"))
+	var col = CollisionShape3D.new()
+	var shape = CapsuleShape3D.new()
+	shape.radius = 0.48
+	shape.height = 2.4
+	col.shape = shape
+	col.position.y = 1.2
+	jefe.add_child(col)
+	enemigos.append(jefe)
+
+
+func crear_cono_visual(padre: Node3D, pos: Vector3, radio: float, alto: float, color: Color):
+	var visual = MeshInstance3D.new()
+	visual.mesh = obtener_malla_cilindro(0.02, radio, alto, 8)
+	visual.material_override = obtener_material_visual(color, 0.96)
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visual.position = pos
+	padre.add_child(visual)
+	return visual
+
+
+func crear_copa_arbol(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color, semilla: int, cantidad: int = 4):
+	var rng = RandomNumberGenerator.new()
+	rng.seed = semilla + 481
+	for i in range(cantidad):
+		var angulo = TAU * float(i) / float(cantidad) + rng.randf_range(-0.25, 0.25)
+		var distancia = radio * rng.randf_range(0.18, 0.72)
+		var altura = rng.randf_range(-alto * 0.12, alto * 0.18)
+		var escala = rng.randf_range(0.72, 1.08)
+		var tono = color.lerp(Color("#a1b66a"), rng.randf_range(0.0, 0.16))
+		esfera(padre, centro + Vector3(cos(angulo) * distancia, altura, sin(angulo) * distancia), Vector3(radio * 0.78, alto * 0.72, radio * 0.78) * escala, tono)
+
+
+func crear_arbol(pos: Vector3, variedad: int = -1):
+	var arbol = StaticBody3D.new()
+	arbol.position = pos
+	objetos_mapa.append(pos)
+	arbol.set_meta("recurso", "Madera")
+	arbol.set_meta("cantidad", 4)
+	arbol.set_meta("vida", 38)
+	arbol.set_meta("vida_max", 38)
+	arbol.set_meta("tipo", "arbol")
+	if variedad < 0:
+		var semilla = int(absf(pos.x * 31.7 + pos.z * 17.3))
+		variedad = semilla % 6
+	arbol.set_meta("variedad_arbol", variedad)
+	add_child(arbol)
+
+	var alturas = [4.3, 5.8, 10.2, 4.8, 5.1, 5.2]
+	var radios = [0.27, 0.22, 0.58, 0.30, 0.31, 0.22]
+	var altura_tronco = float(alturas[variedad])
+	var radio_tronco = float(radios[variedad])
+	var color_tronco = Color("#765039")
+	if variedad == 4:
+		color_tronco = Color("#68513a")
+	elif variedad == 5:
+		color_tronco = Color("#d4cdb6")
+	elif variedad == 3:
+		color_tronco = Color("#795034")
+
+	var tronco_visual = crear_cilindro_visual(arbol, Vector3(0, altura_tronco * 0.5, 0), radio_tronco * 0.78, radio_tronco, altura_tronco, color_tronco, 12)
+	tronco_visual.material_override = crear_material_corteza(color_tronco)
+	# Raíces visibles alrededor del tronco.
+	for angulo_raiz in [0.0, 2.1, 4.2]:
+		var inicio_raiz = Vector3(0, 0.20, 0)
+		var fin_raiz = Vector3(cos(angulo_raiz) * (0.65 if variedad == 2 else 0.42), 0.035, sin(angulo_raiz) * (0.65 if variedad == 2 else 0.42))
+		crear_rama_visual(arbol, inicio_raiz, fin_raiz, 0.13 if variedad == 2 else 0.085, color_tronco.darkened(0.08))
+
+	var rng = RandomNumberGenerator.new()
+	rng.seed = int(absf(pos.x * 991.0 + pos.z * 71.0)) + variedad * 997
+	match variedad:
+		1: # Pino: ramas en pisos y copa cónica escalonada.
+			for nivel in range(3):
+				var y = 2.5 + float(nivel) * 1.05
+				var radio = 1.9 - float(nivel) * 0.42
+				crear_cono_visual(arbol, Vector3(0, y, 0), radio, 2.8 - float(nivel) * 0.28, [Color("#285743"), Color("#326a4b"), Color("#477c57")][nivel])
+			for lado in [-1.0, 1.0]:
+				crear_rama_visual(arbol, Vector3(0, 2.7, 0), Vector3(lado * 1.35, 3.35, 0.1), 0.085, color_tronco)
+		2: # Secuoya ancestral: tronco ancho, ramas altas y copa elevada.
+			for lado in [-1.0, 1.0]:
+				crear_rama_visual(arbol, Vector3(0, 6.5, 0), Vector3(lado * 2.0, 7.4, 0.15), 0.20, color_tronco)
+			crear_copa_arbol(arbol, Vector3(0, 8.0, 0), 2.25, 3.7, Color("#285b3d"), int(pos.x * 8 + pos.z), 5)
+			crear_copa_arbol(arbol, Vector3(0, 9.25, 0), 1.85, 3.0, Color("#356f47"), int(pos.z * 9 + pos.x), 4)
+		3: # Árbol otoñal con hojas doradas, naranjas y rojizas.
+			for lado in [-1.0, 1.0]:
+				crear_rama_visual(arbol, Vector3(0, 2.7, 0), Vector3(lado * 1.3, 3.9, 0.2), 0.10, color_tronco)
+			crear_copa_arbol(arbol, Vector3(0, 4.0, 0), 1.85, 2.0, Color("#bd7137"), int(pos.x * 9 + pos.z), 5)
+			esfera(arbol, Vector3(-0.8, 4.25, 0.1), Vector3(1.25, 1.25, 1.25), Color("#d79a42"))
+			esfera(arbol, Vector3(0.85, 4.1, -0.15), Vector3(1.2, 1.3, 1.2), Color("#a64d34"))
+		4: # Sauce: ramas largas y follaje colgante.
+			for lado in [-1.0, 1.0]:
+				for frente in [-1.0, 1.0]:
+					crear_rama_visual(arbol, Vector3(0, 3.5, 0), Vector3(lado * 1.45, 3.1, frente * 0.95), 0.09, color_tronco)
+					esfera(arbol, Vector3(lado * 1.45, 2.15, frente * 0.95), Vector3(0.46, 1.95, 0.48), Color("#66844c"))
+			crear_copa_arbol(arbol, Vector3(0, 4.2, 0), 1.65, 1.45, Color("#55794a"), int(pos.x * 6 + pos.z), 4)
+		5: # Abedul: tronco claro marcado y copa verde pálida.
+			for y in [0.8, 1.55, 2.35, 3.1, 3.9]:
+				var marca = caja(arbol, Vector3(0.40, 0.055, 0.018), Vector3(0.0, y, -radio_tronco * 0.96), Color("#6a6757"))
+				marca.rotation.z = rng.randf_range(-0.12, 0.12)
+			for lado in [-1.0, 1.0]:
+				crear_rama_visual(arbol, Vector3(0, 3.4, 0), Vector3(lado * 0.95, 4.3, 0.05), 0.07, color_tronco)
+			crear_copa_arbol(arbol, Vector3(0, 4.35, 0), 1.55, 1.6, Color("#789b5c"), int(pos.x * 3 + pos.z), 4)
+		_:
+			# Roble: copa asimétrica, varias ramas visibles y hojas en capas.
+			for lado in [-1.0, 1.0]:
+				crear_rama_visual(arbol, Vector3(0, 2.3, 0), Vector3(lado * 1.15, 3.2 + rng.randf_range(-0.2, 0.35), rng.randf_range(-0.25, 0.25)), 0.095, color_tronco)
+			crear_copa_arbol(arbol, Vector3(0, 3.75, 0), 1.75, 2.15, Color("#356d39"), int(pos.x * 7 + pos.z), 5)
+			crear_copa_arbol(arbol, Vector3(0.55, 4.0, -0.2), 1.1, 1.35, Color("#4b8743"), int(pos.z * 8 + pos.x), 3)
+
+	var col = CollisionShape3D.new()
+	var forma_col = CapsuleShape3D.new()
+	forma_col.radius = maxf(0.38, radio_tronco + 0.12)
+	forma_col.height = altura_tronco + 0.7
+	col.shape = forma_col
+	col.position.y = altura_tronco * 0.5
+	arbol.add_child(col)
+	registrar_culling_visual(arbol, 190.0)
+
+
+func crear_roca(pos: Vector3):
+	var roca = StaticBody3D.new()
+	roca.position = pos
+	objetos_mapa.append(pos)
+	roca.set_meta("recurso", "Piedra")
+	roca.set_meta("cantidad", 3)
+	roca.set_meta("vida", 24)
+	roca.set_meta("vida_max", 24)
+	roca.set_meta("tipo", "roca")
+	var mineral_hierro = int(abs(pos.x * 13 + pos.z * 7)) % 4 == 0
+	if mineral_hierro:
+		roca.set_meta("recurso", "Hierro")
+	add_child(roca)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = int(absf(pos.x * 151.0 + pos.z * 89.0))
+	var piedra = Color("#69737a")
+	var fragmento_principal = esfera(roca, Vector3(0, 0.43, 0), Vector3(1.30, 0.92, 1.24), piedra)
+	fragmento_principal.rotation = Vector3(0.12, rng.randf_range(0.0, TAU), 0.08)
+	for i in range(2):
+		var lado = -1.0 if i == 0 else 1.0
+		var fragmento = esfera(roca, Vector3(lado * 0.47, 0.35, 0.18 * lado), Vector3(0.78, 0.72, 0.82), piedra.lightened(0.07 * float(i + 1)))
+		fragmento.rotation = Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.0, TAU), rng.randf_range(-0.2, 0.2))
+	if mineral_hierro:
+		for i in range(3):
+			var veta = caja(roca, Vector3(0.10, 0.018, 0.34), Vector3(rng.randf_range(-0.42, 0.42), rng.randf_range(0.32, 0.76), rng.randf_range(-0.35, 0.35)), Color("#b38a61"))
+			veta.rotation.y = rng.randf_range(-0.8, 0.8)
+	var col = CollisionShape3D.new()
+	var shape = SphereShape3D.new()
+	shape.radius = 0.72
+	col.shape = shape
+	col.position.y = 0.43
+	roca.add_child(col)
+	registrar_culling_visual(roca, 165.0)
+
+
+func crear_piedrita(pos: Vector3):
+	var piedra = StaticBody3D.new()
+	piedra.position = pos
+	piedra.set_meta("piedrita", true)
+	add_child(piedra)
+	esfera(piedra, Vector3(0, 0.13, 0), Vector3(0.4, 0.26, 0.35), Color("#85898b"))
+	var col = CollisionShape3D.new()
+	var forma = SphereShape3D.new()
+	forma.radius = 0.2
+	col.shape = forma
+	col.position.y = 0.13
+	piedra.add_child(col)
+	registrar_culling_visual(piedra, 125.0)
+
+
+func crear_arbusto(pos: Vector3):
+	var arbusto = StaticBody3D.new()
+	arbusto.position = pos
+	objetos_mapa.append(pos)
+	arbusto.set_meta("recurso", "Fibra")
+	arbusto.set_meta("cantidad", 3)
+	arbusto.set_meta("vida", 9)
+	arbusto.set_meta("vida_max", 9)
+	arbusto.set_meta("tipo", "arbusto")
+	add_child(arbusto)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = int(absf(pos.x * 79.0 + pos.z * 113.0))
+	for i in range(3):
+		var angulo = TAU * float(i) / 3.0
+		crear_rama_visual(arbusto, Vector3(0, 0.12, 0), Vector3(cos(angulo) * 0.42, rng.randf_range(0.34, 0.60), sin(angulo) * 0.42), 0.045, Color("#557342"))
+	for i in range(4):
+		var angulo = TAU * float(i) / 4.0 + 0.3
+		var offset = Vector3(cos(angulo) * rng.randf_range(0.12, 0.40), rng.randf_range(0.25, 0.62), sin(angulo) * rng.randf_range(0.12, 0.40))
+		esfera(arbusto, offset, Vector3(0.60, 0.48, 0.60) * rng.randf_range(0.78, 1.12), Color("#4e813d").lightened(rng.randf_range(0.0, 0.13)))
+	var col = CollisionShape3D.new()
+	var shape = SphereShape3D.new()
+	shape.radius = 0.52
+	col.shape = shape
+	col.position.y = 0.38
+	arbusto.add_child(col)
+	registrar_culling_visual(arbusto, 145.0)
+
+
+func crear_planta_bayas(pos: Vector3):
+	var planta = StaticBody3D.new()
+	planta.position = pos
+	objetos_mapa.append(pos)
+	planta.set_meta("recurso", "Bayas")
+	planta.set_meta("cantidad", 3)
+	planta.set_meta("vida", 8)
+	planta.set_meta("vida_max", 8)
+	planta.set_meta("tipo", "bayas")
+	add_child(planta)
+
+	esfera(planta, Vector3(0, 0.28, 0), Vector3(0.72, 0.42, 0.72), Color("#568d36"))
+	for p in [Vector3(-0.18, 0.39, -0.16), Vector3(0.17, 0.36, -0.12), Vector3(0.02, 0.43, 0.17)]:
+		esfera(planta, p, Vector3(0.13, 0.13, 0.13), Color("#c94d55"))
+
+	var col = CollisionShape3D.new()
+	var shape = SphereShape3D.new()
+	shape.radius = 0.38
+	col.shape = shape
+	col.position.y = 0.28
+	planta.add_child(col)
+	registrar_culling_visual(planta, 145.0)
+
+
+func crear_fuente_agua(pos: Vector3):
+	var fuente = StaticBody3D.new()
+	fuente.position = pos
+	objetos_mapa.append(pos)
+	fuente.set_meta("fuente_agua", true)
+	add_child(fuente)
+
+	# Pozo bajo de piedra con agua visible en el centro.
+	caja(fuente, Vector3(1.55, 0.24, 1.55), Vector3(0, 0.12, 0), Color("#777e83"), true)
+	caja(fuente, Vector3(1.22, 0.08, 1.22), Vector3(0, 0.285, 0), Color("#4d9db7"))
+	caja(fuente, Vector3(1.7, 0.18, 0.22), Vector3(0, 0.36, -0.72), Color("#858b8e"))
+	caja(fuente, Vector3(1.7, 0.18, 0.22), Vector3(0, 0.36, 0.72), Color("#858b8e"))
+	caja(fuente, Vector3(0.22, 0.18, 1.25), Vector3(-0.72, 0.36, 0), Color("#858b8e"))
+	caja(fuente, Vector3(0.22, 0.18, 1.25), Vector3(0.72, 0.36, 0), Color("#858b8e"))
+
+	var cartel = Label3D.new()
+	cartel.text = "AGUA"
+	cartel.position = Vector3(0, 0.85, 0)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.modulate = Color("#a9e7ff")
+	fuente.add_child(cartel)
+
+
+func crear_dedo_articulado(padre: Node3D, posicion: Vector3,
+		largo: float, ancho: float, piel: Color) -> Node3D:
+	var dedo = Node3D.new()
+	padre.add_child(dedo)
+	dedo.position = posicion
+
+	# Dos falanges separadas por un nudillo para que el dedo pueda flexionarse.
+	caja(dedo, Vector3(ancho, 0.043, largo * 0.58),
+		Vector3(0, 0, -largo * 0.28), piel)
+	caja(dedo, Vector3(ancho * 0.91, 0.039, largo * 0.40),
+		Vector3(0, 0.002, -largo * 0.77), piel)
+	esfera(dedo, Vector3(0, 0, -largo * 0.58),
+		Vector3(ancho * 1.08, 0.044, ancho * 1.08), piel)
+	# Uña pequeña, apenas visible desde arriba.
+	caja(dedo, Vector3(ancho * 0.56, 0.006, largo * 0.19),
+		Vector3(0, 0.023, -largo * 0.88), Color("#e4c3ad"))
+	return dedo
+
+
+func crear_mano_detallada(pivote: Node3D, derecha: bool):
+	var piel = Color("#c99b78")
+	var piel_clara = Color("#d6a487")
+
+	# Palma con volumen y nudillos; la mano apunta hacia el frente de la cámara.
+	caja(pivote, Vector3(0.17, 0.075, 0.19),
+		Vector3(0, -0.005, -0.055), piel)
+	caja(pivote, Vector3(0.125, 0.018, 0.085),
+		Vector3(0, 0.043, -0.065), piel_clara)
+
+	var dedos = dedos_der_ref if derecha else dedos_izq_ref
+	dedos.clear()
+	var posiciones = [-0.057, -0.019, 0.019, 0.057]
+	var largos = [0.105, 0.128, 0.117, 0.098]
+	for i in range(4):
+		var dedo = crear_dedo_articulado(
+			pivote,
+			Vector3(posiciones[i], -0.005, -0.145),
+			largos[i], 0.031 if i < 3 else 0.028, piel)
+		dedos.append(dedo)
+
+	# Pulgar separado, orientado hacia el centro del cuerpo.
+	var pulgar = Node3D.new()
+	pivote.add_child(pulgar)
+	var lado_interior = 1.0 if not derecha else -1.0
+	pulgar.position = Vector3(lado_interior * 0.078, -0.002, -0.055)
+	pulgar.rotation.y = -lado_interior * 0.48
+	pulgar.rotation.z = -lado_interior * 0.18
+	caja(pulgar, Vector3(0.047, 0.045, 0.075),
+		Vector3(0, 0, -0.035), piel)
+	caja(pulgar, Vector3(0.041, 0.041, 0.060),
+		Vector3(0, 0.002, -0.090), piel_clara)
+	if derecha:
+		pulgar_der_ref = pulgar
+	else:
+		pulgar_izq_ref = pulgar
+
+
+func crear_efecto_impacto(posicion: Vector3, tipo: String):
+	# Partículas pequeñas y económicas: dan respuesta visual sin cargar demasiado la PC.
+	var color_particula = Color("#a6b982")
+	if tipo == "roca":
+		color_particula = Color("#b8bec4")
+	elif tipo == "arbol":
+		color_particula = Color("#79a94f")
+	elif tipo == "arbusto":
+		color_particula = Color("#8ebf62")
+
+	for i in range(5):
+		var particula = MeshInstance3D.new()
+		var forma = SphereMesh.new()
+		forma.radius = 0.045
+		forma.height = 0.09
+		particula.mesh = forma
+		var material = StandardMaterial3D.new()
+		material.albedo_color = color_particula
+		material.roughness = 1.0
+		particula.material_override = material
+		add_child(particula)
+		particula.global_position = posicion + Vector3(
+			randf_range(-0.10, 0.10), randf_range(-0.04, 0.12),
+			randf_range(-0.10, 0.10))
+		particula.scale = Vector3.ONE * randf_range(0.7, 1.15)
+
+		var destino = particula.global_position + Vector3(
+			randf_range(-0.28, 0.28), randf_range(0.12, 0.38),
+			randf_range(-0.28, 0.28))
+		var tween = create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(particula, "global_position", destino, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(particula, "scale", Vector3.ZERO, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.chain().tween_callback(particula.queue_free)
+
+
+func crear_drops(recurso: String, cantidad: int, posicion: Vector3):
+	# Cada unidad queda representada por un objeto físico que se recoge al pasar cerca.
+	for i in range(cantidad):
+		var separacion = Vector3(randf_range(-0.55, 0.55), 0.08, randf_range(-0.55, 0.55))
+		crear_drop(recurso, posicion + separacion)
+
+
+func crear_drop(recurso: String, posicion: Vector3):
+	var drop = Area3D.new()
+	drop.name = "Drop_" + recurso
+	drop.set_meta("drop_recurso", recurso)
+	drop.set_meta("drop_cantidad", 1)
+	drop.collision_layer = 0
+	drop.collision_mask = 1
+	drop.monitoring = true
+	drop.monitorable = false
+	add_child(drop)
+	drop.global_position = posicion
+
+	var visual = MeshInstance3D.new()
+	var material = StandardMaterial3D.new()
+	material.roughness = 0.95
+	var forma: Mesh
+	match recurso:
+		"Madera":
+			var tronquito = BoxMesh.new()
+			tronquito.size = Vector3(0.38, 0.12, 0.13)
+			forma = tronquito
+			material.albedo_color = Color("#9a7048")
+			visual.rotation.y = randf_range(0.0, TAU)
+		"Fibra":
+			var tallo = CylinderMesh.new()
+			tallo.top_radius = 0.055
+			tallo.bottom_radius = 0.075
+			tallo.height = 0.28
+			forma = tallo
+			material.albedo_color = Color("#78a94b")
+			visual.rotation.z = deg_to_rad(70)
+		"Bayas":
+			var baya = SphereMesh.new()
+			baya.radius = 0.105
+			baya.height = 0.19
+			forma = baya
+			material.albedo_color = Color("#c94d55")
+		"Pescado", "Cristal dracónico", "Cristal lunar", "Obsidiana", "Esencia arcana":
+			var especial = SphereMesh.new()
+			especial.radius = 0.16
+			especial.height = 0.32
+			forma = especial
+			if recurso == "Pescado":
+				material.albedo_color = Color("#69c5db")
+			elif recurso == "Cristal lunar":
+				material.albedo_color = Color("#9e83dc")
+			elif recurso == "Obsidiana":
+				material.albedo_color = Color("#51436f")
+			elif recurso == "Esencia arcana":
+				material.albedo_color = Color("#6eb9c9")
+			else:
+				material.albedo_color = Color("#a77be8")
+		"Hongos", "Flores lunares":
+			var planta_bola = SphereMesh.new()
+			planta_bola.radius = 0.14
+			planta_bola.height = 0.24
+			forma = planta_bola
+			material.albedo_color = Color("#a879c5") if recurso == "Hongos" else Color("#e4c65e")
+		"Hierbas medicinales", "Resina":
+			var gota = SphereMesh.new()
+			gota.radius = 0.12
+			gota.height = 0.26
+			forma = gota
+			material.albedo_color = Color("#83b86c") if recurso == "Hierbas medicinales" else Color("#c78a42")
+		"Oro":
+			var pepita = SphereMesh.new()
+			pepita.radius = 0.13
+			pepita.height = 0.20
+			forma = pepita
+			material.albedo_color = Color("#f1c84e")
+		_: # Piedra y hierro usan fragmentos de roca.
+			var fragmento = SphereMesh.new()
+			fragmento.radius = 0.13
+			fragmento.height = 0.23
+			forma = fragmento
+			if recurso == "Piedra":
+				material.albedo_color = Color("#9aa1a8")
+			elif recurso == "Oro":
+				material.albedo_color = Color("#e8bd4b")
+			else:
+				material.albedo_color = Color("#9b8063")
+	visual.scale = Vector3(1.0, 0.8, 1.15)
+	visual.mesh = forma
+	visual.material_override = material
+	drop.add_child(visual)
+	visual.position.y = 0.15
+
+	var colision = CollisionShape3D.new()
+	var esfera_colision = SphereShape3D.new()
+	esfera_colision.radius = 0.30
+	colision.shape = esfera_colision
+	colision.position.y = 0.16
+	drop.add_child(colision)
+	drop.body_entered.connect(_on_drop_body_entered.bind(drop))
+
+	# Pequeño salto al caer, sin físicas pesadas.
+	var destino = drop.global_position + Vector3(randf_range(-0.18, 0.18), 0.03, randf_range(-0.18, 0.18))
+	var tween = create_tween()
+	tween.tween_property(drop, "global_position", destino, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _on_drop_body_entered(cuerpo: Node3D, drop: Area3D):
+	if cuerpo != jugador or not is_instance_valid(drop):
+		return
+	var recurso = str(drop.get_meta("drop_recurso", ""))
+	var cantidad = int(drop.get_meta("drop_cantidad", 1))
+	inventario[recurso] = int(inventario.get(recurso, 0)) + cantidad
+	drop.queue_free()
+	mostrar_aviso("Recogiste " + recurso + " x" + str(cantidad))
+	actualizar_hud()
+
+
+func actualizar_objetivo_hud():
+	if barra_objetivo == null or barra_recurso == null:
+		return
+	if menu != "":
+		barra_objetivo.hide()
+		barra_recurso.hide()
+		return
+	var obj = objetivo()
+	if obj != null and obj.has_meta("barco"):
+		barra_objetivo.text = "BARCO  |  E PARA SUBIR"
+		barra_objetivo.show()
+		barra_recurso.hide()
+		return
+	if obj != null and obj.has_meta("cueva_entrada"):
+		barra_objetivo.text = "MINA  |  E PARA ENTRAR"
+		barra_objetivo.show()
+		barra_recurso.hide()
+		return
+	if obj != null and obj.has_meta("salida_cueva"):
+		barra_objetivo.text = "SALIDA  |  E PARA SALIR"
+		barra_objetivo.show()
+		barra_recurso.hide()
+		return
+	if obj != null and obj.has_meta("suelo_excavable"):
+		barra_objetivo.text = "TIERRA  |  EQUIPÁ LA PALA" if equipado != "Pala" else "TIERRA  |  CLIC PARA REMOVER"
+		barra_objetivo.show()
+		barra_recurso.hide()
+		return
+	if obj != null and obj.has_meta("vida") and obj.has_meta("recurso"):
+		var hp = float(obj.get_meta("vida"))
+		var hp_max = maxf(1.0, float(obj.get_meta("vida_max", 1)))
+		var tipo = str(obj.get_meta("tipo", "Recurso")).capitalize()
+		barra_objetivo.text = tipo + "  " + str(int(hp)) + " / " + str(int(hp_max))
+		barra_recurso.value = hp / hp_max * 100.0
+		barra_objetivo.show()
+		barra_recurso.show()
+	else:
+		barra_objetivo.hide()
+		barra_recurso.hide()
+
+
+func crear_jugador():
+	jugador = CharacterBody3D.new()
+	jugador.position = Vector3(0, 2, 0)
+	add_child(jugador)
+
+	var col = CollisionShape3D.new()
+	var forma = CapsuleShape3D.new()
+	forma.radius = 0.35
+	forma.height = 1.8
+	col.shape = forma
+	jugador.add_child(col)
+
+	camara = Camera3D.new()
+	camara.position = Vector3(0, 0.65, 0)
+	camara.current = true
+	camara.fov = 78
+	jugador.add_child(camara)
+
+	mano = Node3D.new()
+	camara.add_child(mano)
+	mano.position = Vector3(0.40, -0.45, -0.85)
+	equipar("Manos")
+	# Dos brazos en primera persona: mangas, antebrazos y manos.
+	brazo_izq_ref = Node3D.new()
+	camara.add_child(brazo_izq_ref)
+	brazo_izq_ref.position = Vector3(-0.42, -0.42, -0.78)
+	caja(brazo_izq_ref, Vector3(0.19, 0.20, 0.43), Vector3(0, -0.06, 0.13), Color("#40566c"))
+	mano_izq_ref = Node3D.new()
+	brazo_izq_ref.add_child(mano_izq_ref)
+	mano_izq_ref.position = Vector3(0, -0.03, -0.15)
+	crear_mano_detallada(mano_izq_ref, false)
+
+	brazo_der_ref = Node3D.new()
+	camara.add_child(brazo_der_ref)
+	brazo_der_ref.position = Vector3(0.40, -0.43, -0.72)
+	caja(brazo_der_ref, Vector3(0.19, 0.20, 0.40), Vector3(0, -0.05, 0.15), Color("#40566c"))
+	mano_der_ref = Node3D.new()
+	brazo_der_ref.add_child(mano_der_ref)
+	mano_der_ref.position = Vector3(0, -0.02, -0.12)
+	crear_mano_detallada(mano_der_ref, true)
+
+	# Cuerpo unido al jugador, NO a la cámara. En primera persona nunca
+	# dibujamos la cabeza: solo se ven torso y piernas al mirar hacia abajo.
+	cuerpo_ref = Node3D.new()
+	jugador.add_child(cuerpo_ref)
+	cuerpo_ref.position = Vector3(0, -0.02, 0.10)
+
+	# Torso: queda justo debajo de la cámara y ligeramente detrás de ella.
+	caja(cuerpo_ref, Vector3(0.54, 0.52, 0.28), Vector3(0, -0.02, 0.10), Color("#40566c"))
+	# Cintura y dos piernas. No se crea cabeza ni cuello.
+	caja(cuerpo_ref, Vector3(0.50, 0.16, 0.29), Vector3(0, -0.34, 0.10), Color("#35465b"))
+	pierna_izq_ref = Node3D.new()
+	cuerpo_ref.add_child(pierna_izq_ref)
+	pierna_izq_ref.position = Vector3(-0.16, -0.42, 0.10)
+	caja(pierna_izq_ref, Vector3(0.21, 0.58, 0.25), Vector3(0, -0.26, 0), Color("#303d50"))
+	caja(pierna_izq_ref, Vector3(0.23, 0.14, 0.36), Vector3(0, -0.60, -0.11), Color("#252a32"))
+	pierna_der_ref = Node3D.new()
+	cuerpo_ref.add_child(pierna_der_ref)
+	pierna_der_ref.position = Vector3(0.16, -0.42, 0.10)
+	caja(pierna_der_ref, Vector3(0.21, 0.58, 0.25), Vector3(0, -0.26, 0), Color("#303d50"))
+	caja(pierna_der_ref, Vector3(0.23, 0.14, 0.36), Vector3(0, -0.60, -0.11), Color("#252a32"))
+
+
+func crear_interfaz():
+	interfaz = CanvasLayer.new()
+	add_child(interfaz)
+
+	# Información pequeña y ordenada arriba a la izquierda.
+	estado = Label.new()
+	estado.position = Vector2(18, 14)
+	estado.add_theme_font_size_override("font_size", 15)
+	interfaz.add_child(estado)
+
+	etiqueta_rendimiento = Label.new()
+	etiqueta_rendimiento.position = Vector2(18, 42)
+	etiqueta_rendimiento.size = Vector2(360, 22)
+	etiqueta_rendimiento.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	etiqueta_rendimiento.add_theme_font_size_override("font_size", 12)
+	etiqueta_rendimiento.add_theme_color_override("font_color", Color("#d9e8d5"))
+	etiqueta_rendimiento.text = "F3: FPS"
+	etiqueta_rendimiento.hide()
+	interfaz.add_child(etiqueta_rendimiento)
+
+	var mira = Label.new()
+	mira.text = "+"
+	mira.add_theme_font_size_override("font_size", 26)
+	interfaz.add_child(mira)
+	mira.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	mira.position -= Vector2(8, 17)
+
+	barra_objetivo = Label.new()
+	interfaz.add_child(barra_objetivo)
+	barra_objetivo.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	barra_objetivo.position += Vector2(-110, 30)
+	barra_objetivo.size = Vector2(220, 26)
+	barra_objetivo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	barra_objetivo.add_theme_font_size_override("font_size", 15)
+	barra_objetivo.hide()
+
+	barra_recurso = ProgressBar.new()
+	interfaz.add_child(barra_recurso)
+	barra_recurso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	barra_recurso.position += Vector2(-90, 56)
+	barra_recurso.custom_minimum_size = Vector2(180, 8)
+	barra_recurso.size = Vector2(180, 8)
+	barra_recurso.min_value = 0
+	barra_recurso.max_value = 100
+	barra_recurso.show_percentage = false
+	var fondo_recurso = StyleBoxFlat.new()
+	fondo_recurso.bg_color = Color("#202a30", 0.92)
+	fondo_recurso.set_border_width_all(0)
+	fondo_recurso.set_corner_radius_all(3)
+	var relleno_recurso = StyleBoxFlat.new()
+	relleno_recurso.bg_color = Color("#83bd65")
+	relleno_recurso.set_border_width_all(0)
+	relleno_recurso.set_corner_radius_all(3)
+	barra_recurso.add_theme_stylebox_override("background", fondo_recurso)
+	barra_recurso.add_theme_stylebox_override("fill", relleno_recurso)
+	barra_recurso.hide()
+
+	aviso = Label.new()
+	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aviso.add_theme_font_size_override("font_size", 18)
+	interfaz.add_child(aviso)
+	aviso.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	aviso.position = Vector2(get_viewport().size.x / 2 - 300, get_viewport().size.y - 85)
+	aviso.size = Vector2(600, 36)
+
+	panel = Panel.new()
+	interfaz.add_child(panel)
+	panel.size = Vector2(500, 480)
+	panel.position = get_viewport().get_visible_rect().size / 2 - panel.size / 2
+	panel.hide()
+
+	# Panel de supervivencia fijo en la esquina inferior derecha.
+	var panel_hud = PanelContainer.new()
+	interfaz.add_child(panel_hud)
+	panel_hud.anchor_left = 1.0
+	panel_hud.anchor_top = 1.0
+	panel_hud.anchor_right = 1.0
+	panel_hud.anchor_bottom = 1.0
+	var vista = get_viewport().get_visible_rect().size
+	var compacto = vista.y < 500
+	panel_hud.offset_left = -190 if compacto else -205
+	panel_hud.offset_top = -142 if compacto else -150
+	panel_hud.offset_right = -8
+	panel_hud.offset_bottom = -8
+	# Fondo casi transparente y SIN marco exterior.
+	var estilo_hud = StyleBoxFlat.new()
+	estilo_hud.bg_color = Color(0.025, 0.035, 0.045, 0.30)
+	estilo_hud.set_border_width_all(0)
+	estilo_hud.set_corner_radius_all(5)
+	estilo_hud.content_margin_left = 5
+	estilo_hud.content_margin_right = 5
+	estilo_hud.content_margin_top = 4
+	estilo_hud.content_margin_bottom = 4
+	panel_hud.add_theme_stylebox_override("panel", estilo_hud)
+
+	var hud = VBoxContainer.new()
+	panel_hud.add_child(hud)
+	hud.add_theme_constant_override("separation", 2)
+	barra_vida = crear_barra(hud, "♥  VIDA", Color("#e34b59"))
+	barra_energia = crear_barra(hud, "⚡  ENERGÍA", Color("#e8c84a"))
+	barra_hambre = crear_barra(hud, "🍖  HAMBRE", Color("#dc9148"))
+	barra_sed = crear_barra(hud, "💧  SED", Color("#4a9ee8"))
+	barra_cansancio = crear_barra(hud, "☾  DESCANSO", Color("#9b83d5"))
+
+	# Minimapa más grande y con un estilo de mapa de supervivencia.
+	mapa_hud = MiniMapa.new()
+	interfaz.add_child(mapa_hud)
+	mapa_hud.anchor_left = 1.0
+	mapa_hud.anchor_top = 0.0
+	mapa_hud.anchor_right = 1.0
+	mapa_hud.anchor_bottom = 0.0
+	mapa_hud.offset_left = -122 if compacto else -205
+	mapa_hud.offset_top = 10 if compacto else 16
+	mapa_hud.offset_right = -10 if compacto else -16
+	mapa_hud.offset_bottom = 122 if compacto else 205
+	mapa_hud.jugador_ref = jugador
+	mapa_hud.puntos = objetos_mapa
+	mapa_hud.islas = centros_islas
+	crear_barra_rapida()
+	actualizar_barra_rapida()
+	actualizar_hud()
+	crear_pantalla_muerte()
+
+
+func crear_pantalla_muerte():
+	# Pantalla de muerte superpuesta al HUD, con fondo gradual y botón de reaparición.
+	pantalla_muerte = Control.new()
+	pantalla_muerte.name = "PantallaMuerte"
+	pantalla_muerte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pantalla_muerte.mouse_filter = Control.MOUSE_FILTER_STOP
+	interfaz.add_child(pantalla_muerte)
+
+	fondo_muerte = ColorRect.new()
+	fondo_muerte.color = Color(0.015, 0.02, 0.03, 0.0)
+	fondo_muerte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pantalla_muerte.add_child(fondo_muerte)
+
+	var centro = CenterContainer.new()
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pantalla_muerte.add_child(centro)
+
+	panel_muerte = PanelContainer.new()
+	panel_muerte.custom_minimum_size = Vector2(430, 245)
+	var estilo = StyleBoxFlat.new()
+	estilo.bg_color = Color(0.035, 0.045, 0.055, 0.97)
+	estilo.set_border_width_all(2)
+	estilo.border_color = Color("#71808b")
+	estilo.set_corner_radius_all(12)
+	estilo.content_margin_left = 28
+	estilo.content_margin_right = 28
+	estilo.content_margin_top = 24
+	estilo.content_margin_bottom = 24
+	panel_muerte.add_theme_stylebox_override("panel", estilo)
+	centro.add_child(panel_muerte)
+
+	var contenido = VBoxContainer.new()
+	contenido.add_theme_constant_override("separation", 14)
+	panel_muerte.add_child(contenido)
+
+	titulo_muerte = Label.new()
+	titulo_muerte.text = "HAS MUERTO"
+	titulo_muerte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titulo_muerte.add_theme_font_size_override("font_size", 34)
+	titulo_muerte.add_theme_color_override("font_color", Color("#e76a65"))
+	contenido.add_child(titulo_muerte)
+
+	detalle_muerte = Label.new()
+	detalle_muerte.text = "Perdiste los materiales y las herramientas que llevabas."
+	detalle_muerte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detalle_muerte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detalle_muerte.add_theme_font_size_override("font_size", 16)
+	contenido.add_child(detalle_muerte)
+
+	boton_reaparecer = Button.new()
+	boton_reaparecer.text = "REAPARECER"
+	boton_reaparecer.custom_minimum_size = Vector2(220, 48)
+	boton_reaparecer.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	boton_reaparecer.add_theme_font_size_override("font_size", 19)
+	contenido.add_child(boton_reaparecer)
+	boton_reaparecer.pressed.connect(reaparecer)
+
+	panel_muerte.hide()
+	pantalla_muerte.hide()
+
+
+func crear_barra_rapida():
+	# Acceso rápido a las herramientas con las teclas 1 a 5.
+	barra_rapida = HBoxContainer.new()
+	interfaz.add_child(barra_rapida)
+	barra_rapida.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	barra_rapida.offset_left = -155
+	barra_rapida.offset_top = -54
+	barra_rapida.offset_right = 155
+	barra_rapida.offset_bottom = -8
+	barra_rapida.add_theme_constant_override("separation", 5)
+	for i in range(5):
+		var ranura = PanelContainer.new()
+		ranura.custom_minimum_size = Vector2(56, 42)
+		var estilo = StyleBoxFlat.new()
+		estilo.bg_color = Color(0.035, 0.05, 0.065, 0.82)
+		estilo.set_border_width_all(1)
+		estilo.border_color = Color(0.55, 0.62, 0.68, 0.75)
+		estilo.set_corner_radius_all(5)
+		ranura.add_theme_stylebox_override("panel", estilo)
+		barra_rapida.add_child(ranura)
+		var etiqueta = Label.new()
+		etiqueta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		etiqueta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		etiqueta.add_theme_font_size_override("font_size", 10)
+		etiqueta.add_theme_color_override("font_color", Color.WHITE)
+		ranura.add_child(etiqueta)
+		ranuras_rapidas.append(ranura)
+		etiquetas_rapidas.append(etiqueta)
+
+
+func actualizar_barra_rapida():
+	if etiquetas_rapidas.is_empty():
+		return
+	for i in range(etiquetas_rapidas.size()):
+		var nombre = str(herramientas[i]) if i < herramientas.size() else ""
+		var texto = str(i + 1) + "\n" + (nombre if nombre != "" else "—")
+		etiquetas_rapidas[i].text = texto
+		var estilo = StyleBoxFlat.new()
+		estilo.bg_color = Color(0.16, 0.22, 0.27, 0.96) if nombre == equipado and nombre != "" else Color(0.035, 0.05, 0.065, 0.82)
+		estilo.set_border_width_all(2 if nombre == equipado and nombre != "" else 1)
+		estilo.border_color = Color("#f2c94c") if nombre == equipado and nombre != "" else Color(0.55, 0.62, 0.68, 0.75)
+		estilo.set_corner_radius_all(5)
+		ranuras_rapidas[i].add_theme_stylebox_override("panel", estilo)
+
+
+func crear_barra(padre: VBoxContainer, nombre: String, color: Color) -> ProgressBar:
+	var columna = VBoxContainer.new()
+	columna.add_theme_constant_override("separation", 1)
+	padre.add_child(columna)
+	var titulo = Label.new()
+	titulo.text = nombre
+	titulo.add_theme_font_size_override("font_size", 10)
+	titulo.add_theme_color_override("font_color", Color("#f1f3f5"))
+	columna.add_child(titulo)
+	var barra = ProgressBar.new()
+	barra.custom_minimum_size = Vector2(165, 10)
+	barra.min_value = 0
+	barra.max_value = 100
+	barra.show_percentage = false
+	var fondo = StyleBoxFlat.new()
+	fondo.bg_color = Color("#27313a", 0.82)
+	fondo.set_border_width_all(0)
+	fondo.set_corner_radius_all(3)
+	var relleno = StyleBoxFlat.new()
+	relleno.bg_color = color
+	relleno.set_border_width_all(0)
+	relleno.set_corner_radius_all(3)
+	barra.add_theme_stylebox_override("background", fondo)
+	barra.add_theme_stylebox_override("fill", relleno)
+	columna.add_child(barra)
+	return barra
+
+
+func mostrar_aviso(texto: String):
+	aviso.text = texto
+	aviso_reloj = 3.0
+
+
+func actualizar_hud():
+	var fase = "NOCHE" if noche else "DÍA"
+	estado.text = "ECLIPSE FRONTIER  |  %s  |  Noche %d  |  Nivel %d  |  %d monedas  |  %d oro" % [fase, noches, nivel, monedas, int(inventario.get("Oro", 0))]
+	if barra_vida != null:
+		barra_vida.value = vida / vida_max * 100.0
+		barra_energia.value = energia / energia_max * 100.0
+		barra_hambre.value = hambre
+		barra_sed.value = sed
+		barra_cansancio.value = cansancio
+	if mapa_hud != null:
+		mapa_hud.queue_redraw()
+
+
+func ganar_xp(cantidad: int):
+	xp += cantidad
+	while xp >= nivel * 50:
+		xp -= nivel * 50
+		nivel += 1
+		fuerza += 1
+		resistencia += 1
+		vida_max += 5
+		vida = vida_max
+		mostrar_aviso("¡SUBISTE AL NIVEL " + str(nivel) + "!")
+	actualizar_hud()
+
+
+func desbloquear():
+	for receta in recetas:
+		desbloqueados[receta] = true
+
+
+func estacion_requerida(nombre: String) -> String:
+	# Fabricación por estaciones: madera en carpintería, armas y metal en yunque.
+	if nombre in ["Barco", "Hacha madera", "Pico madera", "Pala", "Arco", "Flechas x5", "Puerta", "Pared", "Suelo", "Fogata", "Yunque"]:
+		return "Carpintería"
+	if nombre in ["Hacha piedra", "Hacha hierro", "Pico piedra", "Pico hierro", "Espada de piedra", "Espada de hierro", "Báculo arcano"]:
+		return "Yunque"
+	return ""
+
+
+func puede_fabricar(nombre: String) -> bool:
+	if not recetas.has(nombre) or not desbloqueados.has(nombre):
+		return false
+	var estacion_necesaria = estacion_requerida(nombre)
+	if estacion_necesaria != "" and estacion_fabricacion != estacion_necesaria:
+		return false
+	if nombre == "Chaleco salvavidas" and chaleco_salvavidas:
+		return false
+	if nombre == "Aletas" and aletas_nado:
+		return false
+	if nombre == "Amuleto de protección" and amuleto_proteccion:
+		return false
+	for material in recetas[nombre]:
+		if inventario.get(material, 0) < recetas[nombre][material]:
+			return false
+	return true
+
+
+func fabricar(nombre: String):
+	if not puede_fabricar(nombre):
+		return
+
+	var posicion_barco = Vector3.ZERO
+	if nombre == "Barco":
+		var direccion = -camara.global_transform.basis.z
+		direccion.y = 0
+		if direccion.length() < 0.1:
+			direccion = Vector3.FORWARD
+		direccion = direccion.normalized()
+		posicion_barco = jugador.global_position + direccion * 5.0
+		posicion_barco.y = 0.0
+		if not esta_en_mar(posicion_barco):
+			var alternativas = [jugador.global_position + jugador.global_transform.basis.x * 5.0, jugador.global_position - jugador.global_transform.basis.x * 5.0, jugador.global_position + direccion * 8.0]
+			var encontrada = false
+			for alternativa in alternativas:
+				if esta_en_mar(alternativa):
+					posicion_barco = alternativa
+					encontrada = true
+					break
+			if not encontrada:
+				mostrar_aviso("Mirás hacia tierra. Acercate al agua y apuntá al mar para colocar el barco.")
+				return
+
+	for material in recetas[nombre]:
+		inventario[material] -= recetas[nombre][material]
+
+	if nombre == "Barco":
+		posicion_barco.y = -0.15
+		crear_barco(posicion_barco)
+		cerrar_menu()
+		ganar_xp(20)
+		mostrar_aviso("¡Barco fabricado en el agua! Presioná E para subir")
+		return
+
+	if nombre == "Flechas x5":
+		inventario["Flechas"] = int(inventario.get("Flechas", 0)) + 5
+	elif nombre == "Chaleco salvavidas":
+		chaleco_salvavidas = true
+	elif nombre == "Aletas":
+		aletas_nado = true
+	elif nombre == "Amuleto de protección":
+		amuleto_proteccion = true
+	elif danos.has(nombre):
+		if not herramientas.has(nombre):
+			herramientas.append(nombre)
+		equipar(nombre)
+	else:
+		inventario[nombre] = inventario.get(nombre, 0) + 1
+
+	cerrar_menu()
+	ganar_xp(10)
+	mostrar_aviso("Fabricaste: " + nombre)
+
+
+func equipar(nombre: String):
+	equipado = nombre
+	for hijo in mano.get_children():
+		hijo.queue_free()
+	if nombre == "Manos":
+		# Las manos reales ya están modeladas en los brazos; no duplicarlas.
+		pass
+	elif nombre == "Piedra":
+		esfera(mano, Vector3.ZERO, Vector3(0.32, 0.25, 0.3), Color("#777e83"))
+	elif nombre == "Pala":
+		caja(mano, Vector3(0.09, 0.09, 0.78), Vector3(0, 0, -0.28), Color("#805332"))
+		caja(mano, Vector3(0.34, 0.11, 0.30), Vector3(0, -0.02, -0.73), Color("#9ba4aa"))
+	else:
+		caja(mano, Vector3(0.07, 0.07, 0.65), Vector3.ZERO, Color("#805332"))
+		var metal = Color("#929ba5") if nombre.contains("hierro") else Color("#777f88")
+		if nombre.contains("madera"):
+			metal = Color("#996d42")
+		if nombre.begins_with("Espada"):
+			caja(mano, Vector3(0.12, 0.10, 0.78), Vector3(0, 0.03, -0.48), Color("#b9c3ce"))
+			caja(mano, Vector3(0.38, 0.10, 0.12), Vector3(0, 0.02, -0.12), Color("#785638"))
+		elif nombre == "Arco":
+			esfera(mano, Vector3(0, 0, -0.38), Vector3(0.12, 0.62, 0.12), Color("#a87843"))
+		elif nombre == "Báculo arcano":
+			caja(mano, Vector3(0.09, 0.09, 1.05), Vector3(0, 0, -0.25), Color("#66442f"))
+			esfera(mano, Vector3(0, 0.05, -0.82), Vector3(0.28, 0.32, 0.28), Color("#a78be8"))
+		elif nombre.begins_with("Hacha"):
+			# Cabeza ancha y desplazada a un costado para que se lea como hacha.
+			caja(mano, Vector3(0.12, 0.30, 0.16), Vector3(-0.13, 0.02, -0.27), metal)
+			caja(mano, Vector3(0.20, 0.22, 0.13), Vector3(-0.24, 0.02, -0.27), metal)
+		else:
+			caja(mano, Vector3(0.30, 0.17, 0.20), Vector3(0, 0, -0.28), metal)
+	actualizar_barra_rapida()
+	if is_instance_valid(estado):
+		actualizar_hud()
+
+
+func objetivo():
+	var inicio = camara.global_position
+	var alcance = 28.0 if equipado == "Arco" else (6.0 if equipado == "Pala" else 4.5)
+	var fin = inicio - camara.global_transform.basis.z * alcance
+	var consulta = PhysicsRayQueryParameters3D.create(inicio, fin)
+	consulta.exclude = [jugador.get_rid()]
+	var resultado = get_world_3d().direct_space_state.intersect_ray(consulta)
+	if resultado.is_empty():
+		return null
+	ultimo_punto_objetivo = resultado["position"]
+	ultimo_normal_objetivo = resultado["normal"]
+	return resultado["collider"]
+
+
+func agregar_vertice_excavacion(st: SurfaceTool, vertice: Vector3, color: Color):
+	st.set_color(color)
+	st.add_vertex(vertice)
+
+
+func crear_hoyo_tierra(posicion: Vector3) -> Node3D:
+	# La malla representa una pequeña depresión en la tierra. No modifica la
+	# colisión global del terreno, pero deja una marca clara de suelo removido.
+	var excavacion = Node3D.new()
+	excavacion.name = "Tierra_Excavada"
+	add_child(excavacion)
+	excavacion.global_position = Vector3(posicion.x, posicion.y + 0.012, posicion.z)
+
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segmentos = 28
+	var color_borde = Color("#8a6845")
+	var color_pared = Color("#68492f")
+	var color_fondo = Color("#382719")
+	var centro = Vector3(0.0, -0.125, 0.0)
+	for i in range(segmentos):
+		var a0 = TAU * float(i) / float(segmentos)
+		var a1 = TAU * float(i + 1) / float(segmentos)
+		var exterior_a = Vector3(cos(a0) * 0.72, 0.0, sin(a0) * 0.55)
+		var exterior_b = Vector3(cos(a1) * 0.72, 0.0, sin(a1) * 0.55)
+		var medio_a = Vector3(cos(a0) * 0.49, -0.045, sin(a0) * 0.37)
+		var medio_b = Vector3(cos(a1) * 0.49, -0.045, sin(a1) * 0.37)
+		var interior_a = Vector3(cos(a0) * 0.22, -0.105, sin(a0) * 0.17)
+		var interior_b = Vector3(cos(a1) * 0.22, -0.105, sin(a1) * 0.17)
+
+		# Borde exterior y paredes inclinadas del pequeño hoyo.
+		agregar_vertice_excavacion(st, exterior_a, color_borde)
+		agregar_vertice_excavacion(st, medio_a, color_pared)
+		agregar_vertice_excavacion(st, exterior_b, color_borde)
+		agregar_vertice_excavacion(st, exterior_b, color_borde)
+		agregar_vertice_excavacion(st, medio_a, color_pared)
+		agregar_vertice_excavacion(st, medio_b, color_pared)
+
+		# Fondo oscuro de tierra húmeda.
+		agregar_vertice_excavacion(st, medio_a, color_pared)
+		agregar_vertice_excavacion(st, interior_a, color_fondo)
+		agregar_vertice_excavacion(st, medio_b, color_pared)
+		agregar_vertice_excavacion(st, medio_b, color_pared)
+		agregar_vertice_excavacion(st, interior_a, color_fondo)
+		agregar_vertice_excavacion(st, interior_b, color_fondo)
+		agregar_vertice_excavacion(st, interior_a, color_fondo)
+		agregar_vertice_excavacion(st, centro, color_fondo)
+		agregar_vertice_excavacion(st, interior_b, color_fondo)
+
+	st.generate_normals()
+	var malla = MeshInstance3D.new()
+	malla.name = "Depresion_de_tierra"
+	malla.mesh = st.commit()
+	var material = StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 1.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	malla.material_override = material
+	excavacion.add_child(malla)
+
+	# Tierra suelta alrededor del borde, evitando tapar el hueco central.
+	for i in range(5):
+		var angulo = TAU * float(i) / 5.0 + 0.18
+		var terron = esfera(
+			excavacion,
+			Vector3(cos(angulo) * 0.72, 0.018, sin(angulo) * 0.54),
+			Vector3(0.16, 0.075, 0.13),
+			Color("#765538") if i % 2 == 0 else Color("#8a6845")
+		)
+		terron.rotation.y = angulo
+	return excavacion
+
+
+func excavar_suelo(posicion: Vector3, terreno: Node3D):
+	if equipado != "Pala":
+		mostrar_aviso("Equipá la Pala para remover la tierra.")
+		return
+	if terreno == null or not is_instance_valid(terreno):
+		mostrar_aviso("No encontré tierra para excavar. Apuntá al suelo frente a vos.")
+		return
+	if ultimo_normal_objetivo.y < 0.55:
+		mostrar_aviso("Apuntá a la superficie del suelo, no a una pared o roca.")
+		return
+	if esta_en_mar(posicion) or esta_en_lago_o_rio(posicion):
+		mostrar_aviso("No podés excavar bajo el agua.")
+		return
+	if en_cueva:
+		mostrar_aviso("En las minas usá el pico sobre las vetas de minerales.")
+		return
+
+	# Cada hoyo ocupa una celda pequeña: permite cavar varias veces cerca,
+	# pero evita excavar repetidamente exactamente en el mismo sitio.
+	var celda_x = floori(posicion.x / 1.55)
+	var celda_z = floori(posicion.z / 1.55)
+	var clave_celda = str(celda_x) + ":" + str(celda_z)
+	if celdas_suelo_excavadas.has(clave_celda):
+		mostrar_aviso("Acá ya removiste la tierra. Probá unos pasos más allá.")
+		return
+
+	celdas_suelo_excavadas[clave_celda] = true
+	crear_hoyo_tierra(posicion)
+	reproducir_sonido("sonido_excavar", -7.0)
+	mostrar_aviso("Removiste la tierra. Para conseguir minerales, buscá vetas y depósitos en las minas.")
+	actualizar_hud()
+
+
+func recolectar():
+	var ahora = Time.get_ticks_msec()
+	if tiempo_golpe >= 0.0 or ahora - ultimo_golpe < 350:
+		return
+	ultimo_golpe = ahora
+	tiempo_golpe = 0.0
+	balanceo_golpe = 0.0
+	impacto_visual_pendiente = false
+	var obj = objetivo()
+	if obj == null:
+		return
+	if obj.has_meta("suelo_excavable"):
+		excavar_suelo(ultimo_punto_objetivo, obj as Node3D)
+		return
+	if obj.has_meta("vendedor"):
+		objetivo_venta = obj
+		abrir_menu("Vendedor")
+		return
+	if not obj.has_meta("vida"):
+		return
+	if equipado == "Arco":
+		if int(inventario.get("Flechas", 0)) <= 0:
+			mostrar_aviso("No tenés flechas. Fabricá más en el menú H.")
+			return
+		inventario["Flechas"] -= 1
+		actualizar_hud()
+
+	var tipo = str(obj.get_meta("tipo", ""))
+	if tipo == "arbol":
+		reproducir_sonido("sonido_madera", -8.0)
+	elif tipo in ["roca", "mina"]:
+		reproducir_sonido("sonido_piedra", -9.0)
+	elif tipo == "arbusto":
+		reproducir_sonido("sonido_arbusto", -13.0)
+	else:
+		reproducir_sonido("sonido_golpe", -12.0)
+	var dano = int(danos.get(equipado, 2)) + fuerza
+	if obj.has_meta("jefe"):
+		dano = maxi(1, dano)
+
+	# Las herramientas adecuadas hacen más daño al recurso correspondiente.
+	if tipo == "arbol" and equipado.begins_with("Hacha"):
+		dano += 8
+	elif tipo == "tierra":
+		if equipado != "Pala":
+			mostrar_aviso("Necesitás fabricar y equipar una Pala para excavar")
+			return
+		dano += 12
+	elif tipo == "mina":
+		var mineral_objetivo = str(obj.get_meta("recurso", "Hierro"))
+		if not equipado.begins_with("Pico"):
+			mostrar_aviso("Necesitás un Pico para extraer minerales")
+			return
+		if mineral_objetivo == "Oro" and equipado == "Pico madera":
+			mostrar_aviso("El oro es duro: necesitás un Pico de piedra o de hierro")
+			return
+		if mineral_objetivo in ["Obsidiana", "Cristal lunar", "Esencia arcana"] and equipado != "Pico hierro":
+			mostrar_aviso("Este mineral profundo solo se extrae con un Pico de hierro")
+			return
+		dano += 12
+	elif tipo == "roca":
+		if not equipado.begins_with("Pico") and equipado != "Piedra":
+			mostrar_aviso("Para romper rocas necesitás una piedra o un pico")
+			return
+		if equipado.begins_with("Pico"):
+			dano += 8
+	elif tipo == "arbusto":
+		dano += 1
+
+	# Guardamos el punto del impacto para mostrar el efecto justo cuando llega la mano.
+	posicion_impacto_pendiente = obj.global_position + Vector3(0, 0.65, 0)
+	tipo_impacto_pendiente = tipo
+	impacto_visual_pendiente = true
+	var hp = maxi(0, int(obj.get_meta("vida")) - dano)
+	obj.set_meta("vida", hp)
+	# Reacción corta del recurso al impacto para que el golpe tenga respuesta inmediata.
+	if hp > 0:
+		var giro_original = obj.rotation.y
+		var sacudida = create_tween()
+		sacudida.tween_property(obj, "rotation:y", giro_original + 0.055, 0.055)
+		sacudida.tween_property(obj, "rotation:y", giro_original - 0.035, 0.07)
+		sacudida.tween_property(obj, "rotation:y", giro_original, 0.06)
+		mostrar_aviso("Le queda " + str(hp) + " / " + str(obj.get_meta("vida_max")) + " de resistencia")
+		return
+
+	# Los materiales se entregan una sola vez, cuando el objeto se destruye.
+	if obj.has_meta("dragon"):
+		var nombre_dragon = str(obj.get_meta("nombre_dragon", "Dragon"))
+		dragones.erase(obj)
+		obj.queue_free()
+		inventario["Carne"] = int(inventario.get("Carne", 0)) + 4
+		inventario["Cuero"] = int(inventario.get("Cuero", 0)) + 3
+		if nombre_dragon == "Dragon ancestral":
+			inventario["Cristal dracónico"] = int(inventario.get("Cristal dracónico", 0)) + 2
+		monedas += 35 if nombre_dragon != "Dragon ancestral" else 100
+		ganar_xp(45)
+		mostrar_aviso("%s derrotado: obtuviste materiales y monedas" % nombre_dragon)
+		actualizar_hud()
+		return
+	if obj.has_meta("animal"):
+		var especie = str(obj.get_meta("tipo_animal", "Ciervo"))
+		var carne_obtenida = 4 if especie in ["Oso", "Alce", "Cocodrilo"] else (2 if especie in ["Ciervo", "Conejo", "Buho"] else 3)
+		inventario["Carne"] = int(inventario.get("Carne", 0)) + carne_obtenida
+		inventario["Cuero"] = int(inventario.get("Cuero", 0)) + (2 if especie == "Oso" else (1 if especie != "Conejo" and especie != "Buho" else 0))
+		if especie in ["Ave", "Buho"]:
+			inventario["Plumas"] = int(inventario.get("Plumas", 0)) + 3
+		animales.erase(obj)
+		obj.queue_free()
+		ganar_xp(10)
+		mostrar_aviso("Caza: %s | materiales recolectados" % especie)
+		return
+	if obj.has_meta("enemigo"):
+		if obj.has_meta("mago"):
+			inventario["Esencia arcana"] = int(inventario.get("Esencia arcana", 0)) + 3
+			inventario["Cristal lunar"] = int(inventario.get("Cristal lunar", 0)) + 1
+			monedas += int(obj.get_meta("recompensa", 55))
+			magos.erase(obj)
+			enemigos.erase(obj)
+			obj.queue_free()
+			ganar_xp(40)
+			mostrar_aviso("¡Guardián arcano derrotado! +3 esencia, +1 cristal lunar")
+			actualizar_hud()
+			return
+		var es_jefe = bool(obj.get_meta("jefe", false))
+		var es_guardian_mina = bool(obj.get_meta("guardian_mina", false))
+		var premio = int(obj.get_meta("recompensa", 10 + noches * 2))
+		monedas += premio
+		if es_guardian_mina:
+			inventario["Obsidiana"] = int(inventario.get("Obsidiana", 0)) + 4
+			inventario["Cristal lunar"] = int(inventario.get("Cristal lunar", 0)) + 1
+		enemigos.erase(obj)
+		obj.queue_free()
+		ganar_xp(60 if es_jefe else 10)
+		if es_jefe:
+			inventario["Hierro"] = int(inventario.get("Hierro", 0)) + 8
+			if not herramientas.has("Espada del guardián"):
+				herramientas.append("Espada del guardián")
+			mostrar_aviso("¡JEFE DERROTADO! +%d monedas y ESPADA DEL GUARDIÁN" % premio)
+		elif es_guardian_mina:
+			ganar_xp(35)
+			mostrar_aviso("Guardián de la mina derrotado: +4 obsidiana y +1 cristal lunar")
+		else:
+			mostrar_aviso("Enemigo derrotado: ganaste monedas")
+		actualizar_hud()
+		return
+
+	var recurso_texto = str(obj.get_meta("recurso", "recurso"))
+	var cantidad_drop = int(obj.get_meta("cantidad", 1))
+	crear_drops(recurso_texto, cantidad_drop, obj.global_position + Vector3(0, 0.12, 0))
+
+	if tipo == "arbol":
+		reproducir_sonido("sonido_arbol_caida", -5.0)
+		var caida = obj.create_tween()
+		caida.tween_property(obj, "rotation:z", 1.3, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		caida.tween_callback(obj.queue_free)
+		ganar_xp(5)
+		mostrar_aviso("¡Árbol derribado! Acercate para recoger la madera")
+	else:
+		obj.queue_free()
+		ganar_xp(5)
+		mostrar_aviso(recurso_texto + " soltado. Acercate para recogerlo")
+
+
+func usar_consumible(nombre: String):
+	if int(inventario.get(nombre, 0)) <= 0:
+		return
+
+	match nombre:
+		"Carne cocida":
+			hambre = minf(100.0, hambre + 40.0)
+		"Bayas":
+			hambre = minf(100.0, hambre + 15.0)
+		"Pescado":
+			hambre = minf(100.0, hambre + 25.0)
+		"Agua":
+			sed = minf(100.0, sed + 45.0)
+		"Poción curativa":
+			if vida >= vida_max - 0.5:
+				mostrar_aviso("Ya tenés la vida completa.")
+				return
+			vida = minf(vida_max, vida + 35.0)
+		_:
+			return
+
+	inventario[nombre] -= 1
+	cerrar_menu()
+	actualizar_hud()
+	mostrar_aviso("Usaste " + nombre)
+
+
+func cocinar_carne():
+	if not is_instance_valid(objetivo_fogata):
+		cerrar_menu()
+		mostrar_aviso("Acercate a una fogata")
+		return
+	if int(inventario.get("Carne", 0)) <= 0:
+		mostrar_aviso("No tenés carne cruda")
+		return
+
+	inventario["Carne"] -= 1
+	inventario["Carne cocida"] = int(inventario.get("Carne cocida", 0)) + 1
+	ganar_xp(2)
+	cerrar_menu()
+	mostrar_aviso("Cocinaste 1 carne")
+
+
+func interactuar():
+	if barco_montado:
+		desmontar_barco()
+		return
+
+	var obj = objetivo()
+	if obj == null:
+		return
+
+	if obj.has_meta("barco"):
+		montar_barco(obj as StaticBody3D)
+	elif obj.has_meta("cueva_entrada"):
+		entrar_cueva()
+	elif obj.has_meta("salida_cueva"):
+		salir_cueva()
+	elif obj.has_meta("escalera_mina"):
+		ir_nivel_mina(int(obj.get_meta("destino_mina", 1)))
+	elif obj.has_meta("puerta_secreta_mina"):
+		abrir_secreto_mina(obj)
+	elif obj.has_meta("mesa_carpinteria"):
+		abrir_menu("Carpintería")
+	elif obj.has_meta("yunque"):
+		abrir_menu("Yunque")
+	elif obj.has_meta("piedrita"):
+		inventario["Piedra"] += 1
+		if not herramientas.has("Piedra"):
+			herramientas.append("Piedra")
+		equipar("Piedra")
+		obj.queue_free()
+		mostrar_aviso("Recogiste una piedra")
+	elif obj.has_meta("vendedor"):
+		objetivo_venta = obj
+		abrir_menu("Vendedor")
+	elif obj.has_meta("fuente_agua"):
+		inventario["Agua"] = int(inventario.get("Agua", 0)) + 1
+		mostrar_aviso("Recogiste 1 de agua")
+		actualizar_hud()
+	elif obj.has_meta("fogata"):
+		objetivo_fogata = obj
+		abrir_menu("Fogata")
+	elif obj.has_meta("cama"):
+		dormir()
+	elif obj.has_meta("cofre"):
+		abrir_cofre(obj)
+	elif obj.has_meta("dragon"):
+		domesticar_o_montar_dragon(obj)
+
+	elif obj.has_meta("puerta"):
+		var abierta = bool(obj.get_meta("abierta"))
+		obj.set_meta("abierta", not abierta)
+		var tween = create_tween()
+		tween.tween_property(obj, "rotation:y",
+			0.0 if abierta else 1.57, 0.3)
+		mostrar_aviso("Puerta cerrada" if abierta else "Puerta abierta")
+
+
+func abrir_cofre(cofre: Node3D):
+	if not is_instance_valid(cofre):
+		return
+	cofre_actual = cofre
+	if not bool(cofre.get_meta("abierto", false)):
+		cofre.set_meta("abierto", true)
+		var tapa_id = int(cofre.get_meta("tapa_cofre", 0))
+		var tapa = instance_from_id(tapa_id) as Node3D
+		if is_instance_valid(tapa):
+			var tween = create_tween()
+			tween.tween_property(tapa, "rotation:x", -1.35, 0.35).set_trans(Tween.TRANS_BACK)
+	abrir_menu("Cofre")
+
+
+func retirar_botin(recurso: String):
+	if not is_instance_valid(cofre_actual):
+		cerrar_menu()
+		return
+	var botin: Dictionary = cofre_actual.get_meta("botin", {})
+	var cantidad = int(botin.get(recurso, 0))
+	if cantidad <= 0:
+		return
+	if recurso == "Monedas":
+		monedas += cantidad
+	else:
+		inventario[recurso] = int(inventario.get(recurso, 0)) + cantidad
+	botin.erase(recurso)
+	cofre_actual.set_meta("botin", botin)
+	ganar_xp(2)
+	mostrar_aviso("Retiraste %s x%d" % [recurso, cantidad])
+	cerrar_menu()
+	abrir_menu("Cofre")
+	actualizar_hud()
+
+
+func dormir():
+	if cansancio > 85.0 and not noche:
+		mostrar_aviso("Todavía no necesitás dormir")
+		return
+	cansancio = 100.0
+	vida = minf(vida_max, vida + 20.0)
+	hambre = maxf(0.0, hambre - 8.0)
+	sed = maxf(0.0, sed - 10.0)
+	tiempo = 0.0
+	noche = false
+	for enemigo in enemigos:
+		if is_instance_valid(enemigo):
+			enemigo.queue_free()
+	enemigos.clear()
+	mostrar_aviso("Descansaste. Amaneció y recuperaste energía.")
+	actualizar_hud()
+
+
+func crear_vendedor(pos: Vector3):
+	# Vendedor principal: conserva el sistema de mejoras por monedas.
+	var vendedor = StaticBody3D.new()
+	vendedor.position = pos
+	vendedor.set_meta("vendedor", true)
+	add_child(vendedor)
+	caja(vendedor, Vector3(0.65, 1.1, 0.45), Vector3(0, 0.75, 0), Color("#426b9b"), true)
+	esfera(vendedor, Vector3(0, 1.5, 0), Vector3(0.5, 0.5, 0.5), Color("#c49b79"))
+	caja(vendedor, Vector3(1.1, 0.15, 0.8), Vector3(0, 1.8, 0), Color("#d3a24a"))
+	var cartel = Label3D.new()
+	cartel.text = "MEJORAS"
+	cartel.position.y = 2.2
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.modulate = Color("#ffd166")
+	vendedor.add_child(cartel)
+	vendedores.append(vendedor)
+	objetos_mapa.append(pos)
+
+
+func crear_vendedor_isla(pos: Vector3, nombre: String, tipo: String, color: Color):
+	var vendedor = StaticBody3D.new()
+	vendedor.name = nombre.replace(" ", "_")
+	vendedor.position = pos
+	vendedor.set_meta("vendedor", true)
+	vendedor.set_meta("vendedor_isla", true)
+	vendedor.set_meta("nombre_comercio", nombre)
+	vendedor.set_meta("tipo_comercio", tipo)
+	add_child(vendedor)
+
+	# Puesto sencillo y visible desde la playa, con una mesa y toldo de color propio.
+	caja(vendedor, Vector3(2.4, 0.18, 1.3), Vector3(0, 0.95, 0), Color("#78543a"), true)
+	caja(vendedor, Vector3(2.8, 0.16, 1.7), Vector3(0, 2.35, 0), color, false)
+	for x in [-1.15, 1.15]:
+		caja(vendedor, Vector3(0.12, 2.3, 0.12), Vector3(x, 1.15, 0), Color("#62452f"), true)
+	esfera(vendedor, Vector3(0, 1.55, -0.18), Vector3(0.48, 0.55, 0.42), Color("#c49b79"))
+	var cartel = Label3D.new()
+	cartel.text = nombre + "\nORO PARA COMPRAR"
+	cartel.font_size = 26
+	cartel.position = Vector3(0, 3.15, 0)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.modulate = Color("#ffe2a0")
+	vendedor.add_child(cartel)
+	vendedores.append(vendedor)
+	objetos_mapa.append(pos)
+
+
+func catalogo_vendedor(tipo: String) -> Array:
+	match tipo:
+		"campesino":
+			return [
+				{"nombre": "Poción curativa", "cantidad": 1, "oro": 3},
+				{"nombre": "Hierbas medicinales", "cantidad": 3, "oro": 2},
+				{"nombre": "Hongos", "cantidad": 3, "oro": 2}
+			]
+		"boticario":
+			return [
+				{"nombre": "Poción curativa", "cantidad": 1, "oro": 3},
+				{"nombre": "Hierbas medicinales", "cantidad": 5, "oro": 3},
+				{"nombre": "Hongos", "cantidad": 4, "oro": 2}
+			]
+		"herrero":
+			return [
+				{"nombre": "Hierro", "cantidad": 5, "oro": 4},
+				{"nombre": "Pico hierro", "cantidad": 1, "oro": 9},
+				{"nombre": "Espada de hierro", "cantidad": 1, "oro": 12}
+			]
+		"cazador":
+			return [
+				{"nombre": "Cuero", "cantidad": 4, "oro": 3},
+				{"nombre": "Carne cocida", "cantidad": 3, "oro": 2},
+				{"nombre": "Arco", "cantidad": 1, "oro": 8}
+			]
+		"marinero":
+			return [
+				{"nombre": "Pescado", "cantidad": 5, "oro": 3},
+				{"nombre": "Perlas", "cantidad": 2, "oro": 5},
+				{"nombre": "Aletas", "cantidad": 1, "oro": 7},
+				{"nombre": "Chaleco salvavidas", "cantidad": 1, "oro": 9}
+			]
+		"ocultista":
+			return [
+				{"nombre": "Esencia arcana", "cantidad": 2, "oro": 6},
+				{"nombre": "Cristal lunar", "cantidad": 1, "oro": 10},
+				{"nombre": "Amuleto de protección", "cantidad": 1, "oro": 14}
+			]
+		"forjador":
+			return [
+				{"nombre": "Obsidiana", "cantidad": 4, "oro": 4},
+				{"nombre": "Hierro", "cantidad": 6, "oro": 5},
+				{"nombre": "Espada de hierro", "cantidad": 1, "oro": 13}
+			]
+		"cristalero":
+			return [
+				{"nombre": "Cristal dracónico", "cantidad": 2, "oro": 9},
+				{"nombre": "Flores lunares", "cantidad": 4, "oro": 4},
+				{"nombre": "Perlas", "cantidad": 3, "oro": 6}
+			]
+		"arcano":
+			return [
+				{"nombre": "Báculo arcano", "cantidad": 1, "oro": 18},
+				{"nombre": "Amuleto de protección", "cantidad": 1, "oro": 15},
+				{"nombre": "Cristal lunar", "cantidad": 2, "oro": 16}
+			]
+	return []
+
+
+func recompensa_ya_obtenida(nombre: String) -> bool:
+	if nombre == "Aletas":
+		return aletas_nado
+	if nombre == "Chaleco salvavidas":
+		return chaleco_salvavidas
+	if nombre == "Amuleto de protección":
+		return amuleto_proteccion
+	if danos.has(nombre):
+		return herramientas.has(nombre)
+	return false
+
+
+func comprar_articulo_isla(nombre: String, cantidad: int, coste_oro: int):
+	if int(inventario.get("Oro", 0)) < coste_oro:
+		mostrar_aviso("Te falta oro. Conseguí más en las vetas de las minas.")
+		return
+	if recompensa_ya_obtenida(nombre):
+		mostrar_aviso("Ya tenés este objeto especial.")
+		return
+	inventario["Oro"] = int(inventario.get("Oro", 0)) - coste_oro
+	if nombre == "Aletas":
+		aletas_nado = true
+	elif nombre == "Chaleco salvavidas":
+		chaleco_salvavidas = true
+	elif nombre == "Amuleto de protección":
+		amuleto_proteccion = true
+	elif danos.has(nombre):
+		if not herramientas.has(nombre):
+			herramientas.append(nombre)
+		equipar(nombre)
+	else:
+		inventario[nombre] = int(inventario.get(nombre, 0)) + cantidad
+	ganar_xp(5)
+	mostrar_aviso("Intercambio realizado: %s x%d" % [nombre, cantidad])
+	actualizar_hud()
+	if is_instance_valid(objetivo_venta):
+		menu = ""
+		abrir_menu("Vendedor")
+
+
+
+func comprar_mejora(tipo: String):
+	var precio = 25
+
+	if tipo == "Fuerza":
+		precio = 25 + fuerza * 10
+	elif tipo == "Vida":
+		precio = 40
+	else:
+		precio = 30 + int(mejoras.get(tipo, 0)) * 15
+
+	if monedas < precio:
+		mostrar_aviso("No tenés suficientes monedas")
+		return
+
+	monedas -= precio
+
+	match tipo:
+		"Fuerza":
+			fuerza += 1
+		"Vida":
+			vida_max += 10
+			vida = vida_max
+		_:
+			mejoras[tipo] = int(mejoras.get(tipo, 0)) + 1
+
+	cerrar_menu()
+	mostrar_aviso("¡Mejora comprada: " + tipo + "!")
+	actualizar_hud()
+
+
+func abrir_menu(nombre: String):
+	if menu == nombre:
+		cerrar_menu()
+		return
+
+	estacion_fabricacion = "Carpintería" if nombre == "Carpintería" else ("Yunque" if nombre == "Yunque" else "")
+	menu = nombre
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	panel.show()
+
+	for hijo in panel.get_children():
+		panel.remove_child(hijo)
+		hijo.queue_free()
+
+	var margen = MarginContainer.new()
+	panel.add_child(margen)
+	margen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margen.add_theme_constant_override("margin_left", 20)
+	margen.add_theme_constant_override("margin_right", 20)
+	margen.add_theme_constant_override("margin_top", 15)
+	margen.add_theme_constant_override("margin_bottom", 15)
+
+	var scroll = ScrollContainer.new()
+	margen.add_child(scroll)
+	var lista = VBoxContainer.new()
+	lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(lista)
+
+	var titulo = Label.new()
+	titulo.text = nombre.to_upper()
+	titulo.add_theme_font_size_override("font_size", 25)
+	lista.add_child(titulo)
+
+	if nombre == "Inventario":
+		var equipo_agua = Label.new()
+		equipo_agua.text = "Equipo de agua: %s | %s" % ["Chaleco" if chaleco_salvavidas else "Sin chaleco", "Aletas" if aletas_nado else "Sin aletas"]
+		lista.add_child(equipo_agua)
+		for material in inventario:
+			if inventario[material] > 0:
+				var etiqueta = Label.new()
+				etiqueta.text = ("Carne cruda" if material == "Carne" else material) + ": " + str(inventario[material])
+				lista.add_child(etiqueta)
+
+		var comer_carne = Button.new()
+		comer_carne.text = "Comer carne cocida (+40 hambre)"
+		comer_carne.disabled = int(inventario.get("Carne cocida", 0)) <= 0 or hambre >= 99.0
+		lista.add_child(comer_carne)
+		comer_carne.pressed.connect(usar_consumible.bind("Carne cocida"))
+
+		var comer_bayas = Button.new()
+		comer_bayas.text = "Comer bayas (+15 hambre)"
+		comer_bayas.disabled = int(inventario.get("Bayas", 0)) <= 0 or hambre >= 99.0
+		lista.add_child(comer_bayas)
+		comer_bayas.pressed.connect(usar_consumible.bind("Bayas"))
+
+		var beber_agua = Button.new()
+		beber_agua.text = "Beber agua (+45 sed)"
+		beber_agua.disabled = int(inventario.get("Agua", 0)) <= 0 or sed >= 99.0
+		lista.add_child(beber_agua)
+		beber_agua.pressed.connect(usar_consumible.bind("Agua"))
+
+		var usar_pocion = Button.new()
+		usar_pocion.text = "Usar poción curativa (+35 vida)"
+		usar_pocion.disabled = int(inventario.get("Poción curativa", 0)) <= 0 or vida >= vida_max - 0.5
+		lista.add_child(usar_pocion)
+		usar_pocion.pressed.connect(usar_consumible.bind("Poción curativa"))
+
+		for objeto in ["Mesa de carpintería", "Yunque", "Puerta", "Pared", "Suelo", "Fogata"]:
+			if inventario.get(objeto, 0) > 0:
+				var boton = Button.new()
+				boton.text = "Colocar " + objeto
+				lista.add_child(boton)
+				boton.pressed.connect(colocar.bind(objeto))
+
+	elif nombre == "Fabricación" or nombre == "Carpintería" or nombre == "Yunque":
+		var explicacion = Label.new()
+		if nombre == "Carpintería":
+			explicacion.text = "MESA DE CARPINTERÍA\nConstruí barcos, herramientas de madera y piezas de refugio."
+		elif nombre == "Yunque":
+			explicacion.text = "YUNQUE\nForjá herramientas de piedra, hierro y armas especiales."
+		else:
+			explicacion.text = "Fabricación básica. Las recetas avanzadas requieren una estación adecuada."
+		explicacion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lista.add_child(explicacion)
+		for receta in recetas:
+			if not desbloqueados.has(receta):
+				continue
+			var requerida = estacion_requerida(receta)
+			if nombre == "Carpintería" and requerida != "Carpintería":
+				continue
+			if nombre == "Yunque" and requerida != "Yunque":
+				continue
+			if nombre == "Fabricación" and requerida != "":
+				# Se muestran bloqueadas para que el jugador sepa dónde se fabrican.
+				pass
+			var boton = Button.new()
+			var partes: Array[String] = []
+			for material in recetas[receta]:
+				partes.append(str(recetas[receta][material]) + " " + material)
+			var sufijo = ""
+			if requerida == "Carpintería":
+				sufijo = "  [Mesa de carpintería]"
+			elif requerida == "Yunque":
+				sufijo = "  [Yunque]"
+			boton.text = receta + " - " + ", ".join(partes) + sufijo
+			boton.disabled = not puede_fabricar(receta)
+			lista.add_child(boton)
+			boton.pressed.connect(fabricar.bind(receta))
+
+	elif nombre == "Cofre":
+		var descripcion_cofre = Label.new()
+		descripcion_cofre.text = "CONTENIDO DEL COFRE\nElegí qué objetos guardar en tu inventario."
+		descripcion_cofre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lista.add_child(descripcion_cofre)
+		var botin: Dictionary = cofre_actual.get_meta("botin", {}) if is_instance_valid(cofre_actual) else {}
+		if botin.is_empty():
+			var vacio = Label.new()
+			vacio.text = "El cofre está vacío."
+			lista.add_child(vacio)
+		else:
+			for recurso in botin.keys():
+				var boton_botin = Button.new()
+				boton_botin.text = "Guardar %s x%d" % [recurso, int(botin[recurso])]
+				lista.add_child(boton_botin)
+				boton_botin.pressed.connect(retirar_botin.bind(str(recurso)))
+		var cerrar_cofre = Button.new()
+		cerrar_cofre.text = "Cerrar cofre"
+		lista.add_child(cerrar_cofre)
+		cerrar_cofre.pressed.connect(cerrar_menu)
+
+	elif nombre == "Fogata":
+		var descripcion = Label.new()
+		descripcion.text = "Convertí carne cruda en comida para recuperar hambre."
+		descripcion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lista.add_child(descripcion)
+		var cocinar = Button.new()
+		cocinar.text = "Cocinar 1 carne"
+		cocinar.disabled = int(inventario.get("Carne", 0)) <= 0
+		lista.add_child(cocinar)
+		cocinar.pressed.connect(cocinar_carne)
+
+	elif nombre == "Herramientas":
+		for herramienta in herramientas:
+			var boton = Button.new()
+			boton.text = herramienta
+			lista.add_child(boton)
+			boton.pressed.connect(seleccionar.bind(herramienta))
+
+	elif nombre == "Vendedor":
+		if is_instance_valid(objetivo_venta) and bool(objetivo_venta.get_meta("vendedor_isla", false)):
+			var nombre_comercio = str(objetivo_venta.get_meta("nombre_comercio", "Mercader"))
+			var tipo_comercio = str(objetivo_venta.get_meta("tipo_comercio", "campesino"))
+			var presentacion = Label.new()
+			presentacion.text = nombre_comercio + "\nIntercambiá oro minado por productos especiales."
+			presentacion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lista.add_child(presentacion)
+			var saldo_oro = Label.new()
+			saldo_oro.text = "Oro disponible: " + str(int(inventario.get("Oro", 0)))
+			lista.add_child(saldo_oro)
+			for oferta in catalogo_vendedor(tipo_comercio):
+				var nombre_item = str(oferta["nombre"])
+				var cantidad_item = int(oferta["cantidad"])
+				var coste_item = int(oferta["oro"])
+				var boton_oferta = Button.new()
+				boton_oferta.text = "%s x%d — %d oro" % [nombre_item, cantidad_item, coste_item]
+				boton_oferta.disabled = int(inventario.get("Oro", 0)) < coste_item or recompensa_ya_obtenida(nombre_item)
+				lista.add_child(boton_oferta)
+				boton_oferta.pressed.connect(comprar_articulo_isla.bind(nombre_item, cantidad_item, coste_item))
+		else:
+			var saldo = Label.new()
+			saldo.text = "Monedas disponibles: " + str(monedas)
+			lista.add_child(saldo)
+			for tipo in ["Fuerza", "Vida", "Espada", "Lanza", "Arco"]:
+				var precio = 30 + int(mejoras.get(tipo, 0)) * 15
+				if tipo == "Fuerza":
+					precio = 25 + fuerza * 10
+				elif tipo == "Vida":
+					precio = 40
+				var boton = Button.new()
+				boton.text = "Mejorar " + tipo + " - " + str(precio) + " monedas"
+				boton.disabled = monedas < precio
+				lista.add_child(boton)
+				boton.pressed.connect(comprar_mejora.bind(tipo))
+
+	var cerrar = Button.new()
+	cerrar.text = "Cerrar"
+	lista.add_child(cerrar)
+	cerrar.pressed.connect(cerrar_menu)
+
+
+func seleccionar(nombre: String):
+	equipar(nombre)
+	cerrar_menu()
+
+
+func cerrar_menu():
+	menu = ""
+	estacion_fabricacion = ""
+	panel.hide()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func crear_modelo_mesa_carpinteria(pieza: Node3D):
+	pieza.set_meta("mesa_carpinteria", true)
+	# Encimera gruesa con cuatro patas reforzadas y travesaños inferiores.
+	caja(pieza, Vector3(2.45, 0.22, 1.55), Vector3(0, 1.12, 0), Color("#8e6039"), true)
+	caja(pieza, Vector3(2.30, 0.10, 1.40), Vector3(0, 1.27, 0), Color("#b17a47"))
+	for x_local in [-1.02, 1.02]:
+		for z_local in [-0.58, 0.58]:
+			caja(pieza, Vector3(0.18, 1.08, 0.18), Vector3(x_local, 0.55, z_local), Color("#63442d"), true)
+		caja(pieza, Vector3(0.12, 0.22, 1.14), Vector3(x_local, 0.44, 0), Color("#765037"))
+	caja(pieza, Vector3(2.12, 0.16, 0.13), Vector3(0, 0.43, 0.58), Color("#6d4a31"))
+	# Estante inferior con tablones de reserva.
+	caja(pieza, Vector3(1.85, 0.12, 0.82), Vector3(0, 0.34, 0), Color("#795438"))
+	for i in range(3):
+		caja(pieza, Vector3(0.58, 0.13, 0.18), Vector3(-0.55 + i * 0.55, 0.47, 0.05), Color("#a8794a"))
+	# Tornillo de banco, tablón, serrucho y martillo como piezas diferenciadas.
+	caja(pieza, Vector3(0.44, 0.18, 0.26), Vector3(-0.82, 1.43, -0.42), Color("#4c5961"))
+	caja(pieza, Vector3(0.12, 0.11, 0.62), Vector3(-0.82, 1.55, -0.42), Color("#9ba5aa"))
+	caja(pieza, Vector3(0.20, 0.10, 0.92), Vector3(0.42, 1.43, 0.16), Color("#c39661"))
+	var serrucho = caja(pieza, Vector3(0.12, 0.035, 0.72), Vector3(0.72, 1.43, -0.35), Color("#aeb9c0"))
+	serrucho.rotation.y = -0.35
+	caja(pieza, Vector3(0.13, 0.10, 0.38), Vector3(0.88, 1.49, 0.36), Color("#755035"))
+	caja(pieza, Vector3(0.40, 0.12, 0.18), Vector3(0.88, 1.59, 0.36), Color("#929ba3"))
+	var cartel = Label3D.new()
+	cartel.text = "CARPINTERÍA  [E]"
+	cartel.position = Vector3(0, 2.05, 0)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.font_size = 24
+	cartel.modulate = Color("#f0d2a0")
+	pieza.add_child(cartel)
+
+
+func crear_modelo_yunque(pieza: Node3D):
+	pieza.set_meta("yunque", true)
+	# Pedestal pesado, bloque de hierro, mesa superior y cuerno de forja.
+	caja(pieza, Vector3(1.62, 0.40, 1.18), Vector3(0, 0.30, 0), Color("#514b48"), true)
+	caja(pieza, Vector3(1.12, 0.90, 0.82), Vector3(0, 0.90, 0), Color("#555d65"), true)
+	caja(pieza, Vector3(1.72, 0.28, 1.02), Vector3(0, 1.42, 0), Color("#78838b"), true)
+	caja(pieza, Vector3(0.90, 0.22, 0.78), Vector3(0, 1.65, 0), Color("#a6b0b7"))
+	caja(pieza, Vector3(0.50, 0.20, 0.62), Vector3(0, 1.82, 0), Color("#c3cbd0"))
+	var cuerno = caja(pieza, Vector3(0.46, 0.17, 0.56), Vector3(0.46, 1.72, -0.02), Color("#b7c0c6"))
+	cuerno.rotation.y = -0.16
+	# Martillo y tenazas descansan a un lado del yunque.
+	caja(pieza, Vector3(0.10, 0.58, 0.10), Vector3(-0.60, 1.72, 0.30), Color("#805637"))
+	caja(pieza, Vector3(0.42, 0.17, 0.22), Vector3(-0.60, 2.02, 0.30), Color("#aeb6bc"))
+	caja(pieza, Vector3(0.08, 0.48, 0.08), Vector3(0.63, 1.73, 0.40), Color("#765136"))
+	# Brasero lateral apagado; se enciende visualmente para dar identidad a la forja.
+	caja(pieza, Vector3(0.62, 0.44, 0.62), Vector3(-1.22, 0.42, -0.10), Color("#46494c"), true)
+	caja(pieza, Vector3(0.48, 0.12, 0.48), Vector3(-1.22, 0.70, -0.10), Color("#292b2e"))
+	esfera(pieza, Vector3(-1.22, 0.82, -0.10), Vector3(0.35, 0.22, 0.35), Color("#d65e2f"))
+	var luz_forja = OmniLight3D.new()
+	luz_forja.position = Vector3(-1.22, 1.15, -0.10)
+	luz_forja.light_color = Color("#ff8a42")
+	luz_forja.light_energy = 1.0
+	luz_forja.omni_range = 5.5
+	pieza.add_child(luz_forja)
+	var cartel = Label3D.new()
+	cartel.text = "YUNQUE  [E]"
+	cartel.position = Vector3(0, 2.45, 0)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.font_size = 24
+	cartel.modulate = Color("#d6e0e7")
+	pieza.add_child(cartel)
+
+
+func colocar(nombre: String):
+	if inventario.get(nombre, 0) <= 0:
+		return
+
+	var direccion = -camara.global_transform.basis.z
+	direccion.y = 0
+	direccion = direccion.normalized()
+	var pos = jugador.global_position + direccion * 3
+	pos.y = 0
+
+	var pieza = StaticBody3D.new()
+	pieza.position = pos
+	add_child(pieza)
+
+	if nombre in ["Mesa de carpintería", "Yunque"]:
+		if en_cueva or esta_en_agua(pos):
+			pieza.queue_free()
+			mostrar_aviso("Las estaciones necesitan suelo firme y seco.")
+			return
+		if nombre == "Mesa de carpintería":
+			crear_modelo_mesa_carpinteria(pieza)
+		else:
+			crear_modelo_yunque(pieza)
+		inventario[nombre] -= 1
+		cerrar_menu()
+		mostrar_aviso(nombre + " colocado. Acercate y presioná E para fabricar.")
+		return
+
+	match nombre:
+		"Puerta":
+			pieza.set_meta("puerta", true)
+			pieza.set_meta("abierta", false)
+			caja(pieza, Vector3(1.5, 2.2, 0.15),
+				Vector3(0.75, 1.1, 0), Color("#94603b"), true)
+		"Pared":
+			caja(pieza, Vector3(3, 2.5, 0.2),
+				Vector3(0, 1.25, 0), Color("#94603b"), true)
+		"Suelo":
+			caja(pieza, Vector3(3, 0.15, 3),
+				Vector3(0, 0.1, 0), Color("#94603b"), true)
+		"Fogata":
+			pieza.set_meta("fogata", true)
+			caja(pieza, Vector3(0.8, 0.2, 0.8),
+				Vector3(0, 0.1, 0), Color("#63594e"), true)
+			esfera(pieza, Vector3(0, 0.4, 0),
+				Vector3(0.45, 0.7, 0.45), Color("#ff8822"))
+			var fuego = OmniLight3D.new()
+			fuego.light_color = Color("#ff9a42")
+			fuego.light_energy = 2
+			fuego.omni_range = 6
+			fuego.position.y = 0.8
+			pieza.add_child(fuego)
+			registrar_peligro_fuego(pieza, 2.1, 10.0)
+
+	inventario[nombre] -= 1
+	cerrar_menu()
+	mostrar_aviso(nombre + " colocado")
+
+
+func crear_animal(pos: Vector3, tipo_forzado: String = ""):
+	var animal = StaticBody3D.new()
+	animal.position = pos
+	animal.set_meta("animal", true)
+	animal.set_meta("vida", 28)
+	animal.set_meta("vida_max", 28)
+	var tipo = tipo_forzado
+	if tipo == "":
+		var roll = randf()
+		tipo = "Ciervo" if roll < 0.22 else "Conejo" if roll < 0.39 else "Jabali" if roll < 0.55 else "Lobo" if roll < 0.69 else "Zorro" if roll < 0.83 else "Ave"
+	animal.set_meta("tipo_animal", tipo)
+	animal.set_meta("rumbo", Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized())
+	animal.set_meta("cambio_rumbo", randf_range(1.0, 3.0))
+	animal.set_meta("fase_movimiento", randf_range(0.0, TAU))
+	animal.set_meta("reloj_ataque", randf_range(0.0, 1.0))
+	animal.set_meta("altura_base", 0.0)
+	add_child(animal)
+
+	var color_cuerpo = Color("#9b7655")
+	match tipo:
+		"Ciervo": color_cuerpo = Color("#9b7655")
+		"Conejo": color_cuerpo = Color("#b9b0a0")
+		"Jabali": color_cuerpo = Color("#51413a")
+		"Lobo": color_cuerpo = Color("#77716a")
+		"Zorro": color_cuerpo = Color("#b66d35")
+		"Ave", "Buho": color_cuerpo = Color("#454b50") if tipo == "Ave" else Color("#80664f")
+		"Oso": color_cuerpo = Color("#49372d")
+		"Alce": color_cuerpo = Color("#79583e")
+		"Cabra montes": color_cuerpo = Color("#a49d8c")
+		"Cocodrilo": color_cuerpo = Color("#4c6b4b")
+		"Nutria": color_cuerpo = Color("#76513a")
+
+	if tipo == "Ciervo" or tipo == "Alce":
+		var grande = tipo == "Alce"
+		var escala = 1.35 if grande else 1.0
+		esfera(animal, Vector3(0, 0.78 * escala, 0), Vector3(0.62, 0.78, 1.05) * escala, color_cuerpo)
+		esfera(animal, Vector3(0, 1.18 * escala, -0.48 * escala), Vector3(0.38, 0.42, 0.42) * escala, color_cuerpo)
+		esfera(animal, Vector3(0, 1.08 * escala, -0.78 * escala), Vector3(0.24, 0.22, 0.28) * escala, Color("#6e5140"))
+		for x in [-0.16, 0.16]:
+			esfera(animal, Vector3(x * escala, 0.42 * escala, -0.28 * escala), Vector3(0.13, 0.72, 0.14) * escala, Color("#594331"))
+			esfera(animal, Vector3(x * escala, 1.55 * escala, -0.47 * escala), Vector3(0.09, 0.42, 0.09) * escala, Color("#765b3d"))
+			esfera(animal, Vector3(x * 1.8 * escala, 1.85 * escala, -0.47 * escala), Vector3(0.28, 0.09, 0.09) * escala, Color("#765b3d"))
+		if grande:
+			for x in [-0.42, 0.42]:
+				caja(animal, Vector3(0.10, 0.85, 0.10), Vector3(x, 2.05, -0.48), Color("#765b3d"))
+				caja(animal, Vector3(0.62, 0.10, 0.10), Vector3(x * 1.5, 2.42, -0.48), Color("#765b3d"))
+		esfera(animal, Vector3(0, 0.88 * escala, 0.58 * escala), Vector3(0.18, 0.24, 0.2) * escala, Color("#eee1c9"))
+	elif tipo == "Oso":
+		esfera(animal, Vector3(0, 0.95, 0), Vector3(1.05, 1.05, 1.35), color_cuerpo)
+		esfera(animal, Vector3(0, 1.55, -0.62), Vector3(0.78, 0.72, 0.78), color_cuerpo.lightened(0.08))
+		for x in [-0.36, 0.36]:
+			esfera(animal, Vector3(x, 1.98, -0.65), Vector3(0.24, 0.28, 0.24), color_cuerpo)
+			esfera(animal, Vector3(x, 0.48, -0.25), Vector3(0.34, 0.72, 0.35), color_cuerpo.darkened(0.08))
+		esfera(animal, Vector3(0, 1.42, -1.03), Vector3(0.35, 0.28, 0.28), Color("#b39a82"))
+	elif tipo == "Cabra montes":
+		esfera(animal, Vector3(0, 0.62, 0), Vector3(0.66, 0.62, 0.98), color_cuerpo)
+		esfera(animal, Vector3(0, 0.93, -0.44), Vector3(0.42, 0.45, 0.42), color_cuerpo)
+		for x in [-0.20, 0.20]:
+			caja(animal, Vector3(0.08, 0.62, 0.08), Vector3(x, 0.30, -0.12), Color("#6d6255"))
+			var cuerno = caja(animal, Vector3(0.09, 0.46, 0.09), Vector3(x * 1.55, 1.34, -0.35), Color("#d6c7a6"))
+			cuerno.rotation.z = -0.28 if x < 0 else 0.28
+	elif tipo == "Cocodrilo":
+		esfera(animal, Vector3(0, 0.34, 0), Vector3(0.72, 0.40, 1.75), color_cuerpo)
+		esfera(animal, Vector3(0, 0.32, -1.05), Vector3(0.62, 0.32, 0.82), color_cuerpo.lightened(0.10))
+		esfera(animal, Vector3(0, 0.26, -1.62), Vector3(0.52, 0.20, 0.55), Color("#667d4f"))
+		esfera(animal, Vector3(0, 0.30, 1.23), Vector3(0.34, 0.27, 1.05), color_cuerpo.darkened(0.12))
+		for x in [-0.28, 0.28]:
+			esfera(animal, Vector3(x, 0.53, -1.18), Vector3(0.10, 0.10, 0.10), Color("#e4c85a"))
+			caja(animal, Vector3(0.14, 0.28, 0.48), Vector3(x * 1.8, 0.20, 0.45), color_cuerpo.darkened(0.12))
+	elif tipo == "Nutria":
+		esfera(animal, Vector3(0, 0.48, 0), Vector3(0.58, 0.42, 1.42), color_cuerpo)
+		esfera(animal, Vector3(0, 0.62, -0.64), Vector3(0.42, 0.36, 0.48), color_cuerpo.lightened(0.14))
+		esfera(animal, Vector3(0, 0.54, 0.88), Vector3(0.20, 0.18, 0.72), color_cuerpo.darkened(0.08))
+	elif tipo == "Buho":
+		esfera(animal, Vector3(0, 0.76, 0), Vector3(0.58, 0.78, 0.62), color_cuerpo)
+		esfera(animal, Vector3(0, 1.20, -0.12), Vector3(0.62, 0.60, 0.58), color_cuerpo.lightened(0.12))
+		for x in [-0.22, 0.22]:
+			esfera(animal, Vector3(x, 1.22, -0.40), Vector3(0.22, 0.22, 0.14), Color("#e2c891"))
+			esfera(animal, Vector3(x, 1.22, -0.51), Vector3(0.09, 0.09, 0.07), Color("#171717"))
+			caja(animal, Vector3(0.10, 0.65, 0.10), Vector3(x, 1.78, 0.0), color_cuerpo)
+	elif tipo == "Conejo":
+		esfera(animal, Vector3(0, 0.52, 0), Vector3(0.58, 0.52, 0.72), color_cuerpo)
+		esfera(animal, Vector3(0, 0.72, -0.38), Vector3(0.38, 0.38, 0.40), color_cuerpo)
+		for x in [-0.14, 0.14]:
+			esfera(animal, Vector3(x, 1.0, -0.42), Vector3(0.12, 0.48, 0.12), Color("#b88e8b"))
+	else:
+		var altura = 0.62
+		var largo = 0.95
+		esfera(animal, Vector3(0, altura, 0), Vector3(0.58, 0.52, largo), color_cuerpo)
+		esfera(animal, Vector3(0, altura + 0.18, -0.38), Vector3(0.38, 0.38, 0.4), color_cuerpo)
+		if tipo == "Jabali":
+			esfera(animal, Vector3(0, 0.58, -0.82), Vector3(0.28, 0.22, 0.3), Color("#d0b99a"))
+		elif tipo == "Ave":
+			esfera(animal, Vector3(0, 0.92, -0.62), Vector3(0.13, 0.13, 0.2), Color("#d5b15e"))
+			esfera(animal, Vector3(-0.32, 0.62, 0), Vector3(0.42, 0.12, 0.42), Color("#747d84"))
+			esfera(animal, Vector3(0.32, 0.62, 0), Vector3(0.42, 0.12, 0.42), Color("#747d84"))
+		elif tipo == "Zorro":
+			for x in [-0.14, 0.14]:
+				esfera(animal, Vector3(x, 1.0, -0.42), Vector3(0.12, 0.48, 0.12), Color("#b88e8b"))
+		else:
+			esfera(animal, Vector3(0, 0.35, 0.48), Vector3(0.22, 0.2, 0.25), Color("#eee8dc"))
+
+	var altura_ojos = 1.2 if tipo in ["Ciervo", "Alce", "Oso"] else (0.95 if tipo in ["Cocodrilo", "Nutria"] else 0.75)
+	for x in [-0.13, 0.13]:
+		esfera(animal, Vector3(x, altura_ojos, -0.62 if tipo != "Cocodrilo" else -1.38), Vector3(0.07, 0.07, 0.07), Color("#171717"))
+
+	# Patas y cola con silueta más definida para las especies terrestres.
+	if tipo not in ["Cocodrilo", "Nutria", "Ave", "Buho"]:
+		var color_patas = color_cuerpo.darkened(0.22)
+		var altura_pata = 0.40 if tipo != "Oso" else 0.48
+		for x_pata in [-0.22, 0.22]:
+			for z_pata in [-0.34, 0.36]:
+				crear_cilindro_visual(animal, Vector3(x_pata, altura_pata, z_pata), 0.075, 0.11, altura_pata * 1.65, color_patas, 8)
+		esfera(animal, Vector3(0, 0.72, 0.72), Vector3(0.18, 0.18, 0.42), color_patas)
+	if tipo in ["Ciervo", "Alce", "Zorro", "Lobo"]:
+		for x_oreja in [-0.18, 0.18]:
+			esfera(animal, Vector3(x_oreja, 1.36 if tipo in ["Ciervo", "Alce"] else 1.0, -0.43), Vector3(0.13, 0.25, 0.12), color_cuerpo.darkened(0.08))
+	var col = CollisionShape3D.new()
+	var shape = SphereShape3D.new()
+	shape.radius = 0.68 if tipo in ["Oso", "Alce"] else (0.62 if tipo == "Cocodrilo" else (0.48 if tipo in ["Jabali", "Lobo", "Zorro", "Cabra montes"] else 0.36))
+	col.shape = shape
+	col.position.y = 0.65 if tipo not in ["Cocodrilo", "Nutria"] else 0.35
+	animal.add_child(col)
+	animales.append(animal)
+	registrar_culling_visual(animal, 210.0)
+
+
+func crear_monstruo():
+	var enemigo = CharacterBody3D.new()
+	var angulo = randf_range(0, TAU)
+	enemigo.position = jugador.position + Vector3(
+		cos(angulo) * 18, 1, sin(angulo) * 18)
+	enemigo.set_meta("enemigo", true)
+	enemigo.set_meta("vida", 25 + noches * 5)
+	enemigo.set_meta("vida_max", 25 + noches * 5)
+	add_child(enemigo)
+
+	esfera(enemigo, Vector3(0, 0.9, 0),
+		Vector3(0.8, 1.6, 0.7), Color("#302c42"))
+	esfera(enemigo, Vector3(0, 1.7, 0),
+		Vector3(0.65, 0.65, 0.65), Color("#494258"))
+
+	for x in [-0.15, 0.15]:
+		esfera(enemigo, Vector3(x, 1.8, -0.3),
+			Vector3(0.12, 0.12, 0.12), Color("#ff4444"))
+
+	var col = CollisionShape3D.new()
+	var shape = CapsuleShape3D.new()
+	shape.radius = 0.35
+	shape.height = 1.8
+	col.shape = shape
+	col.position.y = 0.9
+	enemigo.add_child(col)
+	enemigos.append(enemigo)
+
+
+func iniciar_muerte():
+	if muriendo or reapareciendo:
+		return
+
+	if barco_montado:
+		desmontar_barco(true)
+	nadando = false
+	tiempo_ahogo = 0.0
+	reloj_danio_ahogo = 0.0
+	restaurar_colision_terreno()
+	if en_cueva:
+		en_cueva = false
+	vida = 0.0
+	muriendo = true
+	reloj_muerte = 0.0
+	accion_pendiente = ""
+	menu = ""
+	if panel != null:
+		panel.hide()
+	if jugador != null:
+		jugador.velocity = Vector3.ZERO
+	if camara != null:
+		camara_posicion_muerte = camara.position
+		camara_rotacion_muerte = camara.rotation
+	if fondo_muerte != null:
+		fondo_muerte.color = Color(0.015, 0.02, 0.03, 0.0)
+	if detalle_muerte != null:
+		detalle_muerte.text = "Perdiste los materiales, alimentos y herramientas que llevabas.\nTu nivel, experiencia y monedas se conservan.\nEsperá la animación y pulsá R o el botón para volver."
+	if panel_muerte != null:
+		panel_muerte.hide()
+	if pantalla_muerte != null:
+		pantalla_muerte.show()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	mostrar_aviso("")
+
+
+func procesar_animacion_muerte(delta: float):
+	reloj_muerte += delta
+	var progreso = clamp(reloj_muerte / duracion_animacion_muerte, 0.0, 1.0)
+	var caida = smoothstep(0.0, 0.82, progreso)
+
+	# La cámara cae y se inclina como si el personaje perdiera las fuerzas.
+	if camara != null:
+		var destino = camara_posicion_muerte + Vector3(0.0, -0.38, 0.10)
+		camara.position = camara_posicion_muerte.lerp(destino, caida)
+		camara.rotation = camara_rotacion_muerte + Vector3(0.16 * caida, 0.0, -0.62 * caida)
+	if brazo_izq_ref != null:
+		brazo_izq_ref.rotation.z = lerp(brazo_izq_ref.rotation.z, -0.42, delta * 3.0)
+	if brazo_der_ref != null:
+		brazo_der_ref.rotation.z = lerp(brazo_der_ref.rotation.z, 0.48, delta * 3.0)
+	if fondo_muerte != null:
+		fondo_muerte.color = Color(0.015, 0.02, 0.03, 0.88 * smoothstep(0.0, 1.0, progreso))
+
+	if reloj_muerte >= duracion_animacion_muerte and panel_muerte != null and not panel_muerte.visible:
+		panel_muerte.show()
+		if boton_reaparecer != null:
+			boton_reaparecer.grab_focus()
+
+
+func reaparecer():
+	if not muriendo:
+		return
+	barco_montado = false
+	barco_actual = null
+	en_cueva = false
+	siguiendo_caida = false
+	altura_maxima_caida = 0.0
+
+	# La muerte elimina el equipo y lo que se llevaba encima, pero conserva el progreso.
+	for objeto in inventario.keys():
+		inventario[objeto] = 0
+	amuleto_proteccion = false
+	chaleco_salvavidas = false
+	aletas_nado = false
+	herramientas.clear()
+	herramientas.append("Manos")
+	equipado = "Manos"
+	if mano != null:
+		equipar("Manos")
+
+	vida = vida_max
+	energia = energia_max
+	hambre = 70.0
+	sed = 70.0
+	cansancio = 70.0
+	accion_pendiente = ""
+	tiempo_golpe = -1.0
+	balanceo_golpe = 0.0
+	impulso_camara = 0.0
+	impacto_visual_pendiente = false
+	mapa_abierto = false
+	nadando = false
+	tiempo_ahogo = 0.0
+	reloj_danio_ahogo = 0.0
+	aviso_ahogo_mostrado = false
+	restaurar_colision_terreno()
+	cansancio = cansancio_max
+	menu = ""
+	if panel != null:
+		panel.hide()
+	if mapa_hud != null:
+		mapa_hud.grande = false
+		var vista_reaparicion = get_viewport().get_visible_rect().size
+		var mapa_compacto = vista_reaparicion.y < 500
+		mapa_hud.offset_left = -122 if mapa_compacto else -205
+		mapa_hud.offset_top = 10 if mapa_compacto else 16
+		mapa_hud.offset_right = -10 if mapa_compacto else -16
+		mapa_hud.offset_bottom = 122 if mapa_compacto else 205
+		mapa_hud.show()
+		mapa_hud.queue_redraw()
+
+	if jugador != null:
+		jugador.global_position = Vector3(0, 2, 0)
+		jugador.velocity = Vector3.ZERO
+		jugador.rotation = Vector3.ZERO
+	if camara != null:
+		camara.position = camara_posicion_reaparicion
+		camara.rotation = camara_rotacion_reaparicion
+	if brazo_izq_ref != null:
+		brazo_izq_ref.position = Vector3(-0.42, -0.42, -0.78)
+		brazo_izq_ref.rotation = Vector3.ZERO
+	if brazo_der_ref != null:
+		brazo_der_ref.position = Vector3(0.40, -0.43, -0.72)
+		brazo_der_ref.rotation = Vector3.ZERO
+	if mano_izq_ref != null:
+		mano_izq_ref.rotation = Vector3.ZERO
+	if mano_der_ref != null:
+		mano_der_ref.rotation = Vector3.ZERO
+	if pierna_izq_ref != null:
+		pierna_izq_ref.rotation = Vector3.ZERO
+	if pierna_der_ref != null:
+		pierna_der_ref.rotation = Vector3.ZERO
+
+	actualizar_barra_rapida()
+	actualizar_hud()
+	muriendo = false
+	reapareciendo = true
+	reloj_reaparicion = 0.0
+	tiempo_proteccion_reaparicion = 6.0
+	if panel_muerte != null:
+		panel_muerte.hide()
+	if fondo_muerte != null:
+		fondo_muerte.color = Color(0.015, 0.02, 0.03, 0.88)
+	if pantalla_muerte != null:
+		pantalla_muerte.show()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func procesar_animacion_reaparicion(delta: float):
+	reloj_reaparicion += delta
+	var progreso = clamp(reloj_reaparicion / duracion_animacion_reaparicion, 0.0, 1.0)
+	var suave = smoothstep(0.0, 1.0, progreso)
+	if camara != null:
+		camara.position = camara_posicion_reaparicion.lerp(Vector3(0, 0.65, 0), suave)
+		camara.rotation = camara_rotacion_reaparicion.lerp(Vector3.ZERO, suave)
+	if fondo_muerte != null:
+		fondo_muerte.color = Color(0.015, 0.02, 0.03, 0.88 * (1.0 - suave))
+	if reloj_reaparicion >= duracion_animacion_reaparicion:
+		reapareciendo = false
+		if pantalla_muerte != null:
+			pantalla_muerte.hide()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		mostrar_aviso("Reapareciste sin tu equipo. Tenés 6 segundos de protección.")
+		actualizar_hud()
+
+
+func _input(event):
+	if not juego_iniciado or juego_pausado:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			if juego_pausado:
+				if estado_menu_principal == "opciones_pausa":
+					mostrar_pagina_menu("pausa")
+				else:
+					reanudar_juego()
+			elif estado_menu_principal == "opciones_inicio":
+				mostrar_pagina_menu("inicio")
+		return
+	if muriendo:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if reloj_muerte >= duracion_animacion_muerte and (event.keycode == KEY_R or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
+				reaparecer()
+		return
+	if reapareciendo or terminado:
+		return
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_R:
+				if dragon_montado:
+					desmontar_dragon()
+			KEY_ESCAPE:
+				if menu != "":
+					cerrar_menu()
+				else:
+					juego_pausado = true
+					if audio_ambiente != null:
+						audio_ambiente.stream_paused = true
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+					mostrar_pagina_menu("pausa")
+			KEY_TAB:
+				abrir_menu("Inventario")
+			KEY_H:
+				abrir_menu("Fabricación")
+			KEY_Q:
+				abrir_menu("Herramientas")
+			KEY_V:
+				sonido_habilitado = not sonido_habilitado
+				if not sonido_habilitado and audio_ambiente != null:
+					audio_ambiente.stop()
+				mostrar_aviso("Sonido activado" if sonido_habilitado else "Sonido desactivado")
+			KEY_F3:
+				mostrar_rendimiento = not mostrar_rendimiento
+				if etiqueta_rendimiento != null:
+					etiqueta_rendimiento.visible = mostrar_rendimiento
+			KEY_M:
+				mapa_abierto = not mapa_abierto
+				if mapa_hud != null:
+					mapa_hud.grande = mapa_abierto
+					var vista_mapa = get_viewport().get_visible_rect().size
+					var compacto_mapa = vista_mapa.y < 500
+					mapa_hud.offset_left = -min(680, vista_mapa.x - 24) if mapa_abierto else (-122 if compacto_mapa else -205)
+					mapa_hud.offset_top = 10 if compacto_mapa else 18
+					mapa_hud.offset_right = -10 if compacto_mapa else -18
+					mapa_hud.offset_bottom = min(680, vista_mapa.y - 20) if mapa_abierto else (122 if compacto_mapa else 205)
+					mapa_hud.queue_redraw()
+			KEY_E:
+				if menu == "":
+					accion_pendiente = "interactuar"
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+				if menu == "":
+					var indice = event.keycode - KEY_1
+					if indice < herramientas.size():
+						equipar(herramientas[indice])
+
+	if event is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and menu == "":
+			jugador.rotate_y(-event.relative.x * sensibilidad)
+			camara.rotation.x = clamp(
+				camara.rotation.x - event.relative.y * sensibilidad,
+				-1.5, 1.5)
+
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT and menu == "":
+			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			else:
+				accion_pendiente = "recolectar"
+
+
+func actualizar_dragones(delta: float):
+	if dragon_montado:
+		return
+	for dragon in dragones:
+		if not is_instance_valid(dragon) or bool(dragon.get_meta("domesticado", false)):
+			continue
+		if dragon.global_position.distance_squared_to(jugador.global_position) > 250.0 * 250.0:
+			continue
+		var fase = float(dragon.get_meta("fase", 0.0)) + delta
+		dragon.set_meta("fase", fase)
+		var altura = float(dragon.get_meta("altura_vuelo", 3.0))
+		var velocidad_vuelo = float(dragon.get_meta("velocidad_vuelo", 1.0))
+		var rumbo: Vector3 = dragon.get_meta("rumbo", Vector3.FORWARD)
+		if dragon.global_position.distance_to(jugador.global_position) < 23.0:
+			rumbo = (dragon.global_position - jugador.global_position)
+			rumbo.y = 0.0
+			if rumbo.length() > 0.1:
+				rumbo = rumbo.normalized()
+		else:
+			if sin(fase * 0.23) > 0.985:
+				rumbo = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+		dragon.set_meta("rumbo", rumbo)
+		dragon.global_position += rumbo * velocidad_vuelo * delta * 2.2
+		dragon.global_position.x = clampf(dragon.global_position.x, -440.0, 440.0)
+		dragon.global_position.z = clampf(dragon.global_position.z, -440.0, 440.0)
+		var distancia_horizontal = Vector2(dragon.global_position.x - jugador.global_position.x, dragon.global_position.z - jugador.global_position.z).length()
+		# Cuando detectan al jugador, descienden para atacar y luego vuelven a su altura habitual.
+		var altura_objetivo = 2.4 if distancia_horizontal < 11.0 else altura
+		dragon.global_position.y = lerpf(dragon.global_position.y, altura_objetivo + sin(fase * 1.7) * 0.65, delta * 1.8)
+		dragon.rotation.y = atan2(-rumbo.x, -rumbo.z)
+		var reloj = float(dragon.get_meta("reloj_ataque", 0.0)) - delta
+		if distancia_horizontal < 3.6 and dragon.global_position.y < 5.0 and reloj <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
+			vida = maxf(0.0, vida - float(dragon.get_meta("ataque", 12)))
+			reproducir_sonido("sonido_danio", -6.0)
+			reloj = 2.2
+			mostrar_aviso("¡Un dragón salvaje te atacó! -%d vida" % int(dragon.get_meta("ataque", 12)))
+			if vida <= 0.0:
+				iniciar_muerte()
+		dragon.set_meta("reloj_ataque", reloj)
+
+
+func _physics_process(delta):
+	if not juego_iniciado or juego_pausado:
+		return
+	if muriendo:
+		procesar_animacion_muerte(delta)
+		return
+	if reapareciendo:
+		procesar_animacion_reaparicion(delta)
+		return
+	if terminado:
+		return
+
+	actualizar_dragones(delta)
+	actualizar_tiburones(delta)
+	actualizar_magia(delta)
+	reloj_culling += delta
+	if reloj_culling >= 0.60:
+		reloj_culling = 0.0
+		actualizar_culling_mundo()
+	reloj_peligros_opt += delta
+	if reloj_peligros_opt >= 0.10:
+		actualizar_peligros(reloj_peligros_opt)
+		reloj_peligros_opt = 0.0
+	actualizar_danio_caida()
+	reloj_audio_opt += delta
+	if reloj_audio_opt >= 0.35:
+		actualizar_audio_ambiente(reloj_audio_opt)
+		reloj_audio_opt = 0.0
+	reloj_sonido_enemigo = maxf(0.0, reloj_sonido_enemigo - delta)
+	if muriendo:
+		return
+	# Las nubes avanzan lentamente y el sol acompaña el ciclo del dia.
+	for nube in nubes:
+		if is_instance_valid(nube):
+			nube.position.x += delta * 0.32
+			if nube.position.x > 1250.0:
+				nube.position.x = -1250.0
+	if is_instance_valid(sol_visual):
+		for pieza_sol in sol_visual.get_children():
+			if pieza_sol is VisualInstance3D:
+				pieza_sol.visible = not noche
+		sol_visual.rotation.z = sin(tiempo / duracion * TAU) * 0.18
+
+	if tiempo_proteccion_reaparicion > 0.0:
+		tiempo_proteccion_reaparicion = max(0.0, tiempo_proteccion_reaparicion - delta)
+
+	if accion_pendiente != "":
+		var accion = accion_pendiente
+		accion_pendiente = ""
+		if accion == "recolectar":
+			recolectar()
+		elif accion == "interactuar":
+			interactuar()
+
+	if menu == "":
+		var entrada = Vector2.ZERO
+		if Input.is_key_pressed(KEY_W):
+			entrada.y -= 1
+		if Input.is_key_pressed(KEY_S):
+			entrada.y += 1
+		if Input.is_key_pressed(KEY_A):
+			entrada.x -= 1
+		if Input.is_key_pressed(KEY_D):
+			entrada.x += 1
+
+		entrada = entrada.normalized()
+		var mov = jugador.global_transform.basis * Vector3(
+			entrada.x, 0, entrada.y)
+		actualizar_estado_nado()
+
+		var rapidez = velocidad * (1.75 if dragon_montado else (1.35 if barco_montado else 1.0))
+		if nadando:
+			rapidez = 2.65 + (1.15 if aletas_nado else 0.0)
+			if Input.is_key_pressed(KEY_SHIFT) and energia > 0.5 and cansancio > 0.0:
+				rapidez += 1.25
+				energia = maxf(0.0, energia - delta * 12.0)
+			else:
+				energia = minf(energia_max, energia + delta * 3.0)
+		elif Input.is_key_pressed(KEY_SHIFT) and energia > 0.5:
+			rapidez = (12.0 if dragon_montado else (9.5 if barco_montado else 8.0))
+			energia = maxf(0.0, energia - delta * 8.0)
+		else:
+			energia = minf(energia_max, energia + delta * 18.0)
+
+		jugador.velocity.x = mov.x * rapidez
+		jugador.velocity.z = mov.z * rapidez
+
+		if barco_montado:
+			jugador.global_position.y = 0.95
+			jugador.velocity.y = 0.0
+		elif nadando:
+			# La altura ya no queda fija: SPACE es necesario para volver a sacar la cabeza.
+			jugador.velocity.y = 0.0
+			if cansancio <= 0.0 and not aviso_ahogo_mostrado:
+				mostrar_aviso("¡Te quedaste sin fuerzas! Te estás hundiendo; necesitás llegar a la orilla.")
+				aviso_ahogo_mostrado = true
+		elif dragon_montado and Input.is_key_pressed(KEY_SPACE) and energia > 0.0:
+			jugador.velocity.y = minf(jugador.velocity.y + 12.0 * delta, 5.5)
+			energia = maxf(0.0, energia - delta * 5.0)
+		elif not jugador.is_on_floor():
+			jugador.velocity.y -= (4.2 if dragon_montado else 9.8) * delta
+		elif Input.is_key_pressed(KEY_SPACE):
+			jugador.velocity.y = 4.5
+
+		jugador.move_and_slide()
+		if barco_montado and is_instance_valid(barco_actual):
+			jugador.global_position.y = 0.95
+			jugador.velocity.y = 0.0
+			barco_actual.global_position = jugador.global_position - Vector3(0, 1.10, 0)
+			barco_actual.rotation.y = jugador.rotation.y
+		elif nadando:
+			actualizar_superficie_nado(delta, entrada.length() > 0.05)
+			if muriendo:
+				return
+
+		# Movimiento de primera persona: pasos, respiración y golpe en varias etapas.
+		var moviendo = entrada.length() > 0.05 and (jugador.is_on_floor() or nadando or barco_montado)
+		var corriendo = Input.is_key_pressed(KEY_SHIFT) and energia > 0.0 and moviendo
+		if moviendo and not nadando and not barco_montado:
+			reloj_sonido_pasos -= delta
+			if reloj_sonido_pasos <= 0.0:
+				reproducir_sonido("sonido_paso", -24.0)
+				reloj_sonido_pasos = 0.34 if corriendo else 0.52
+		else:
+			reloj_sonido_pasos = 0.0
+		if moviendo:
+			reloj_animacion += delta * (12.0 if corriendo else 8.0)
+		else:
+			reloj_animacion = lerp(reloj_animacion, 0.0, delta * 5.0)
+		reloj_reposo += delta
+
+		var amplitud = 0.055 if corriendo else 0.032
+		var paso = sin(reloj_animacion)
+		var respiracion = sin(reloj_reposo * 1.35)
+		var balanceo_lateral = cos(reloj_reposo * 0.75)
+		var movimiento_y = paso * amplitud if moviendo else respiracion * 0.006
+
+		# La animación del golpe usa poses distintas: prepara, impacta y recupera.
+		var preparacion = Vector3.ZERO
+		var rotacion_golpe = Vector3.ZERO
+		var rotacion_muneca = Vector3.ZERO
+		var avance_golpe = 0.0
+		if tiempo_golpe >= 0.0:
+			tiempo_golpe += delta
+			var p = clamp(tiempo_golpe / duracion_golpe, 0.0, 1.0)
+			if p < 0.24:
+				var t = smoothstep(0.0, 0.24, p)
+				preparacion = Vector3(0.025, 0.055, 0.10) * t
+				rotacion_golpe = Vector3(0.24, -0.08, -0.12) * t
+				rotacion_muneca = Vector3(-0.12, 0.03, -0.08) * t
+			elif p < 0.48:
+				var t = smoothstep(0.24, 0.48, p)
+				preparacion = Vector3(0.025, 0.055, 0.10).lerp(Vector3(0.015, -0.105, -0.28), t)
+				rotacion_golpe = Vector3(0.24, -0.08, -0.12).lerp(Vector3(-0.92, 0.10, 0.27), t)
+				rotacion_muneca = Vector3(-0.12, 0.03, -0.08).lerp(Vector3(-0.48, 0.08, 0.25), t)
+				avance_golpe = t
+			elif p < 0.70:
+				var t = smoothstep(0.48, 0.70, p)
+				preparacion = Vector3(0.015, -0.105, -0.28).lerp(Vector3(0.005, -0.055, -0.12), t)
+				rotacion_golpe = Vector3(-0.92, 0.10, 0.27).lerp(Vector3(-0.34, 0.06, 0.12), t)
+				rotacion_muneca = Vector3(-0.48, 0.08, 0.25).lerp(Vector3(-0.18, 0.04, 0.10), t)
+				avance_golpe = 1.0 - t * 0.35
+			else:
+				var t = smoothstep(0.70, 1.0, p)
+				preparacion = Vector3(0.005, -0.055, -0.12).lerp(Vector3.ZERO, t)
+				rotacion_golpe = Vector3(-0.34, 0.06, 0.12).lerp(Vector3.ZERO, t)
+				rotacion_muneca = Vector3(-0.18, 0.04, 0.10).lerp(Vector3.ZERO, t)
+				avance_golpe = 0.65 * (1.0 - t)
+			balanceo_golpe = max(0.0, sin(p * PI))
+			if p >= 0.42 and p <= 0.62 and impacto_visual_pendiente:
+				crear_efecto_impacto(posicion_impacto_pendiente, tipo_impacto_pendiente)
+				impulso_camara = 1.0
+				impacto_visual_pendiente = false
+			if tiempo_golpe >= duracion_golpe:
+				tiempo_golpe = -1.0
+				balanceo_golpe = 0.0
+		else:
+			balanceo_golpe = 0.0
+
+		if brazo_izq_ref != null and brazo_der_ref != null:
+			brazo_izq_ref.position.y = -0.42 + movimiento_y
+			brazo_der_ref.position = Vector3(0.40, -0.43 - movimiento_y, -0.72) + preparacion
+			brazo_izq_ref.rotation = Vector3(0.08 * paso if moviendo else respiracion * 0.008, 0.015 * balanceo_lateral, 0.025 * paso if moviendo else 0.0)
+			brazo_der_ref.rotation = Vector3(-0.08 * paso if moviendo else respiracion * 0.01, -0.025 * balanceo_lateral, -0.02 * paso if moviendo else 0.0) + rotacion_golpe
+
+		if mano_izq_ref != null and mano_der_ref != null:
+			mano_izq_ref.rotation = Vector3(0.10 * paso if moviendo else respiracion * 0.015, 0.035 * cos(reloj_animacion) if moviendo else balanceo_lateral * 0.012, 0.075 * paso if moviendo else 0.0)
+			mano_der_ref.rotation = Vector3(-0.12 * paso if moviendo else respiracion * 0.018, -0.04 * cos(reloj_animacion) if moviendo else -balanceo_lateral * 0.012, -0.07 * paso if moviendo else 0.0) + rotacion_muneca
+
+		# Cada dedo acompaña el agarre: se cierran al impactar y aflojan al volver.
+		var cierre_dedos = 0.035 + (0.035 * abs(paso) if moviendo else 0.0) + balanceo_golpe * 0.30 + avance_golpe * 0.10
+		for i in range(dedos_izq_ref.size()):
+			dedos_izq_ref[i].rotation.x = lerp(
+				dedos_izq_ref[i].rotation.x, 0.035 + (0.02 * abs(paso) if moviendo else 0.0), delta * 10.0)
+		for i in range(dedos_der_ref.size()):
+			dedos_der_ref[i].rotation.x = lerp(
+				dedos_der_ref[i].rotation.x, cierre_dedos + i * 0.014, delta * 15.0)
+		if pulgar_izq_ref != null:
+			pulgar_izq_ref.rotation.x = lerp(pulgar_izq_ref.rotation.x, 0.025, delta * 9.0)
+		if pulgar_der_ref != null:
+			pulgar_der_ref.rotation.x = lerp(
+				pulgar_der_ref.rotation.x, 0.035 + balanceo_golpe * 0.18 + avance_golpe * 0.12, delta * 14.0)
+
+		# La herramienta sigue la mano y también acompaña el recorrido del golpe.
+		if mano != null and brazo_der_ref != null and mano_der_ref != null:
+			mano.position = brazo_der_ref.position + Vector3(0, -0.02, -0.13)
+			mano.rotation = brazo_der_ref.rotation + mano_der_ref.rotation
+		if pierna_izq_ref != null and pierna_der_ref != null:
+			pierna_izq_ref.rotation.x = 0.30 * paso if moviendo else 0.0
+			pierna_der_ref.rotation.x = -0.30 * paso if moviendo else 0.0
+		impulso_camara = max(0.0, impulso_camara - delta * 5.5)
+
+		if camara != null:
+			var balanceo_camara = sin(reloj_animacion * 2.0) * (0.012 if corriendo else 0.006) if moviendo else sin(reloj_reposo) * 0.003
+			camara.position.y = 0.65 + balanceo_camara - impulso_camara * 0.012
+			camara.position.z = impulso_camara * 0.035
+
+		tiempo += delta
+		var era_noche = noche
+		noche = tiempo >= duracion * 0.65
+
+		if noche and not era_noche:
+			noches += 1
+			mostrar_aviso("¡Llegó la noche " + str(noches) + "!")
+			for i in range(min(noches + 1, 8)):
+				crear_monstruo()
+
+		if tiempo >= duracion:
+			tiempo = 0
+			noche = false
+			var enemigos_persistentes: Array = []
+			for enemigo in enemigos:
+				if not is_instance_valid(enemigo):
+					continue
+				if enemigo.has_meta("guardian_mina"):
+					enemigos_persistentes.append(enemigo)
+				else:
+					enemigo.queue_free()
+			enemigos = enemigos_persistentes
+			ganar_xp(30)
+			mostrar_aviso("¡Sobreviviste a la noche!")
+
+		luz.light_energy = 0.12 if noche else 1.18
+		luz.light_color = Color("#8097dc") if noche else Color("#fff0d8")
+		if material_cielo_visual != null:
+			material_cielo_visual.sky_top_color = Color("#080f25") if noche else Color("#3976a4")
+			material_cielo_visual.sky_horizon_color = Color("#27334f") if noche else Color("#b9d9e8")
+			material_cielo_visual.ground_bottom_color = Color("#101827") if noche else Color("#293b35")
+			material_cielo_visual.ground_horizon_color = Color("#303b52") if noche else Color("#91a88c")
+		if entorno_visual != null:
+			entorno_visual.ambient_light_color = Color("#7486b5") if noche else Color("#c7d8e2")
+			entorno_visual.fog_light_color = Color("#343f5c") if noche else Color("#a9c9d7")
+
+		for enemigo in enemigos:
+			if not is_instance_valid(enemigo):
+				continue
+			if enemigo.has_meta("guardian_mina"):
+				if not en_cueva or absf(enemigo.global_position.y - jugador.global_position.y) > 12.0:
+					enemigo.velocity = Vector3.ZERO
+					continue
+			var direccion = jugador.global_position - enemigo.global_position
+			direccion.y = 0
+			var distancia = direccion.length()
+
+			if distancia < 1.3:
+				if tiempo_proteccion_reaparicion <= 0.0:
+					vida -= delta * 7
+					if reloj_sonido_enemigo <= 0.0:
+						reproducir_sonido("sonido_danio", -9.0)
+						reloj_sonido_enemigo = 1.0
+				enemigo.velocity.x = 0
+				enemigo.velocity.z = 0
+			else:
+				direccion = direccion.normalized()
+				var rapidez_enemigo = min(1.6 + noches * 0.12, 3.0)
+				enemigo.velocity.x = direccion.x * rapidez_enemigo
+				enemigo.velocity.z = direccion.z * rapidez_enemigo
+
+			if not enemigo.is_on_floor():
+				enemigo.velocity.y -= 9.8 * delta
+			enemigo.move_and_slide()
+
+		for animal in animales:
+			if Engine.get_physics_frames() % 2 != 0:
+				continue
+			var delta_ia = delta * 2.0
+			if not is_instance_valid(animal):
+				continue
+			var distancia = animal.global_position.distance_to(jugador.global_position)
+			if distancia > 210.0:
+				continue
+			var tipo_animal = str(animal.get_meta("tipo_animal", "Ciervo"))
+			var rumbo: Vector3 = animal.get_meta("rumbo", Vector3.FORWARD)
+			var cambio = float(animal.get_meta("cambio_rumbo", 1.0)) - delta_ia
+			var velocidad_animal = 2.8 if tipo_animal in ["Ciervo", "Alce"] else (2.1 if tipo_animal == "Jabali" else (3.4 if tipo_animal in ["Zorro", "Nutria"] else (4.8 if tipo_animal in ["Ave", "Buho"] else 2.5)))
+			var depredador = tipo_animal in ["Lobo", "Jabali", "Oso", "Cocodrilo"]
+			var puede_perseguir = (not nadando or tipo_animal == "Cocodrilo") and distancia < (15.0 if tipo_animal == "Oso" else 12.0)
+			if tipo_animal == "Alce" and distancia < 4.0:
+				puede_perseguir = true
+			if (depredador and puede_perseguir) or (tipo_animal == "Alce" and distancia < 4.0):
+				# Los depredadores del bosque y del pantano atacan; el alce embiste si lo acorralás.
+				rumbo = jugador.global_position - animal.global_position
+				rumbo.y = 0.0
+				if rumbo.length() > 0.01:
+					rumbo = rumbo.normalized()
+				velocidad_animal = 4.8 if tipo_animal in ["Lobo", "Cocodrilo"] else (4.1 if tipo_animal == "Oso" else (4.4 if tipo_animal == "Alce" else 3.6))
+				cambio = 0.5
+				var reloj_ataque_animal = maxf(0.0, float(animal.get_meta("reloj_ataque", 0.0)) - delta_ia)
+				var alcance_ataque = 2.2 if tipo_animal == "Cocodrilo" else 1.9
+				if distancia < alcance_ataque and reloj_ataque_animal <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
+					var danio_animal = 11.0 if tipo_animal in ["Oso", "Cocodrilo"] else (10.0 if tipo_animal == "Alce" else (8.0 if tipo_animal == "Lobo" else 7.0))
+					vida = maxf(0.0, vida - danio_animal)
+					reproducir_sonido("sonido_animal", -8.0)
+					reproducir_sonido("sonido_danio", -10.0)
+					reloj_ataque_animal = 1.35
+					mostrar_aviso("¡Un %s te atacó! -%d de vida" % [tipo_animal.to_lower(), int(danio_animal)])
+					if vida <= 0.0:
+						iniciar_muerte()
+						return
+				animal.set_meta("reloj_ataque", reloj_ataque_animal)
+			elif distancia < 8.0:
+				# Las especies tranquilas se apartan del jugador.
+				rumbo = animal.global_position - jugador.global_position
+				rumbo.y = 0.0
+				if rumbo.length() > 0.01:
+					rumbo = rumbo.normalized()
+				velocidad_animal = 4.2 if tipo_animal in ["Ciervo", "Alce"] else (6.0 if tipo_animal in ["Ave", "Buho"] else 5.0)
+				cambio = 0.6
+			elif cambio <= 0.0:
+				rumbo = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+				cambio = randf_range(1.5, 4.0)
+			else:
+				velocidad_animal *= 0.28
+			animal.set_meta("rumbo", rumbo)
+			animal.set_meta("cambio_rumbo", cambio)
+			if rumbo.length() > 0.05:
+				var destino_animal = animal.global_position + rumbo
+				animal.look_at(Vector3(destino_animal.x, animal.global_position.y, destino_animal.z), Vector3.UP)
+			animal.position += rumbo * velocidad_animal * delta_ia
+			var fase = float(animal.get_meta("fase_movimiento", 0.0)) + delta_ia * (9.0 if distancia < 8.0 else 3.0)
+			animal.set_meta("fase_movimiento", fase)
+			var altura_anim = -0.16 if tipo_animal in ["Cocodrilo", "Nutria"] else 0.025
+			animal.position.y = altura_anim + abs(sin(fase)) * (0.07 if distancia < 8.0 else 0.02)
+
+
+		# Necesidades de supervivencia: el cansancio aumenta durante la exploración.
+		hambre = maxf(0.0, hambre - delta * 0.025)
+		sed = maxf(0.0, sed - delta * 0.04)
+		if not nadando:
+			cansancio = minf(cansancio_max, cansancio + delta * 1.15)
+
+		if hambre <= 0.0:
+			vida -= delta * 1.5
+		if sed <= 0.0:
+			vida -= delta * 2.5
+		if cansancio <= 0.0 and not nadando:
+			vida -= delta * 0.8
+
+		if vida <= 0:
+			iniciar_muerte()
+			return
+
+	else:
+		if nadando:
+			actualizar_superficie_nado(delta, false)
+			if muriendo:
+				return
+
+	if mostrar_rendimiento and etiqueta_rendimiento != null:
+		reloj_rendimiento += delta
+		if reloj_rendimiento >= 0.50:
+			reloj_rendimiento = 0.0
+			var nombre_calidad = "BAJA" if calidad_grafica == 0 else ("MEDIA" if calidad_grafica == 1 else "ALTA")
+			etiqueta_rendimiento.text = "FPS: %d  |  CALIDAD: %s  |  OBJETOS CERCANOS: %d" % [Engine.get_frames_per_second(), nombre_calidad, nodos_visibles_activos]
+
+	if aviso_reloj > 0:
+		aviso_reloj -= delta
+		if aviso_reloj <= 0:
+			aviso.text = ""
+
+	hud_reloj += delta
+	if hud_reloj >= 0.25:
+		hud_reloj = 0
+		if not terminado and not muriendo and not reapareciendo:
+			actualizar_hud()
+			actualizar_objetivo_hud()
+
+
+# V39: colinas transitables y cascadas decorativas de bajo coste.
+func altura_colina_v39(x: float, z: float, radio: float, alto: float) -> float:
+	var d = Vector2(x, z).length() / radio
+	var borde = maxf(0.0, 1.0 - d * d)
+	return alto * borde * borde
+
+func crear_paisajes_v39():
+	var candidatos = [Vector3(-205, 0, 205), Vector3(205, 0, 205), Vector3(205, 0, -205), Vector3(-205, 0, -205), Vector3(0, 0, 230), Vector3(0, 0, -245), Vector3(230, 0, 0), Vector3(-230, 0, 0), Vector3(350, 0, -180), Vector3(-350, 0, 180), Vector3(350, 0, 380), Vector3(-350, 0, -180)]
+	var creadas = 0
+	for p in candidatos:
+		var libre = true
+		for punto in objetos_mapa:
+			if Vector2(p.x - punto.x, p.z - punto.z).length() < 38.0:
+				libre = false
+				break
+		if not libre or esta_en_lago_o_rio(p):
+			continue
+		crear_colina_v39(p, 25.0, 8.0 + float(creadas % 3) * 2.0, creadas % 2 == 0)
+		creadas += 1
+		if creadas >= 6:
+			break
+
+func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool):
+	var raiz = StaticBody3D.new()
+	raiz.position = pos
+	add_child(raiz)
+	var superficie = SurfaceTool.new()
+	superficie.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pasos = 34
+	var paso = radio * 2.0 / float(pasos)
+	for iz in range(pasos):
+		for ix in range(pasos):
+			var x = -radio + ix * paso
+			var z = -radio + iz * paso
+			var a = Vector3(x, altura_colina_v39(x, z, radio, alto) + 0.035, z)
+			var b = Vector3(x + paso, altura_colina_v39(x + paso, z, radio, alto) + 0.035, z)
+			var c = Vector3(x, altura_colina_v39(x, z + paso, radio, alto) + 0.035, z + paso)
+			var d = Vector3(x + paso, altura_colina_v39(x + paso, z + paso, radio, alto) + 0.035, z + paso)
+			for vertice in [a, b, c, b, d, c]:
+				superficie.add_vertex(vertice)
+	superficie.generate_normals()
+	var malla = superficie.commit()
+	var visual = MeshInstance3D.new()
+	visual.mesh = malla
+	visual.material_override = crear_material_suelo()
+	raiz.add_child(visual)
+	var col = CollisionShape3D.new()
+	col.shape = malla.create_trimesh_shape()
+	raiz.add_child(col)
+	# Vegetación ligera sobre la pendiente, sin generar decenas de cuerpos físicos.
+	var rng = RandomNumberGenerator.new()
+	rng.seed = int(absf(pos.x * 13.0 + pos.z * 31.0))
+	var tronco = CylinderMesh.new()
+	tronco.top_radius = 0.15
+	tronco.bottom_radius = 0.22
+	tronco.height = 2.6
+	var copa = SphereMesh.new()
+	copa.radius = 1.35
+	copa.height = 2.5
+	copa.radial_segments = 8
+	copa.rings = 4
+	var arboles = 12
+	var troncos = MultiMesh.new()
+	troncos.transform_format = MultiMesh.TRANSFORM_3D
+	troncos.mesh = tronco
+	troncos.instance_count = arboles
+	var copas = MultiMesh.new()
+	copas.transform_format = MultiMesh.TRANSFORM_3D
+	copas.mesh = copa
+	copas.instance_count = arboles
+	for i in range(arboles):
+		var angulo = TAU * float(i) / float(arboles)
+		var r = rng.randf_range(7.0, 17.0)
+		var x = cos(angulo) * r
+		var z = sin(angulo) * r
+		# Dejar libre el frente de la cascada.
+		if con_cascada and z > 0.0 and absf(x) < 5.0:
+			x += 7.0
+		var y = altura_colina_v39(x, z, radio, alto) + 0.04
+		troncos.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 1.3, z)))
+		copas.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 3.1, z)))
+	var vt = MultiMeshInstance3D.new()
+	vt.multimesh = troncos
+	vt.material_override = obtener_material_visual(Color("#72513b"))
+	raiz.add_child(vt)
+	var vc = MultiMeshInstance3D.new()
+	vc.multimesh = copas
+	vc.material_override = obtener_material_visual(Color("#477d45"))
+	raiz.add_child(vc)
+	if con_cascada:
+		crear_cascada_v39(raiz, radio, alto)
+	objetos_mapa.append(pos)
+	registrar_culling_visual(raiz, 220.0)
+
+func crear_cascada_v39(padre: Node3D, radio: float, alto: float):
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(14):
+		var z1 = 2.0 + float(i) * 1.55
+		var z2 = 2.0 + float(i + 1) * 1.55
+		var ancho = 1.35 + float(i) * 0.035
+		var y1 = altura_colina_v39(0, z1, radio, alto) + 0.14
+		var y2 = altura_colina_v39(0, z2, radio, alto) + 0.14
+		var a = Vector3(-ancho, y1, z1)
+		var b = Vector3(ancho, y1, z1)
+		var c = Vector3(-ancho, y2, z2)
+		var d = Vector3(ancho, y2, z2)
+		for v in [a, b, c, b, d, c]:
+			st.add_vertex(v)
+	st.generate_normals()
+	var agua = MeshInstance3D.new()
+	agua.mesh = st.commit()
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color("#65bfc9")
+	mat.roughness = 0.22
+	mat.metallic = 0.12
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	agua.material_override = mat
+	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(agua)
