@@ -1,6 +1,6 @@
 extends Node3D
 
-# V54: primera integración de modelos GLB externos para fauna.
+# V55: integración de modelos GLB externos para fauna, dragones y comerciantes.
 var mezcla_movimiento_v47: float = 0.0
 var mezcla_carrera_v47: float = 0.0
 
@@ -1929,6 +1929,17 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	dragon.set_meta("rumbo", Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized())
 	dragon.set_meta("fase", randf_range(0.0, TAU))
 	add_child(dragon)
+
+	# V55: dragón externo con la misma IA, vuelo y colisión.
+	if poner_modelo_v55(dragon, "Dragon.glb", Vector3(5.5, 3.4, 5.8)):
+		var col_modelo = CollisionShape3D.new()
+		var forma_modelo = SphereShape3D.new()
+		forma_modelo.radius = 1.30
+		col_modelo.shape = forma_modelo
+		col_modelo.position.y = 1.0
+		dragon.add_child(col_modelo)
+		dragones.append(dragon)
+		return
 
 	var piel = crear_material_escamas_dragon(color)
 	var tono_vientre = color.lerp(Color("#d8c7a1"), 0.48)
@@ -5207,6 +5218,13 @@ func dormir():
 
 
 func crear_personaje_vendedor_v53(padre: Node3D, ropa: Color, posicion: Vector3 = Vector3.ZERO):
+	# V55: personaje externo; si no está disponible se usa el comerciante procedural.
+	var contenedor = Node3D.new()
+	contenedor.position = posicion
+	padre.add_child(contenedor)
+	if poner_modelo_v55(contenedor, "Adventurer.glb", Vector3(1.1, 1.9, 1.1)):
+		return
+	contenedor.queue_free()
 	# Comerciante humano completo: ropa por capas, rostro, manos, botas y accesorios.
 	var persona = Node3D.new()
 	persona.name = "NPC_Mercader"
@@ -5821,6 +5839,54 @@ func colocar(nombre: String):
 	mostrar_aviso(nombre + " colocado")
 
 
+
+# V55: modelos externos. Si falta un archivo o no es válido, se conserva el modelo anterior.
+func poner_modelo_v55(padre: Node3D, archivo: String, tamano: Vector3) -> bool:
+	var ruta = "res://assets/models/" + archivo
+	if not ResourceLoader.exists(ruta):
+		return false
+	var escena = load(ruta) as PackedScene
+	if escena == null:
+		return false
+	var instancia = escena.instantiate()
+	if not (instancia is Node3D):
+		instancia.free()
+		return false
+	var modelo = instancia as Node3D
+	var pivote = Node3D.new()
+	pivote.name = "ModeloExternoV55"
+	padre.add_child(pivote)
+	pivote.add_child(modelo)
+	var mallas = modelo.find_children("*", "MeshInstance3D", true, false)
+	var limites = AABB()
+	var primero = true
+	for nodo in mallas:
+		var m = nodo as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var caja_local: AABB = pivote.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+		if primero:
+			limites = caja_local
+			primero = false
+		else:
+			limites = limites.merge(caja_local)
+	if primero or limites.size.y < 0.001 or limites.size.z < 0.001:
+		pivote.queue_free()
+		return false
+	# Escala uniforme: mantiene las proporciones y apoya el modelo en el suelo.
+	var factor = minf(tamano.y / limites.size.y, minf(tamano.x / maxf(limites.size.x, 0.001), tamano.z / limites.size.z))
+	pivote.scale = Vector3.ONE * factor
+	pivote.position = Vector3(-limites.get_center().x * factor, -limites.position.y * factor, -limites.get_center().z * factor)
+	for nodo in modelo.find_children("*", "AnimationPlayer", true, false):
+		var anim = nodo as AnimationPlayer
+		var lista = anim.get_animation_list()
+		for nombre_anim in lista:
+			if "idle" in nombre_anim.to_lower():
+				anim.play(nombre_anim)
+				break
+	return true
+
+
 func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	var animal = StaticBody3D.new()
 	animal.position = pos
@@ -5841,6 +5907,20 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	animal.set_meta("reloj_ataque", randf_range(0.0, 1.0))
 	animal.set_meta("altura_base", 0.0)
 	add_child(animal)
+
+	# V55: fauna externa; las colisiones y la IA siguen siendo las originales.
+	var modelos = {"Vaca":"Cow.glb", "Ciervo":"Deer.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb", "Jabali":"Bull.glb", "Alce":"Stag.glb", "Ave":"Pigeon.glb"}
+	var medidas = {"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.3,2.0,2.2), "Zorro":Vector3(0.8,1.0,1.8), "Conejo":Vector3(0.65,0.75,0.9), "Jabali":Vector3(1.0,1.2,1.8), "Alce":Vector3(1.8,2.6,2.7), "Ave":Vector3(0.65,0.7,0.9)}
+	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
+		var col_externa = CollisionShape3D.new()
+		var forma_externa = BoxShape3D.new()
+		forma_externa.size = Vector3(medidas[tipo].x * 0.75, medidas[tipo].y * 0.8, medidas[tipo].z * 0.8)
+		col_externa.shape = forma_externa
+		col_externa.position.y = forma_externa.size.y * 0.5
+		animal.add_child(col_externa)
+		animales.append(animal)
+		registrar_culling_visual(animal, 210.0)
+		return
 
 	# V54: si el GLB del lobo está instalado, usamos el modelo externo.
 	# Si falta o no se puede cargar, continúa el modelo procedural anterior.
