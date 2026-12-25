@@ -1799,6 +1799,18 @@ func crear_planta_bioma(pos: Vector3, recurso: String, color: Color, forma_plant
 	planta.set_meta("recurso", recurso)
 	planta.set_meta("cantidad", 1)
 	add_child(planta)
+	# V58: usar el modelo externo de hierba alta en plantas de tipo helecho/juncos.
+	# Si el archivo no existe o no carga, se conserva la vegetacion procedural de abajo.
+	if forma_planta == "helecho" or forma_planta == "juncos":
+		if poner_modelo_v55(planta, "Grass_Common_Tall.gltf", Vector3(0.9, 1.2, 0.9)):
+			var col_hierba = CollisionShape3D.new()
+			var forma_hierba = SphereShape3D.new()
+			forma_hierba.radius = 0.28
+			col_hierba.shape = forma_hierba
+			col_hierba.position.y = 0.30
+			planta.add_child(col_hierba)
+			registrar_culling_visual(planta, 135.0)
+			return
 	match forma_planta:
 		"hongo":
 			caja(planta, Vector3(0.10, 0.28, 0.10), Vector3(0, 0.14, 0), Color("#e8d7bd"))
