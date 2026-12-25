@@ -3843,7 +3843,7 @@ func crear_arbol(pos: Vector3, variedad: int = -1):
 	add_child(arbol)
 
 	# V57: modelos de vegetación opcionales; conservar el árbol procedural si faltan.
-	var arboles_glb = ["CommonTree_1.gltf", "CommonTree_1.gltf", "CommonTree_1.gltf", "CommonTree_1.gltf", "CommonTree_1.gltf", "CommonTree_1.gltf"]
+	var arboles_glb = ["alder-tree.glb", "autumn-larch-tree.glb", "ash-tree.glb", "autumn-beech-tree.glb", "autumn-aspen-tree.glb", "alder-tree.glb"]
 	var altos_glb = [4.3, 5.8, 10.2, 4.8, 5.1, 5.2]
 	if poner_modelo_v55(arbol, arboles_glb[variedad], Vector3(5.5, altos_glb[variedad], 5.5)):
 		var col_arbol = CollisionShape3D.new()
