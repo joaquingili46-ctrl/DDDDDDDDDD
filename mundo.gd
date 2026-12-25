@@ -1525,6 +1525,7 @@ func crear_mundo():
 
 	# Relieves nuevos, colocados solo en zonas libres del continente.
 	crear_paisajes_v39()
+	crear_pastizal_v67()
 
 	# Tiburones patrullan el océano; solo persiguen al jugador que está nadando.
 	crear_tiburon(Vector3(535, -0.10, 35), 0)
@@ -3849,6 +3850,53 @@ func crear_copa_arbol(padre: Node3D, centro: Vector3, radio: float, alto: float,
 		hoja.material_override = crear_material_hojas(tono)
 
 
+# Vegetacion decorativa agrupada: una sola malla instanciada, sin colisiones.
+func crear_pastizal_v67():
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 67123
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(9):
+		var ang = TAU * float(i) / 9.0
+		var base = Vector3(cos(ang), 0, sin(ang)) * 0.09
+		var lateral = Vector3(-sin(ang), 0, cos(ang)) * 0.035
+		var punta = base + Vector3(cos(ang) * 0.13, 0.32 + 0.09 * sin(ang * 3.0), sin(ang) * 0.13)
+		st.add_vertex(base - lateral)
+		st.add_vertex(base + lateral)
+		st.add_vertex(punta)
+	st.generate_normals()
+	var malla = st.commit()
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color("#668b42")
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	malla.surface_set_material(0, mat)
+	# Sectores independientes para poder descartar los que quedan fuera de vista.
+	for sx in range(-3, 3):
+		for sz in range(-3, 3):
+			var posiciones: Array[Vector3] = []
+			for i in range(65):
+				var p = Vector3(sx * 20 + rng.randf_range(0, 20), 0.025, sz * 20 + rng.randf_range(0, 20))
+				if not esta_en_agua(p):
+					posiciones.append(p)
+			var mm = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = malla
+			mm.instance_count = posiciones.size()
+			for i in range(posiciones.size()):
+				var escala = rng.randf_range(0.65, 1.35)
+				var base = Basis(Vector3.UP, rng.randf_range(0, TAU)).scaled(Vector3(escala, escala, escala))
+				mm.set_instance_transform(i, Transform3D(base, posiciones[i]))
+				mm.set_instance_color(i, Color(0.72 + rng.randf() * 0.28, 0.78 + rng.randf() * 0.22, 0.65 + rng.randf() * 0.35))
+			var nodo = MultiMeshInstance3D.new()
+			nodo.multimesh = mm
+			nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			nodo.visibility_range_end = 85.0
+			nodo.visibility_range_end_margin = 10.0
+			add_child(nodo)
+
+
 func crear_arbol(pos: Vector3, variedad: int = -1):
 	var arbol = StaticBody3D.new()
 	arbol.position = pos
@@ -4537,6 +4585,12 @@ func crear_interfaz():
 	aviso.size = Vector2(600, 36)
 
 	panel = Panel.new()
+	var estilo_menu = StyleBoxFlat.new()
+	estilo_menu.bg_color = Color("#17232b", 0.97)
+	estilo_menu.border_color = Color("#718b83")
+	estilo_menu.set_border_width_all(1)
+	estilo_menu.set_corner_radius_all(12)
+	panel.add_theme_stylebox_override("panel", estilo_menu)
 	interfaz.add_child(panel)
 	panel.size = Vector2(500, 480)
 	panel.position = get_viewport().get_visible_rect().size / 2 - panel.size / 2
@@ -5668,6 +5722,8 @@ func abrir_menu(nombre: String):
 			if inventario[material] > 0:
 				var etiqueta = Label.new()
 				etiqueta.text = ("Carne cruda" if material == "Carne" else material) + ": " + str(inventario[material])
+				etiqueta.add_theme_font_size_override("font_size", 17)
+				etiqueta.add_theme_color_override("font_color", Color("#dce9df"))
 				lista.add_child(etiqueta)
 
 		var comer_carne = Button.new()
