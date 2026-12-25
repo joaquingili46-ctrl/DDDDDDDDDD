@@ -3830,6 +3830,20 @@ func crear_arbol(pos: Vector3, variedad: int = -1):
 	arbol.set_meta("variedad_arbol", variedad)
 	add_child(arbol)
 
+	# V57: modelos de vegetación opcionales; conservar el árbol procedural si faltan.
+	var arboles_glb = ["Arbol1.glb", "Arbol2.glb", "Arbol3.glb", "Arbol4.glb", "Arbol5.glb", "Arbol6.glb"]
+	var altos_glb = [4.3, 5.8, 10.2, 4.8, 5.1, 5.2]
+	if poner_modelo_v55(arbol, arboles_glb[variedad], Vector3(5.5, altos_glb[variedad], 5.5)):
+		var col_arbol = CollisionShape3D.new()
+		var forma_arbol = CylinderShape3D.new()
+		forma_arbol.radius = 0.35
+		forma_arbol.height = altos_glb[variedad] * 0.7
+		col_arbol.shape = forma_arbol
+		col_arbol.position.y = forma_arbol.height * 0.5
+		arbol.add_child(col_arbol)
+		registrar_culling_visual(arbol, 180.0)
+		return
+
 	var alturas = [4.3, 5.8, 10.2, 4.8, 5.1, 5.2]
 	var radios = [0.27, 0.22, 0.58, 0.30, 0.31, 0.22]
 	var altura_tronco = float(alturas[variedad])
@@ -3971,6 +3985,15 @@ func crear_arbusto(pos: Vector3):
 	arbusto.set_meta("vida_max", 9)
 	arbusto.set_meta("tipo", "arbusto")
 	add_child(arbusto)
+	if poner_modelo_v55(arbusto, "Arbusto.glb", Vector3(1.3, 0.9, 1.3)):
+		var col_glb = CollisionShape3D.new()
+		var forma_glb = SphereShape3D.new()
+		forma_glb.radius = 0.52
+		col_glb.shape = forma_glb
+		col_glb.position.y = 0.38
+		arbusto.add_child(col_glb)
+		registrar_culling_visual(arbusto, 145.0)
+		return
 	var rng = RandomNumberGenerator.new()
 	rng.seed = int(absf(pos.x * 79.0 + pos.z * 113.0))
 	for i in range(3):
