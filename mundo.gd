@@ -1791,7 +1791,11 @@ func poblar_bioma(centro: Vector3, tam: Vector2, variedad_arbol: int, cantidad_a
 			punto.x = clampf(grupo.x + rng.randf_range(-14.0, 14.0), centro.x - tam.x * 0.5, centro.x + tam.x * 0.5)
 			punto.z = clampf(grupo.y + rng.randf_range(-14.0, 14.0), centro.z - tam.y * 0.5, centro.z + tam.y * 0.5)
 		if Vector2(punto.x, punto.z).length() > 18.0 and not esta_en_lago_o_rio(punto):
-			crear_arbol(punto, variedad_arbol)
+			# Especies secundarias dentro de cada bioma, sin aumentar el numero de nodos.
+			var especie = variedad_arbol
+			if i % 5 == 0:
+				especie = (variedad_arbol + 1 + int(rng.randi_range(0, 3))) % 6
+			crear_arbol(punto, especie)
 	for i in range(maxi(1, int(round(cantidad_plantas * 0.62)))):
 		var punto_planta = Vector3(centro.x + rng.randf_range(-tam.x * 0.5, tam.x * 0.5), 0.0, centro.z + rng.randf_range(-tam.y * 0.5, tam.y * 0.5))
 		if not esta_en_lago_o_rio(punto_planta):
@@ -4417,6 +4421,8 @@ func crear_jugador():
 	brazo_izq_ref.add_child(mano_izq_ref)
 	mano_izq_ref.position = Vector3(0, -0.015, -0.18)
 	crear_brazo_v48(brazo_izq_ref, mano_izq_ref, false)
+	# V61: brazos y manos mas pequenos en primera persona, sin alterar la animacion.
+	brazo_izq_ref.scale = Vector3.ONE * 0.72
 	mano_izq_ref.scale = Vector3.ONE * 0.90
 
 	brazo_der_ref = Node3D.new()
@@ -4426,6 +4432,8 @@ func crear_jugador():
 	brazo_der_ref.add_child(mano_der_ref)
 	mano_der_ref.position = Vector3(0, -0.015, -0.18)
 	crear_brazo_v48(brazo_der_ref, mano_der_ref, true)
+	# V61: brazos y manos mas pequenos en primera persona, sin alterar la animacion.
+	brazo_der_ref.scale = Vector3.ONE * 0.72
 	mano_der_ref.scale = Vector3.ONE * 0.90
 
 	# Cuerpo unido al jugador, NO a la cámara. En primera persona nunca
