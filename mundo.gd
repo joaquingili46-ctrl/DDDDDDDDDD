@@ -5965,8 +5965,12 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	var modelos = {"Vaca":"Cow.glb", "Ciervo":"Deer.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb", "Alce":"Stag.glb", "Ave":"Pigeon.glb"}
 	var medidas = {"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.3,2.0,2.2), "Zorro":Vector3(0.8,1.0,1.8), "Conejo":Vector3(0.65,0.75,0.9), "Alce":Vector3(1.8,2.6,2.7), "Ave":Vector3(0.65,0.7,0.9)}
 	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
-		# Cow.glb ya está orientado hacia el frente -Z del nodo.
-		# No girar el pivote: el giro de 180° hacía que la vaca mirara hacia atrás.
+		# El Cow.glb tiene su frente visual en +Z; el nodo del animal mira hacia -Z.
+		# Giramos únicamente el modelo visual para alinear la cabeza con el rumbo de movimiento.
+		if tipo == "Vaca":
+			var pivote_vaca = animal.get_node_or_null("ModeloExternoV55") as Node3D
+			if pivote_vaca != null:
+				pivote_vaca.rotation.y = PI
 		var col_externa = CollisionShape3D.new()
 		var forma_externa = BoxShape3D.new()
 		forma_externa.size = Vector3(medidas[tipo].x * 0.75, medidas[tipo].y * 0.8, medidas[tipo].z * 0.8)
@@ -6964,8 +6968,15 @@ func _physics_process(delta):
 						return
 				animal.set_meta("reloj_ataque", reloj_ataque_animal)
 			elif huir_restante > 0.0:
-				# Solo escapan durante unos segundos después de recibir daño.
-				rumbo = animal.get_meta("rumbo", rumbo)
+				# Durante la huida recalculamos el vector desde el jugador hacia el animal.
+				# Así la vaca no puede conservar un rumbo que la haga correr de frente hacia él.
+				if tipo_animal == "Vaca":
+					rumbo = animal.global_position - jugador.global_position
+					rumbo.y = 0.0
+					if rumbo.length_squared() > 0.001:
+						rumbo = rumbo.normalized()
+				else:
+					rumbo = animal.get_meta("rumbo", rumbo)
 				velocidad_animal = 3.2 if tipo_animal == "Vaca" else (3.8 if tipo_animal in ["Ciervo", "Alce"] else 3.4)
 				cambio = 0.35
 			elif cambio <= 0.0:
