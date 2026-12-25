@@ -5976,11 +5976,13 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	# V55: fauna externa; las colisiones y la IA siguen siendo las originales.
 	var modelos = {"Vaca":"Cow.glb", "Ciervo":"Deer.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb", "Alce":"Stag.glb", "Ave":"Pigeon.glb"}
 	var medidas = {"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.3,2.0,2.2), "Zorro":Vector3(0.8,1.0,1.8), "Conejo":Vector3(0.65,0.75,0.9), "Alce":Vector3(1.8,2.6,2.7), "Ave":Vector3(0.65,0.7,0.9)}
-	# La vaca usa por ahora el modelo procedural: el eje frontal de Cow.glb
-	# no coincide con el eje que controla look_at() y provoca que corra en reversa.
-	if tipo != "Vaca" and modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
-		# El modelo visual conserva su orientación original; el nodo raíz
-		# controla el giro según la dirección real de movimiento.
+	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
+		# El modelo de vaca tiene el frente invertido respecto del eje -Z de Godot.
+		# Corregimos el giro en el pivote visual, sin tocar la dirección física.
+		if tipo == "Vaca":
+			var pivote_visual_vaca = animal.get_node_or_null("ModeloExternoV55") as Node3D
+			if pivote_visual_vaca != null:
+				pivote_visual_vaca.rotation.y = PI
 		var col_externa = CollisionShape3D.new()
 		var forma_externa = BoxShape3D.new()
 		forma_externa.size = Vector3(medidas[tipo].x * 0.75, medidas[tipo].y * 0.8, medidas[tipo].z * 0.8)
@@ -7021,10 +7023,6 @@ func _physics_process(delta):
 					direccion_actual = direccion_actual.normalized()
 				var destino_animal = animal.global_position + direccion_actual
 				animal.look_at(Vector3(destino_animal.x, animal.global_position.y, destino_animal.z), Vector3.UP)
-				# La geometría visible de la vaca está orientada al eje opuesto:
-				# compensamos 180° solo en el giro visual, sin alterar su vector de avance.
-				if tipo_animal == "Vaca" and huir_restante > 0.0:
-					animal.rotation.y += PI
 			animal.set_meta("direccion_suave_v56", direccion_actual)
 			animal.position += direccion_actual * velocidad_actual * delta_ia
 			var fase = float(animal.get_meta("fase_movimiento", 0.0)) + delta_ia * clampf(velocidad_actual * 2.6, 0.4, 12.0)
