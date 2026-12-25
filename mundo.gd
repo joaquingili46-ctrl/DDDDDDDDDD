@@ -6144,7 +6144,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 # Archivo esperado: res://assets/models/animals/wolf.glb
 # Fuente: https://mint.gg/free-3d-models/low-poly-gray-wolf
 func crear_lobo_modelo_externo_v54(animal: StaticBody3D) -> bool:
-	const RUTA_MODELO = "res://assets/models/animals/wolf.glb"
+	const RUTA_MODELO = "res://assets/models/Wolf.glb"
 	if not ResourceLoader.exists(RUTA_MODELO):
 		return false
 
