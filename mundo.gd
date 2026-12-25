@@ -4480,7 +4480,7 @@ func crear_jugador():
 	mano_izq_ref.position = Vector3(0, -0.015, -0.18)
 	crear_brazo_v48(brazo_izq_ref, mano_izq_ref, false)
 	# V61: brazos y manos mas pequenos en primera persona, sin alterar la animacion.
-	brazo_izq_ref.scale = Vector3.ONE * 0.58
+	brazo_izq_ref.scale = Vector3(0.46, 0.46, 0.58)
 	mano_izq_ref.scale = Vector3.ONE * 0.90
 
 	brazo_der_ref = Node3D.new()
@@ -4491,7 +4491,7 @@ func crear_jugador():
 	mano_der_ref.position = Vector3(0, -0.015, -0.18)
 	crear_brazo_v48(brazo_der_ref, mano_der_ref, true)
 	# V61: brazos y manos mas pequenos en primera persona, sin alterar la animacion.
-	brazo_der_ref.scale = Vector3.ONE * 0.58
+	brazo_der_ref.scale = Vector3(0.46, 0.46, 0.58)
 	mano_der_ref.scale = Vector3.ONE * 0.90
 
 	# Cuerpo unido al jugador, NO a la cámara. En primera persona nunca
@@ -5718,13 +5718,39 @@ func abrir_menu(nombre: String):
 		var equipo_agua = Label.new()
 		equipo_agua.text = "Equipo de agua: %s | %s" % ["Chaleco" if chaleco_salvavidas else "Sin chaleco", "Aletas" if aletas_nado else "Sin aletas"]
 		lista.add_child(equipo_agua)
+		var grilla = GridContainer.new()
+		grilla.columns = 3
+		grilla.add_theme_constant_override("h_separation", 8)
+		grilla.add_theme_constant_override("v_separation", 8)
+		lista.add_child(grilla)
 		for material in inventario:
-			if inventario[material] > 0:
-				var etiqueta = Label.new()
-				etiqueta.text = ("Carne cruda" if material == "Carne" else material) + ": " + str(inventario[material])
-				etiqueta.add_theme_font_size_override("font_size", 17)
-				etiqueta.add_theme_color_override("font_color", Color("#dce9df"))
-				lista.add_child(etiqueta)
+			if int(inventario[material]) <= 0:
+				continue
+			var casilla = PanelContainer.new()
+			casilla.custom_minimum_size = Vector2(125, 66)
+			var estilo = StyleBoxFlat.new()
+			estilo.bg_color = Color("#263b42")
+			estilo.border_color = Color("#678b80")
+			estilo.set_border_width_all(1)
+			estilo.set_corner_radius_all(7)
+			estilo.content_margin_left = 8
+			estilo.content_margin_right = 8
+			estilo.content_margin_top = 5
+			estilo.content_margin_bottom = 5
+			casilla.add_theme_stylebox_override("panel", estilo)
+			grilla.add_child(casilla)
+			var datos = VBoxContainer.new()
+			casilla.add_child(datos)
+			var nombre_obj = Label.new()
+			nombre_obj.text = "Carne cruda" if material == "Carne" else str(material)
+			nombre_obj.add_theme_font_size_override("font_size", 14)
+			nombre_obj.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			datos.add_child(nombre_obj)
+			var cantidad_obj = Label.new()
+			cantidad_obj.text = "× " + str(inventario[material])
+			cantidad_obj.add_theme_color_override("font_color", Color("#b5d5a0"))
+			cantidad_obj.add_theme_font_size_override("font_size", 18)
+			datos.add_child(cantidad_obj)
 
 		var comer_carne = Button.new()
 		comer_carne.text = "Comer carne cocida (+40 hambre)"
