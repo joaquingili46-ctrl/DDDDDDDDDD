@@ -1,6 +1,6 @@
 extends Node3D
 
-# V52: brazos de primera persona mas proporcionados y estilizados.
+# V54: primera integración de modelos GLB externos para fauna.
 var mezcla_movimiento_v47: float = 0.0
 var mezcla_carrera_v47: float = 0.0
 
@@ -449,7 +449,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 53 — MUNDO RENOVADO"
+			version.text = "VERSIÓN 54 — PRIMER MODELO GLB"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -5842,6 +5842,11 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	animal.set_meta("altura_base", 0.0)
 	add_child(animal)
 
+	# V54: si el GLB del lobo está instalado, usamos el modelo externo.
+	# Si falta o no se puede cargar, continúa el modelo procedural anterior.
+	if tipo == "Lobo" and crear_lobo_modelo_externo_v54(animal):
+		return
+
 	var color_cuerpo = Color("#9b7655")
 	match tipo:
 		"Ciervo": color_cuerpo = Color("#9b7655")
@@ -6000,6 +6005,47 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	animal.add_child(col)
 	animales.append(animal)
 	registrar_culling_visual(animal, 210.0)
+
+
+# Modelo elegido: Low-Poly Gray Wolf de Quaternius, licencia CC0.
+# Archivo esperado: res://assets/models/animals/wolf.glb
+# Fuente: https://mint.gg/free-3d-models/low-poly-gray-wolf
+func crear_lobo_modelo_externo_v54(animal: StaticBody3D) -> bool:
+	const RUTA_MODELO = "res://assets/models/animals/wolf.glb"
+	if not ResourceLoader.exists(RUTA_MODELO):
+		return false
+
+	var recurso_modelo = load(RUTA_MODELO) as PackedScene
+	if recurso_modelo == null:
+		push_warning("No se pudo cargar wolf.glb; se usará el lobo procedural.")
+		return false
+
+	var instancia_modelo = recurso_modelo.instantiate()
+	if not (instancia_modelo is Node3D):
+		instancia_modelo.queue_free()
+		push_warning("wolf.glb no tiene una raíz 3D válida; se usará el lobo procedural.")
+		return false
+
+	var pivote_modelo = Node3D.new()
+	pivote_modelo.name = "Lobo_GLb_Externo"
+	pivote_modelo.scale = Vector3.ONE * 0.86
+	# Los modelos glTF suelen traer el frente orientado al eje Z positivo.
+	pivote_modelo.rotation.y = PI
+	animal.add_child(pivote_modelo)
+	pivote_modelo.add_child(instancia_modelo)
+
+	# El lobo conserva su IA y colisión; solo cambia la representación visual.
+	animal.set_meta("modelo_externo_v54", pivote_modelo)
+	var colision = CollisionShape3D.new()
+	var forma = BoxShape3D.new()
+	forma.size = Vector3(0.72, 0.78, 1.58)
+	colision.shape = forma
+	colision.position.y = 0.40
+	animal.add_child(colision)
+
+	animales.append(animal)
+	registrar_culling_visual(animal, 210.0)
+	return true
 
 
 func detallar_animal_v49(a: Node3D, tipo: String, c: Color):
@@ -6811,6 +6857,11 @@ func _physics_process(delta):
 				cola_vaca.rotation.z = sin(fase * 0.8) * 0.10
 			var altura_anim = -0.16 if tipo_animal in ["Cocodrilo", "Nutria"] else 0.025
 			animal.position.y = altura_anim + abs(sin(fase)) * (0.07 if distancia < 8.0 else 0.02)
+			var lobo_glb = animal.get_meta("modelo_externo_v54", null) as Node3D
+			if lobo_glb != null and is_instance_valid(lobo_glb):
+				# Movimiento sutil mientras llega el modelo con esqueleto y clips reales.
+				lobo_glb.position.y = abs(sin(fase * 1.4)) * (0.008 if distancia > 8.0 else 0.025)
+				lobo_glb.rotation.z = sin(fase * 0.7) * (0.018 if distancia > 8.0 else 0.035)
 
 
 		# Necesidades de supervivencia: el cansancio aumenta durante la exploración.
