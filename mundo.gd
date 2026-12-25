@@ -4093,14 +4093,20 @@ func crear_brazo_v48(padre: Node3D, palma: Node3D, derecha: bool):
 	var tela = Color("#40566c")
 	var borde = Color("#293b50")
 	var costura = Color("#71899a")
-	# V52: mangas mas estilizadas; conservamos el tamano de las manos.
-	tramo_brazo_v48(padre, Vector3(0, -0.045, 0.11), 0.36, 0.080, 0.108, tela)
-	tramo_brazo_v48(padre, Vector3(0, -0.035, -0.095), 0.115, 0.071, 0.083, borde)
-	tramo_brazo_v48(padre, Vector3(0, -0.035, -0.145), 0.015, 0.074, 0.074, costura)
-	# Panel lateral mas fino y detalles discretos del puno.
+	# V59: manga con volumen anatomico, hombro redondeado y antebrazo afinado.
+	# Las piezas elipsoidales se solapan suavemente para evitar el aspecto de tubo.
+	esfera(padre, Vector3(0, 0.005, 0.115), Vector3(0.225, 0.175, 0.175), tela)
+	esfera(padre, Vector3(0, -0.012, 0.045), Vector3(0.178, 0.148, 0.205), tela)
+	esfera(padre, Vector3(0, -0.025, -0.035), Vector3(0.158, 0.132, 0.145), tela.darkened(0.035))
+	esfera(padre, Vector3(0, -0.025, -0.112), Vector3(0.137, 0.119, 0.19), tela)
+	# Puno reforzado, ligeramente mas ancho que la muñeca.
+	esfera(padre, Vector3(0, -0.028, -0.195), Vector3(0.151, 0.126, 0.075), borde)
+	esfera(padre, Vector3(0, 0.047, -0.195), Vector3(0.115, 0.012, 0.052), costura)
+	# Costura exterior y pequenos pliegues para dar lectura de tela.
 	var lado = 1.0 if derecha else -1.0
-	esfera(padre, Vector3(lado * 0.074, -0.025, 0.06), Vector3(0.014, 0.058, 0.21), Color("#506b81"))
-	esfera(padre, Vector3(lado * 0.065, 0.005, -0.095), Vector3(0.026, 0.019, 0.038), costura)
+	esfera(padre, Vector3(lado * 0.092, -0.005, 0.045), Vector3(0.018, 0.072, 0.16), Color("#506b81"))
+	esfera(padre, Vector3(lado * 0.105, -0.018, -0.105), Vector3(0.012, 0.066, 0.105), Color("#506b81"))
+	esfera(padre, Vector3(0, -0.105, -0.045), Vector3(0.095, 0.012, 0.045), Color("#354c62"))
 	crear_mano_detallada(palma, derecha)
 
 func crear_dedo_articulado(padre: Node3D, posicion: Vector3,
