@@ -7092,6 +7092,16 @@ func _physics_process(delta):
 			animar_fauna_glb_v57(animal, velocidad_actual)
 
 			var direccion_actual: Vector3 = animal.get_meta("direccion_suave_v56", rumbo)
+			# V65: conservar un rumbo estable para que la vaca no gire en el lugar.
+			if tipo_animal == "Vaca" and huir_restante <= 0.0:
+				if velocidad_animal <= 0.01:
+					rumbo = direccion_actual
+				elif rumbo.length_squared() > 0.01:
+					var rumbo_vaca_v65 = rumbo.normalized()
+					var frente_vaca_v65 = direccion_actual.normalized()
+					if frente_vaca_v65.length_squared() > 0.01 and frente_vaca_v65.dot(rumbo_vaca_v65) < 0.0:
+						rumbo = frente_vaca_v65
+						animal.set_meta("rumbo", rumbo)
 			if rumbo.length_squared() > 0.01:
 				if tipo_animal == "Vaca" and huir_restante > 0.0:
 					# Durante la huida, orientación y desplazamiento usan exactamente el mismo vector.
@@ -7102,7 +7112,7 @@ func _physics_process(delta):
 					if direccion_actual.length_squared() < 0.001:
 						direccion_actual = deseada
 					var angulo = direccion_actual.signed_angle_to(deseada, Vector3.UP)
-					var giro_fauna_v64 = clampf(angulo, -delta_ia * 5.0, delta_ia * 5.0)
+					var giro_fauna_v64 = clampf(angulo, -delta_ia * (1.8 if tipo_animal == "Vaca" else 5.0), delta_ia * (1.8 if tipo_animal == "Vaca" else 5.0))
 					direccion_actual = direccion_actual.rotated(Vector3.UP, giro_fauna_v64).normalized()
 					# Mientras gira, reduce el avance para no patinar de costado.
 					velocidad_actual *= clampf(1.0 - abs(angulo) / PI, 0.0, 1.0)
