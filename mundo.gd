@@ -1808,6 +1808,8 @@ func poblar_bioma(centro: Vector3, tam: Vector2, variedad_arbol: int, cantidad_a
 func crear_planta_bioma(pos: Vector3, recurso: String, color: Color, forma_planta: String):
 	var planta = StaticBody3D.new()
 	planta.position = pos
+	# Variacion de orientacion de la vegetacion para evitar copias identicas.
+	planta.rotation.y = fposmod(pos.x * 1.73 + pos.z * 0.91, TAU)
 	planta.set_meta("vida", 7)
 	planta.set_meta("vida_max", 7)
 	planta.set_meta("tipo", "arbusto")
@@ -3791,6 +3793,8 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	cartel_cofre.font_size = 26
 	cofre_castillo.add_child(cartel_cofre)
 
+	# V63: mamposteria visual en lotes, sin agregar colisiones ni nodos por ladrillo.
+	agregar_mamposteria_v63(muro, piedra_castillo, ancho, fondo)
 	crear_jefe(pos + Vector3(0, 1, -20), indice)
 
 
@@ -7093,11 +7097,15 @@ func _physics_process(delta):
 					# Durante la huida, orientación y desplazamiento usan exactamente el mismo vector.
 					direccion_actual = rumbo.normalized()
 				else:
-					var mezcla = 1.0 - exp(-delta_ia * 3.2)
-					direccion_actual = direccion_actual.lerp(rumbo, mezcla)
+					# Girar el cuerpo hacia el rumbo antes de avanzar: evita invertir el modelo.
+					var deseada = rumbo.normalized()
 					if direccion_actual.length_squared() < 0.001:
-						direccion_actual = rumbo
-					direccion_actual = direccion_actual.normalized()
+						direccion_actual = deseada
+					var angulo = direccion_actual.signed_angle_to(deseada, Vector3.UP)
+					var paso = clampf(angulo, -delta_ia * 5.0, delta_ia * 5.0)
+					direccion_actual = direccion_actual.rotated(Vector3.UP, paso).normalized()
+					# Mientras gira, reduce el avance para no patinar de costado.
+					velocidad_actual *= clampf(1.0 - abs(angulo) / PI, 0.0, 1.0)
 				var destino_animal = animal.global_position + direccion_actual
 				animal.look_at(Vector3(destino_animal.x, animal.global_position.y, destino_animal.z), Vector3.UP)
 			animal.set_meta("direccion_suave_v56", direccion_actual)
@@ -7451,3 +7459,42 @@ func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
 		var elegido = str(dato[2]) if velocidad > 0.65 else str(dato[1])
 		if elegido != "" and reproductor.current_animation != elegido:
 			reproductor.play(elegido, 0.25)
+
+# V63: detalles de piedra agrupados en una sola MultiMesh por fortaleza.
+func agregar_mamposteria_v63(padre: Node3D, piedra: Color, ancho: float, fondo: float):
+	var piezas: Array[Transform3D] = []
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 6301
+	# Juntas escalonadas de las caras exteriores; no tapan la entrada.
+	for fila in range(1, 10):
+		var y = float(fila) + 0.03
+		for j in range(25):
+			var x = -30.0 + float(j) * 2.5 + (1.25 if fila % 2 == 1 else 0.0)
+			if x < 31.0:
+				piezas.append(Transform3D(Basis.IDENTITY.scaled(Vector3(2.35, 0.07, 0.07)), Vector3(x, y, -fondo * 0.5 - 0.78)))
+				if abs(x) > 6.0:
+					piezas.append(Transform3D(Basis.IDENTITY.scaled(Vector3(2.35, 0.07, 0.07)), Vector3(x, y, fondo * 0.5 + 0.78)))
+		for j in range(21):
+			var z = -25.0 + float(j) * 2.5 + (1.25 if fila % 2 == 1 else 0.0)
+			if z < 27.0:
+				for lado in [-1.0, 1.0]:
+					piezas.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.07, 0.07, 2.35)), Vector3(lado * (ancho * 0.5 + 0.78), y, z)))
+	var bloque = BoxMesh.new()
+	bloque.size = Vector3.ONE
+	var lote = MultiMesh.new()
+	lote.transform_format = MultiMesh.TRANSFORM_3D
+	lote.use_colors = true
+	lote.mesh = bloque
+	lote.instance_count = piezas.size()
+	for i in range(piezas.size()):
+		lote.set_instance_transform(i, piezas[i])
+		lote.set_instance_color(i, piedra.darkened(rng.randf_range(0.12, 0.22)))
+	var visual = MultiMeshInstance3D.new()
+	visual.name = "JuntasPiedraV63"
+	visual.multimesh = lote
+	var material = StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.95
+	visual.material_override = material
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(visual)
