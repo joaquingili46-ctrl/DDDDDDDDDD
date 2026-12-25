@@ -761,7 +761,7 @@ func crear_audio_juego():
 	audio_musica_ambiente = AudioStreamPlayer.new()
 	audio_musica_ambiente.name = "MusicaAmbienteOriginal"
 	audio_musica_ambiente.stream = generar_musica_ambiente_v53()
-	audio_musica_ambiente.volume_db = -29.0
+	audio_musica_ambiente.volume_db = -23.0
 	add_child(audio_musica_ambiente)
 	aplicar_volumen_general()
 	tipo_ambiente_actual = ""
@@ -866,11 +866,11 @@ func generar_musica_ambiente_v53() -> AudioStreamWAV:
 		var local = fposmod(t, 0.75)
 		var indice_nota = int(floor(t / 0.75)) % notas.size()
 		var envolvente = exp(-local * 2.0)
-		var pad = sin(TAU * bajos[acorde] * t) * 0.035
-		pad += sin(TAU * bajos[acorde] * 1.5 * t) * 0.014
-		pad += sin(TAU * bajos[acorde] * 2.0 * t) * 0.009
-		var campana = sin(TAU * notas[indice_nota] * t) * envolvente * 0.045
-		campana += sin(TAU * notas[indice_nota] * 2.0 * t) * envolvente * 0.009
+		var pad = sin(TAU * bajos[acorde] * t) * 0.070
+		pad += sin(TAU * bajos[acorde] * 1.5 * t) * 0.028
+		pad += sin(TAU * bajos[acorde] * 2.0 * t) * 0.018
+		var campana = sin(TAU * notas[indice_nota] * t) * envolvente * 0.075
+		campana += sin(TAU * notas[indice_nota] * 2.0 * t) * envolvente * 0.016
 		var fade = minf(1.0, minf(t / 0.5, (duracion - t) / 0.5))
 		var valor = clampi(int(round((pad + campana) * maxf(0.0, fade) * 32767.0)), -32768, 32767)
 		var entero = valor & 0xffff
@@ -2221,7 +2221,7 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		nieve.mesh = capuchon
 		nieve.material_override = obtener_material_visual(Color("#dce8e7"), 0.94)
 		montana.add_child(nieve)
-		nieve.position = Vector3(0, alto * 1.78, 0)
+		nieve.position = Vector3(0, alto * 1.89, 0)
 	var col = CollisionShape3D.new()
 	var esfera_col = SphereShape3D.new()
 	esfera_col.radius = 1.0
@@ -2292,15 +2292,15 @@ func crear_lago(pos: Vector3, tamano: Vector2):
 	orilla.scale = Vector3(tamano.x + 1.3, 1.0, tamano.y + 1.3)
 	add_child(orilla)
 	# Vegetación acuática y hojas flotantes para que la orilla se lea como un lago.
-	for i in range(3):
-		var angulo = TAU * float(i) / 3.0 + 0.35
+	for i in range(2):
+		var angulo = TAU * float(i) / 2.0 + 0.35
 		var hoja_pos = Vector3(pos.x + cos(angulo) * tamano.x * 0.52, 0.092, pos.z + sin(angulo) * tamano.y * 0.52)
 		var hoja_agua = esfera(self, hoja_pos, Vector3(0.42, 0.025, 0.24), Color("#477b4d"))
 		hoja_agua.rotation.y = -angulo
 		if i == 1:
 			esfera(self, hoja_pos + Vector3(0, 0.035, 0), Vector3(0.10, 0.08, 0.10), Color("#e7d6a0"))
-	for i in range(4):
-		var angulo_junco = TAU * float(i) / 4.0
+	for i in range(3):
+		var angulo_junco = TAU * float(i) / 3.0
 		var base_junco = Vector3(pos.x + cos(angulo_junco) * tamano.x * 0.92, 0, pos.z + sin(angulo_junco) * tamano.y * 0.92)
 		crear_junco_orilla_v53(base_junco, Color("#63834b"))
 	objetos_mapa.append(pos)
@@ -4322,6 +4322,7 @@ func crear_jugador():
 	brazo_izq_ref.add_child(mano_izq_ref)
 	mano_izq_ref.position = Vector3(0, -0.015, -0.18)
 	crear_brazo_v48(brazo_izq_ref, mano_izq_ref, false)
+	mano_izq_ref.scale = Vector3.ONE * 0.90
 
 	brazo_der_ref = Node3D.new()
 	camara.add_child(brazo_der_ref)
@@ -4330,6 +4331,7 @@ func crear_jugador():
 	brazo_der_ref.add_child(mano_der_ref)
 	mano_der_ref.position = Vector3(0, -0.015, -0.18)
 	crear_brazo_v48(brazo_der_ref, mano_der_ref, true)
+	mano_der_ref.scale = Vector3.ONE * 0.90
 
 	# Cuerpo unido al jugador, NO a la cámara. En primera persona nunca
 	# dibujamos la cabeza: solo se ven torso y piernas al mirar hacia abajo.
@@ -4990,9 +4992,9 @@ func recolectar():
 		return
 	if obj.has_meta("animal"):
 		var especie = str(obj.get_meta("tipo_animal", "Ciervo"))
-		var carne_obtenida = 4 if especie in ["Oso", "Alce", "Cocodrilo"] else (2 if especie in ["Ciervo", "Conejo", "Buho"] else 3)
+		var carne_obtenida = 5 if especie == "Vaca" else (4 if especie in ["Oso", "Alce", "Cocodrilo"] else (2 if especie in ["Ciervo", "Conejo", "Buho"] else 3))
 		inventario["Carne"] = int(inventario.get("Carne", 0)) + carne_obtenida
-		inventario["Cuero"] = int(inventario.get("Cuero", 0)) + (2 if especie == "Oso" else (1 if especie != "Conejo" and especie != "Buho" else 0))
+		inventario["Cuero"] = int(inventario.get("Cuero", 0)) + (2 if especie in ["Oso", "Vaca"] else (1 if especie != "Conejo" and especie != "Buho" else 0))
 		if especie in ["Ave", "Buho"]:
 			inventario["Plumas"] = int(inventario.get("Plumas", 0)) + 3
 		animales.erase(obj)
@@ -5830,6 +5832,9 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		var roll = randf()
 		tipo = "Vaca" if roll < 0.10 else "Ciervo" if roll < 0.27 else "Conejo" if roll < 0.41 else "Jabali" if roll < 0.54 else "Lobo" if roll < 0.68 else "Zorro" if roll < 0.82 else "Ave"
 	animal.set_meta("tipo_animal", tipo)
+	var vida_especie = 48 if tipo == "Vaca" else 28
+	animal.set_meta("vida", vida_especie)
+	animal.set_meta("vida_max", vida_especie)
 	animal.set_meta("rumbo", Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized())
 	animal.set_meta("cambio_rumbo", randf_range(1.0, 3.0))
 	animal.set_meta("fase_movimiento", randf_range(0.0, TAU))
@@ -5978,7 +5983,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	if tipo in ["Ciervo", "Alce", "Zorro", "Lobo"]:
 		for x_oreja in [-0.18, 0.18]:
 			esfera(animal, Vector3(x_oreja, 1.36 if tipo in ["Ciervo", "Alce"] else 1.0, -0.43), Vector3(0.13, 0.25, 0.12), color_cuerpo.darkened(0.08))
-	# V53: mundo renovado con picos, castillo y fauna animada.
+	# V53: mundo renovado con mercader humano, cabañas, fauna, agua y ambiente.
 	detallar_animal_v49(animal, tipo, color_cuerpo)
 	detallar_animal_v53(animal, tipo, color_cuerpo)
 	var col = CollisionShape3D.new()
