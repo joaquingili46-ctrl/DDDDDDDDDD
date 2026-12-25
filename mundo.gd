@@ -5929,23 +5929,26 @@ func poner_modelo_v55(padre: Node3D, archivo: String, tamano: Vector3) -> bool:
 	var factor = minf(tamano.y / limites.size.y, minf(tamano.x / maxf(limites.size.x, 0.001), tamano.z / limites.size.z))
 	pivote.scale = Vector3.ONE * factor
 	pivote.position = Vector3(-limites.get_center().x * factor, -limites.position.y * factor, -limites.get_center().z * factor)
-	for nodo in modelo.find_children("*", "AnimationPlayer", true, false):
-		var anim = nodo as AnimationPlayer
-		var lista = anim.get_animation_list()
-		var animacion_elegida = ""
-		# Primero intenta una animación de reposo; si no existe, usa la primera animación válida.
-		for nombre_anim in lista:
-			var nombre_bajo = nombre_anim.to_lower()
-			if "idle" in nombre_bajo or "reposo" in nombre_bajo:
-				animacion_elegida = nombre_anim
-				break
-		if animacion_elegida == "":
+	# La vaca queda fuera del auto-play: primero aislamos si un clip importado
+	# está sobrescribiendo el giro del nodo raíz durante la huida.
+	if archivo != "Cow.glb":
+		for nodo in modelo.find_children("*", "AnimationPlayer", true, false):
+			var anim = nodo as AnimationPlayer
+			var lista = anim.get_animation_list()
+			var animacion_elegida = ""
+			# Primero intenta una animación de reposo; si no existe, usa la primera animación válida.
 			for nombre_anim in lista:
-				if nombre_anim.to_lower() != "reset":
+				var nombre_bajo = nombre_anim.to_lower()
+				if "idle" in nombre_bajo or "reposo" in nombre_bajo:
 					animacion_elegida = nombre_anim
 					break
-		if animacion_elegida != "":
-			anim.play(animacion_elegida)
+			if animacion_elegida == "":
+				for nombre_anim in lista:
+					if nombre_anim.to_lower() != "reset":
+						animacion_elegida = nombre_anim
+						break
+			if animacion_elegida != "":
+				anim.play(animacion_elegida)
 	return true
 
 
@@ -7331,6 +7334,16 @@ func crear_cascada_v39(padre: Node3D, radio: float, alto: float):
 
 # Selección de animaciones importadas. Los modelos sin clips conservan su movimiento anterior.
 func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
+	# Prueba de diagnóstico: la vaca no reproduce clips importados hasta confirmar
+	# que la animación del GLB no está imponiendo una orientación propia.
+	if str(animal.get_meta("tipo_animal", "")) == "Vaca":
+		if not animal.has_meta("animacion_vaca_desactivada_v58"):
+			var pivote_vaca = animal.get_node_or_null("ModeloExternoV55")
+			if pivote_vaca != null:
+				for nodo_vaca in pivote_vaca.find_children("*", "AnimationPlayer", true, false):
+					(nodo_vaca as AnimationPlayer).stop()
+			animal.set_meta("animacion_vaca_desactivada_v58", true)
+		return
 	if not animal.has_meta("clips_fauna_v57"):
 		var datos: Array = []
 		var pivote = animal.get_node_or_null("ModeloExternoV55")
