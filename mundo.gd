@@ -5915,10 +5915,20 @@ func poner_modelo_v55(padre: Node3D, archivo: String, tamano: Vector3) -> bool:
 	for nodo in modelo.find_children("*", "AnimationPlayer", true, false):
 		var anim = nodo as AnimationPlayer
 		var lista = anim.get_animation_list()
+		var animacion_elegida = ""
+		# Primero intenta una animación de reposo; si no existe, usa la primera animación válida.
 		for nombre_anim in lista:
-			if "idle" in nombre_anim.to_lower():
-				anim.play(nombre_anim)
+			var nombre_bajo = nombre_anim.to_lower()
+			if "idle" in nombre_bajo or "reposo" in nombre_bajo:
+				animacion_elegida = nombre_anim
 				break
+		if animacion_elegida == "":
+			for nombre_anim in lista:
+				if nombre_anim.to_lower() != "reset":
+					animacion_elegida = nombre_anim
+					break
+		if animacion_elegida != "":
+			anim.play(animacion_elegida)
 	return true
 
 
