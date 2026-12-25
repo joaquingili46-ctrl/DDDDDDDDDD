@@ -6948,6 +6948,9 @@ func _physics_process(delta):
 			var velocidad_actual = float(animal.get_meta("velocidad_suave_v56", 0.0))
 			velocidad_actual = move_toward(velocidad_actual, velocidad_animal, delta_ia * 2.8)
 			animal.set_meta("velocidad_suave_v56", velocidad_actual)
+			# V57: reproducir clips de marcha si el GLB incluye un esqueleto animado.
+			animar_fauna_glb_v57(animal, velocidad_actual)
+
 			var direccion_actual: Vector3 = animal.get_meta("direccion_suave_v56", rumbo)
 			if rumbo.length_squared() > 0.01:
 				var mezcla = 1.0 - exp(-delta_ia * 3.2)
@@ -7269,3 +7272,32 @@ func crear_cascada_v39(padre: Node3D, radio: float, alto: float):
 	espuma.material_override = crear_material_espuma_cascada()
 	espuma.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	padre.add_child(espuma)
+
+# Selección de animaciones importadas. Los modelos sin clips conservan su movimiento anterior.
+func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
+	if not animal.has_meta("clips_fauna_v57"):
+		var datos: Array = []
+		var pivote = animal.get_node_or_null("ModeloExternoV55")
+		if pivote == null:
+			pivote = animal.get_node_or_null("Lobo_GLb_Externo")
+		if pivote != null:
+			for nodo in pivote.find_children("*", "AnimationPlayer", true, false):
+				var reproductor = nodo as AnimationPlayer
+				var reposo = ""
+				var marcha = ""
+				for clip in reproductor.get_animation_list():
+					var nombre_clip = str(clip).to_lower()
+					if "idle" in nombre_clip or "rest" in nombre_clip:
+						reposo = str(clip)
+					if "walk" in nombre_clip or "run" in nombre_clip or "fly" in nombre_clip or "flap" in nombre_clip:
+						if marcha == "":
+							marcha = str(clip)
+				datos.append([reproductor, reposo, marcha])
+		animal.set_meta("clips_fauna_v57", datos)
+	for dato in animal.get_meta("clips_fauna_v57", []):
+		var reproductor = dato[0] as AnimationPlayer
+		if not is_instance_valid(reproductor):
+			continue
+		var elegido = str(dato[2]) if velocidad > 0.65 else str(dato[1])
+		if elegido != "" and reproductor.current_animation != elegido:
+			reproductor.play(elegido, 0.25)
