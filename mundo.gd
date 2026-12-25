@@ -6972,6 +6972,10 @@ func _physics_process(delta):
 				cambio = randf_range(1.8, 4.5)
 			else:
 				velocidad_animal *= 0.28
+			# La vaca no se aleja al notar al jugador: se queda tranquila cerca.
+			# Si recibió un golpe, huir_restante mantiene activa la huida temporal.
+			if tipo_animal == "Vaca" and distancia < 5.5 and huir_restante <= 0.0:
+				velocidad_animal = 0.0
 			animal.set_meta("rumbo", rumbo)
 			animal.set_meta("cambio_rumbo", cambio)
 			# V56: acelerar y girar gradualmente para evitar cambios bruscos.
