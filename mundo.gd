@@ -1419,11 +1419,11 @@ func crear_mundo():
 	crear_rio([Vector3(-430, 0, 120), Vector3(-390, 0, 150), Vector3(-350, 0, 175), Vector3(-315, 0, 210)])
 
 	# Bosques con árboles de siluetas distintas: secuoyas, sauces, pinos y copas otoñales.
-	poblar_bioma(Vector3(-305, 0, -275), Vector2(190, 170), 2, 20, 15, "Hongos", Color("#aa78c7"), "hongo", 11)
-	poblar_bioma(Vector3(-300, 0, 55), Vector2(175, 205), 2, 22, 10, "Hierbas medicinales", Color("#83b86c"), "helecho", 12)
-	poblar_bioma(Vector3(-295, 0, 295), Vector2(185, 145), 4, 10, 16, "Hongos", Color("#a879c5"), "hongo", 13)
-	poblar_bioma(Vector3(300, 0, 65), Vector2(190, 180), 3, 18, 15, "Flores lunares", Color("#e2bd68"), "flor", 14)
-	poblar_bioma(Vector3(305, 0, -305), Vector2(175, 160), 1, 14, 10, "Hierbas medicinales", Color("#a8c7b7"), "helecho", 15)
+	poblar_bioma(Vector3(-305, 0, -275), Vector2(190, 170), 2, 70, 24, "Hongos", Color("#aa78c7"), "hongo", 11)
+	poblar_bioma(Vector3(-300, 0, 55), Vector2(175, 205), 2, 80, 22, "Hierbas medicinales", Color("#83b86c"), "helecho", 12)
+	poblar_bioma(Vector3(-295, 0, 295), Vector2(185, 145), 4, 24, 22, "Hongos", Color("#a879c5"), "hongo", 13)
+	poblar_bioma(Vector3(300, 0, 65), Vector2(190, 180), 3, 45, 24, "Flores lunares", Color("#e2bd68"), "flor", 14)
+	poblar_bioma(Vector3(305, 0, -305), Vector2(175, 160), 1, 28, 18, "Hierbas medicinales", Color("#a8c7b7"), "helecho", 15)
 	poblar_bioma(Vector3(5, 0, -35), Vector2(165, 140), 0, 6, 18, "Flores lunares", Color("#e6c65e"), "flor", 17)
 
 	# Vegetación de borde y rocas en las regiones que antes estaban casi vacías.
