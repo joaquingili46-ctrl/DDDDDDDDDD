@@ -1526,6 +1526,7 @@ func crear_mundo():
 	# Relieves nuevos, colocados solo en zonas libres del continente.
 	crear_paisajes_v39()
 	crear_pastizal_v67()
+	crear_flores_v68()
 
 	# Tiburones patrullan el océano; solo persiguen al jugador que está nadando.
 	crear_tiburon(Vector3(535, -0.10, 35), 0)
@@ -3851,6 +3852,60 @@ func crear_copa_arbol(padre: Node3D, centro: Vector3, radio: float, alto: float,
 
 
 # Vegetacion decorativa agrupada: una sola malla instanciada, sin colisiones.
+# Flores de pradera en grupos, con geometria compartida.
+func crear_flores_v68():
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 68021
+	var tallo = CylinderMesh.new()
+	tallo.top_radius = 0.018
+	tallo.bottom_radius = 0.022
+	tallo.height = 0.32
+	tallo.radial_segments = 5
+	var petalo = SphereMesh.new()
+	petalo.radius = 0.09
+	petalo.height = 0.12
+	petalo.radial_segments = 6
+	petalo.rings = 3
+	var verde = StandardMaterial3D.new()
+	verde.albedo_color = Color("#557b38")
+	tallo.material = verde
+	var colores = [Color("#e9c65b"), Color("#e8d9bb"), Color("#ad81cf")]
+	for tipo in range(3):
+		var flor = SphereMesh.new()
+		flor.radius = 0.09
+		flor.height = 0.12
+		flor.radial_segments = 6
+		flor.rings = 3
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = colores[tipo]
+		flor.material = mat
+		var puntos: Array[Vector3] = []
+		for grupo in range(22):
+			var centro = Vector3(rng.randf_range(-45, 45), 0, rng.randf_range(-45, 45))
+			for j in range(7):
+				var p = centro + Vector3(rng.randf_range(-2, 2), 0, rng.randf_range(-2, 2))
+				if not esta_en_agua(p) and p.length() > 3:
+					puntos.append(p)
+		var mt = MultiMesh.new()
+		mt.transform_format = MultiMesh.TRANSFORM_3D
+		mt.mesh = tallo
+		mt.instance_count = puntos.size()
+		var mf = MultiMesh.new()
+		mf.transform_format = MultiMesh.TRANSFORM_3D
+		mf.mesh = flor
+		mf.instance_count = puntos.size()
+		for i in range(puntos.size()):
+			var escala = rng.randf_range(0.75, 1.3)
+			var b = Basis.IDENTITY.scaled(Vector3.ONE * escala)
+			mt.set_instance_transform(i, Transform3D(b, puntos[i] + Vector3(0, 0.16 * escala, 0)))
+			mf.set_instance_transform(i, Transform3D(b, puntos[i] + Vector3(0, 0.32 * escala, 0)))
+		for lote in [mt, mf]:
+			var visual = MultiMeshInstance3D.new()
+			visual.multimesh = lote
+			visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(visual)
+
+
 func crear_pastizal_v67():
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 67123
