@@ -5012,6 +5012,14 @@ func recolectar():
 	impacto_visual_pendiente = true
 	var hp = maxi(0, int(obj.get_meta("vida")) - dano)
 	obj.set_meta("vida", hp)
+	# Los animales tranquilos solo huyen cuando reciben un golpe, no cuando el jugador se acerca.
+	if obj.has_meta("animal") and hp > 0:
+		var direccion_escape: Vector3 = obj.global_position - jugador.global_position
+		direccion_escape.y = 0.0
+		if direccion_escape.length_squared() < 0.01:
+			direccion_escape = Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0))
+		obj.set_meta("rumbo", direccion_escape.normalized())
+		obj.set_meta("huir_restante", 3.5)
 	# Reacción corta del recurso al impacto para que el golpe tenga respuesta inmediata.
 	if hp > 0:
 		var giro_original = obj.rotation.y
@@ -6930,6 +6938,8 @@ func _physics_process(delta):
 			var puede_perseguir = (not nadando or tipo_animal == "Cocodrilo") and distancia < (15.0 if tipo_animal == "Oso" else 12.0)
 			if tipo_animal == "Alce" and distancia < 4.0:
 				puede_perseguir = true
+			var huir_restante = maxf(0.0, float(animal.get_meta("huir_restante", 0.0)) - delta_ia)
+			animal.set_meta("huir_restante", huir_restante)
 			if (depredador and puede_perseguir) or (tipo_animal == "Alce" and distancia < 4.0):
 				# Los depredadores del bosque y del pantano atacan; el alce embiste si lo acorralás.
 				rumbo = jugador.global_position - animal.global_position
@@ -6951,17 +6961,15 @@ func _physics_process(delta):
 						iniciar_muerte()
 						return
 				animal.set_meta("reloj_ataque", reloj_ataque_animal)
-			elif distancia < 8.0:
-				# Las especies tranquilas se apartan del jugador.
-				rumbo = animal.global_position - jugador.global_position
-				rumbo.y = 0.0
-				if rumbo.length() > 0.01:
-					rumbo = rumbo.normalized()
-				velocidad_animal = 4.2 if tipo_animal in ["Ciervo", "Alce"] else (6.0 if tipo_animal in ["Ave", "Buho"] else 5.0)
-				cambio = 0.6
+			elif huir_restante > 0.0:
+				# Solo escapan durante unos segundos después de recibir daño.
+				rumbo = animal.get_meta("rumbo", rumbo)
+				velocidad_animal = 3.2 if tipo_animal == "Vaca" else (3.8 if tipo_animal in ["Ciervo", "Alce"] else 3.4)
+				cambio = 0.35
 			elif cambio <= 0.0:
+				# Fauna tranquila: pasea sin asustarse por la cercanía del jugador.
 				rumbo = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
-				cambio = randf_range(1.5, 4.0)
+				cambio = randf_range(1.8, 4.5)
 			else:
 				velocidad_animal *= 0.28
 			animal.set_meta("rumbo", rumbo)
