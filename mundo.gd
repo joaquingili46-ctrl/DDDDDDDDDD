@@ -5965,12 +5965,8 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	var modelos = {"Vaca":"Cow.glb", "Ciervo":"Deer.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb", "Alce":"Stag.glb", "Ave":"Pigeon.glb"}
 	var medidas = {"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.3,2.0,2.2), "Zorro":Vector3(0.8,1.0,1.8), "Conejo":Vector3(0.65,0.75,0.9), "Alce":Vector3(1.8,2.6,2.7), "Ave":Vector3(0.65,0.7,0.9)}
 	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
-		# El modelo Cow.glb tiene el frente invertido respecto del rumbo del animal.
-		# Giramos solo el modelo visual para que corra mirando hacia donde avanza.
-		if tipo == "Vaca":
-			var pivote_vaca = animal.get_node_or_null("ModeloExternoV55") as Node3D
-			if pivote_vaca != null:
-				pivote_vaca.rotation.y = PI
+		# Cow.glb ya está orientado hacia el frente -Z del nodo.
+		# No girar el pivote: el giro de 180° hacía que la vaca mirara hacia atrás.
 		var col_externa = CollisionShape3D.new()
 		var forma_externa = BoxShape3D.new()
 		forma_externa.size = Vector3(medidas[tipo].x * 0.75, medidas[tipo].y * 0.8, medidas[tipo].z * 0.8)
