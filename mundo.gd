@@ -1780,8 +1780,16 @@ func crear_cobertura_bioma(centro: Vector3, tam: Vector2, color: Color, semilla:
 func poblar_bioma(centro: Vector3, tam: Vector2, variedad_arbol: int, cantidad_arboles: int, cantidad_plantas: int, recurso: String, color: Color, forma_planta: String, semilla: int):
 	var rng = RandomNumberGenerator.new()
 	rng.seed = semilla * 104729
+	# V60: grupos de bosque intercalados con claros; misma cantidad de arboles.
+	var grupos: Array[Vector2] = []
+	for g in range(6):
+		grupos.append(Vector2(centro.x + rng.randf_range(-tam.x * 0.35, tam.x * 0.35), centro.z + rng.randf_range(-tam.y * 0.35, tam.y * 0.35)))
 	for i in range(maxi(1, int(round(cantidad_arboles * 0.65)))):
 		var punto = Vector3(centro.x + rng.randf_range(-tam.x * 0.5, tam.x * 0.5), 0.0, centro.z + rng.randf_range(-tam.y * 0.5, tam.y * 0.5))
+		if i % 3 != 0 and cantidad_arboles > 20:
+			var grupo = grupos[i % grupos.size()]
+			punto.x = clampf(grupo.x + rng.randf_range(-14.0, 14.0), centro.x - tam.x * 0.5, centro.x + tam.x * 0.5)
+			punto.z = clampf(grupo.y + rng.randf_range(-14.0, 14.0), centro.z - tam.y * 0.5, centro.z + tam.y * 0.5)
 		if Vector2(punto.x, punto.z).length() > 18.0 and not esta_en_lago_o_rio(punto):
 			crear_arbol(punto, variedad_arbol)
 	for i in range(maxi(1, int(round(cantidad_plantas * 0.62)))):
@@ -3846,6 +3854,15 @@ func crear_arbol(pos: Vector3, variedad: int = -1):
 	var arboles_glb = ["alder-tree.glb", "autumn-larch-tree.glb", "ash-tree.glb", "autumn-beech-tree.glb", "autumn-aspen-tree.glb", "alder-tree.glb"]
 	var altos_glb = [4.3, 5.8, 10.2, 4.8, 5.1, 5.2]
 	if poner_modelo_v55(arbol, arboles_glb[variedad], Vector3(5.5, altos_glb[variedad], 5.5)):
+		# V60: variacion estable de orientacion y copa sin alterar el recurso.
+		var copa_externa = arbol.get_node_or_null("ModeloExternoV55") as Node3D
+		if copa_externa != null:
+			var azar_arbol = RandomNumberGenerator.new()
+			azar_arbol.seed = int(absf(pos.x * 731.0 + pos.z * 193.0)) + variedad * 31
+			copa_externa.rotation.y = azar_arbol.randf_range(0.0, TAU)
+			var ancho_copa = azar_arbol.randf_range(0.85, 1.13)
+			copa_externa.scale.x *= ancho_copa
+			copa_externa.scale.z *= ancho_copa
 		var col_arbol = CollisionShape3D.new()
 		var forma_arbol = CylinderShape3D.new()
 		forma_arbol.radius = 0.35
