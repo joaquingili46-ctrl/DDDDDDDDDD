@@ -2307,17 +2307,20 @@ func crear_junco_orilla_v53(base: Vector3, color: Color):
 
 func crear_lago(pos: Vector3, tamano: Vector2):
 	var agua = MeshInstance3D.new()
-	var plano = PlaneMesh.new()
-	plano.size = Vector2(2, 2)
-	plano.subdivide_width = 28
-	plano.subdivide_depth = 28
+	# V66: superficie circular eliptica, igual a la zona de nado.
+	var plano = CylinderMesh.new()
+	plano.top_radius = 1.0
+	plano.bottom_radius = 1.0
+	plano.height = 0.006
+	plano.radial_segments = 64
+	plano.rings = 1
 	agua.mesh = plano
 	if material_agua_lagos == null:
 		material_agua_lagos = crear_material_agua(Color("#10394d"), Color("#3f91a9"), 0.008)
 	agua.material_override = material_agua_lagos
 	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	agua.position = Vector3(pos.x, 0.072, pos.z)
-	agua.scale = Vector3(tamano.x, 1.0, tamano.y)
+	agua.position = Vector3(pos.x, 0.069, pos.z)
+	agua.scale = Vector3(tamano.x * 0.90, 1.0, tamano.y * 0.90)
 	add_child(agua)
 	zonas_lago.append({"centro": pos, "radio": tamano})
 	var orilla = MeshInstance3D.new()
@@ -7199,6 +7202,17 @@ func crear_paisajes_v39():
 			if Vector2(p.x - punto.x, p.z - punto.z).length() < 20.0:
 				libre = false
 				break
+		# Evitar que la colina tape un lago o un rio.
+		for zona in zonas_lago:
+			var centro_lago_v66: Vector3 = zona["centro"]
+			var radio_lago_v66: Vector2 = zona["radio"]
+			if Vector2(p.x - centro_lago_v66.x, p.z - centro_lago_v66.z).length() < 25.0 + maxf(radio_lago_v66.x, radio_lago_v66.y) + 2.0:
+				libre = false
+		for tramo in segmentos_rio:
+			var inicio_v66: Vector3 = tramo["inicio"]
+			var fin_v66: Vector3 = tramo["fin"]
+			if distancia_a_segmento_2d(Vector2(p.x, p.z), Vector2(inicio_v66.x, inicio_v66.z), Vector2(fin_v66.x, fin_v66.z)) < 25.0 + float(tramo["ancho"]) + 2.0:
+				libre = false
 		if not libre or esta_en_lago_o_rio(p):
 			continue
 		crear_colina_v39(p, 25.0, 8.0 + float(creadas % 3) * 2.0, creadas % 2 == 0)
@@ -7264,6 +7278,8 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	]:
 		colision_st.add_vertex(vertice)
 
+	# Normales visibles de la pendiente y colision sobre la misma geometria.
+	superficie.generate_normals()
 	var malla = superficie.commit()
 	var visual = MeshInstance3D.new()
 	visual.mesh = malla
