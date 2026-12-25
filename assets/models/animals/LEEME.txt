@@ -1,0 +1,21 @@
+ECLIPSE FRONTIER — MODELO EXTERNO DEL LOBO (V54)
+
+Archivo esperado por el juego:
+assets/models/animals/wolf.glb
+
+Modelo elegido:
+Low-Poly Gray Wolf — Quaternius
+Página de descarga: https://mint.gg/free-3d-models/low-poly-gray-wolf
+Licencia declarada por la fuente: CC0 1.0 (dominio público).
+Características publicadas: 1.962 triángulos, 112 KB, 4 materiales, sin texturas externas.
+
+INSTALACIÓN
+1. Descargá el archivo GLB desde la página indicada.
+2. En el repositorio, abrí assets/models/animals/.
+3. Subí el archivo y dejale exactamente este nombre: wolf.glb
+4. Volvé a abrir el proyecto en Godot para que importe el modelo.
+
+El script V54 detecta ese archivo automáticamente. Si todavía no está, el juego conserva el lobo procedural actual; no borres el modelo viejo.
+
+NOTA
+Este primer modelo es estático; el script le aplica un movimiento sutil. La siguiente mejora será reemplazarlo por una versión riggeada con animaciones de caminar, correr, reposo y ataque.
