@@ -7021,6 +7021,10 @@ func _physics_process(delta):
 					direccion_actual = direccion_actual.normalized()
 				var destino_animal = animal.global_position + direccion_actual
 				animal.look_at(Vector3(destino_animal.x, animal.global_position.y, destino_animal.z), Vector3.UP)
+				# La geometría visible de la vaca está orientada al eje opuesto:
+				# compensamos 180° solo en el giro visual, sin alterar su vector de avance.
+				if tipo_animal == "Vaca" and huir_restante > 0.0:
+					animal.rotation.y += PI
 			animal.set_meta("direccion_suave_v56", direccion_actual)
 			animal.position += direccion_actual * velocidad_actual * delta_ia
 			var fase = float(animal.get_meta("fase_movimiento", 0.0)) + delta_ia * clampf(velocidad_actual * 2.6, 0.4, 12.0)
