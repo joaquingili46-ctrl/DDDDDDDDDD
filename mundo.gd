@@ -6685,13 +6685,25 @@ func actualizar_dragones(delta: float):
 		var altura = float(dragon.get_meta("altura_vuelo", 3.0))
 		var velocidad_vuelo = float(dragon.get_meta("velocidad_vuelo", 1.0))
 		var rumbo: Vector3 = dragon.get_meta("rumbo", Vector3.FORWARD)
+		# V60: giro progresivo y patrullas sin cambios bruscos de rumbo.
+		var objetivo_rumbo: Vector3 = dragon.get_meta("rumbo_objetivo_v60", rumbo)
+		var espera = float(dragon.get_meta("espera_rumbo_v60", 0.0)) - delta
 		if distancia_jugador < 23.0:
-			rumbo = (dragon.global_position - jugador.global_position)
-			rumbo.y = 0.0
-			if rumbo.length() > 0.1:
-				rumbo = rumbo.normalized()
-		elif sin(fase * 0.23) > 0.985:
-			rumbo = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+			var escape = dragon.global_position - jugador.global_position
+			escape.y = 0.0
+			if escape.length_squared() > 0.01:
+				objetivo_rumbo = escape.normalized()
+		elif espera <= 0.0:
+			var giro = randf_range(-0.85, 0.85)
+			objetivo_rumbo = rumbo.rotated(Vector3.UP, giro).normalized()
+			espera = randf_range(3.0, 7.0)
+		# Evitar que quede pegado al borde del mundo.
+		if absf(dragon.global_position.x) > 425.0 or absf(dragon.global_position.z) > 425.0:
+			objetivo_rumbo = Vector3(-dragon.global_position.x, 0, -dragon.global_position.z).normalized()
+		if objetivo_rumbo.length_squared() > 0.01:
+			rumbo = rumbo.slerp(objetivo_rumbo.normalized(), clampf(delta * 1.6, 0.0, 1.0)).normalized()
+		dragon.set_meta("rumbo_objetivo_v60", objetivo_rumbo)
+		dragon.set_meta("espera_rumbo_v60", espera)
 		dragon.set_meta("rumbo", rumbo)
 		dragon.global_position += rumbo * velocidad_vuelo * delta * 2.2
 		dragon.global_position.x = clampf(dragon.global_position.x, -440.0, 440.0)
@@ -6699,7 +6711,7 @@ func actualizar_dragones(delta: float):
 		var distancia_horizontal = Vector2(dragon.global_position.x - jugador.global_position.x, dragon.global_position.z - jugador.global_position.z).length()
 		var altura_objetivo = 2.4 if distancia_horizontal < 11.0 else altura
 		dragon.global_position.y = lerpf(dragon.global_position.y, altura_objetivo + sin(fase * 1.7) * 0.65, delta * 1.8)
-		dragon.rotation.y = atan2(-rumbo.x, -rumbo.z)
+		dragon.rotation.y = lerp_angle(dragon.rotation.y, atan2(-rumbo.x, -rumbo.z), clampf(delta * 3.0, 0.0, 1.0))
 		var reloj = float(dragon.get_meta("reloj_ataque", 0.0)) - delta
 		if distancia_horizontal < 3.6 and dragon.global_position.y < 5.0 and reloj <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
 			vida = maxf(0.0, vida - float(dragon.get_meta("ataque", 12)))
