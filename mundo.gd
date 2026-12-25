@@ -4089,24 +4089,50 @@ func tramo_brazo_v48(padre: Node3D, centro: Vector3, largo: float, radio_frente:
 	visual.position = centro
 	visual.rotation.x = -PI / 2.0
 
+# V60: manga continua con perfil variable; conserva manos y articulacion existentes.
 func crear_brazo_v48(padre: Node3D, palma: Node3D, derecha: bool):
 	var tela = Color("#40566c")
 	var borde = Color("#293b50")
 	var costura = Color("#71899a")
-	# V59: manga con volumen anatomico, hombro redondeado y antebrazo afinado.
-	# Las piezas elipsoidales se solapan suavemente para evitar el aspecto de tubo.
-	esfera(padre, Vector3(0, 0.005, 0.115), Vector3(0.225, 0.175, 0.175), tela)
-	esfera(padre, Vector3(0, -0.012, 0.045), Vector3(0.178, 0.148, 0.205), tela)
-	esfera(padre, Vector3(0, -0.025, -0.035), Vector3(0.158, 0.132, 0.145), tela.darkened(0.035))
-	esfera(padre, Vector3(0, -0.025, -0.112), Vector3(0.137, 0.119, 0.19), tela)
-	# Puno reforzado, ligeramente mas ancho que la muñeca.
-	esfera(padre, Vector3(0, -0.028, -0.195), Vector3(0.151, 0.126, 0.075), borde)
-	esfera(padre, Vector3(0, 0.047, -0.195), Vector3(0.115, 0.012, 0.052), costura)
-	# Costura exterior y pequenos pliegues para dar lectura de tela.
+	var perfiles = [
+		Vector4(0.19, 0.19, 0.145, 0.005),
+		Vector4(0.13, 0.205, 0.16, 0.002),
+		Vector4(0.065, 0.18, 0.145, -0.008),
+		Vector4(0.005, 0.15, 0.13, -0.02),
+		Vector4(-0.055, 0.155, 0.13, -0.025),
+		Vector4(-0.12, 0.14, 0.12, -0.025),
+		Vector4(-0.19, 0.115, 0.10, -0.025)
+	]
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lados = 16
+	for i in range(perfiles.size() - 1):
+		var p: Vector4 = perfiles[i]
+		var q: Vector4 = perfiles[i + 1]
+		for j in range(lados):
+			var a = TAU * float(j) / lados
+			var b = TAU * float(j + 1) / lados
+			for v in [[p,a],[q,a],[p,b],[p,b],[q,a],[q,b]]:
+				var k: Vector4 = v[0]
+				var ang: float = v[1]
+				var normal = Vector3(cos(ang), sin(ang), 0).normalized()
+				st.set_normal(normal)
+				st.set_uv(Vector2(ang / TAU, (0.19 - k.x) / 0.38))
+				st.add_vertex(Vector3(cos(ang) * k.y, k.w + sin(ang) * k.z, k.x))
+	var manga = MeshInstance3D.new()
+	manga.mesh = st.commit()
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = tela
+	mat.roughness = 0.92
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	manga.material_override = mat
+	manga.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(manga)
+	# Puño, costuras y pliegues pequeños.
+	esfera(padre, Vector3(0, -0.025, -0.19), Vector3(0.25, 0.21, 0.065), borde)
 	var lado = 1.0 if derecha else -1.0
-	esfera(padre, Vector3(lado * 0.092, -0.005, 0.045), Vector3(0.018, 0.072, 0.16), Color("#506b81"))
-	esfera(padre, Vector3(lado * 0.105, -0.018, -0.105), Vector3(0.012, 0.066, 0.105), Color("#506b81"))
-	esfera(padre, Vector3(0, -0.105, -0.045), Vector3(0.095, 0.012, 0.045), Color("#354c62"))
+	esfera(padre, Vector3(lado * 0.145, 0.015, 0.055), Vector3(0.018, 0.045, 0.17), Color("#506b81"))
+	esfera(padre, Vector3(0, 0.071, -0.19), Vector3(0.16, 0.012, 0.035), costura)
 	crear_mano_detallada(palma, derecha)
 
 func crear_dedo_articulado(padre: Node3D, posicion: Vector3,
