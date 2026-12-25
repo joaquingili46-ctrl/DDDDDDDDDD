@@ -5976,7 +5976,9 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	# V55: fauna externa; las colisiones y la IA siguen siendo las originales.
 	var modelos = {"Vaca":"Cow.glb", "Ciervo":"Deer.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb", "Alce":"Stag.glb", "Ave":"Pigeon.glb"}
 	var medidas = {"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.3,2.0,2.2), "Zorro":Vector3(0.8,1.0,1.8), "Conejo":Vector3(0.65,0.75,0.9), "Alce":Vector3(1.8,2.6,2.7), "Ave":Vector3(0.65,0.7,0.9)}
-	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
+	# La vaca usa por ahora el modelo procedural: el eje frontal de Cow.glb
+	# no coincide con el eje que controla look_at() y provoca que corra en reversa.
+	if tipo != "Vaca" and modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
 		# El modelo visual conserva su orientación original; el nodo raíz
 		# controla el giro según la dirección real de movimiento.
 		var col_externa = CollisionShape3D.new()
