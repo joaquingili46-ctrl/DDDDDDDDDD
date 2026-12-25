@@ -1931,7 +1931,7 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	add_child(dragon)
 
 	# V55: dragón externo con la misma IA, vuelo y colisión.
-	if poner_modelo_v55(dragon, "Dragon.glb", Vector3(5.5, 3.4, 5.8)):
+	if poner_modelo_v55(dragon, "DragonRealista.glb", Vector3(5.5, 3.4, 5.8)) or poner_modelo_v55(dragon, "Dragon.glb", Vector3(5.5, 3.4, 5.8)):
 		var col_modelo = CollisionShape3D.new()
 		var forma_modelo = SphereShape3D.new()
 		forma_modelo.radius = 1.30
