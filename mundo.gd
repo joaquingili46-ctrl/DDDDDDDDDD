@@ -6028,19 +6028,21 @@ func crear_lobo_modelo_externo_v54(animal: StaticBody3D) -> bool:
 
 	var pivote_modelo = Node3D.new()
 	pivote_modelo.name = "Lobo_GLb_Externo"
-	pivote_modelo.scale = Vector3.ONE * 0.86
-	# Los modelos glTF suelen traer el frente orientado al eje Z positivo.
+	# Ajuste no uniforme: el modelo original es muy angosto y su malla empieza en Y=0.358.
+	pivote_modelo.scale = Vector3(1.45, 1.05, 0.88)
+	pivote_modelo.position.y = -0.376
+	# El hocico apunta a +Z en el GLB; el juego orienta los animales hacia -Z.
 	pivote_modelo.rotation.y = PI
 	animal.add_child(pivote_modelo)
 	pivote_modelo.add_child(instancia_modelo)
 
-	# El lobo conserva su IA y colisión; solo cambia la representación visual.
+	# El lobo conserva su IA y una colisión aproximada que cubre el cuerpo.
 	animal.set_meta("modelo_externo_v54", pivote_modelo)
 	var colision = CollisionShape3D.new()
 	var forma = BoxShape3D.new()
-	forma.size = Vector3(0.72, 0.78, 1.58)
+	forma.size = Vector3(0.68, 0.96, 1.62)
 	colision.shape = forma
-	colision.position.y = 0.40
+	colision.position.y = 0.49
 	animal.add_child(colision)
 
 	animales.append(animal)
