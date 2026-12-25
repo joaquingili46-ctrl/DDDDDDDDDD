@@ -5019,6 +5019,9 @@ func recolectar():
 		if direccion_escape.length_squared() < 0.01:
 			direccion_escape = Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0))
 		obj.set_meta("rumbo", direccion_escape.normalized())
+		# La vaca empieza a mirar hacia la salida desde el mismo instante del golpe.
+		if str(obj.get_meta("tipo_animal", "")) == "Vaca":
+			obj.set_meta("direccion_suave_v56", direccion_escape.normalized())
 		obj.set_meta("huir_restante", 3.5)
 	# Reacción corta del recurso al impacto para que el golpe tenga respuesta inmediata.
 	if hp > 0:
@@ -6996,11 +6999,15 @@ func _physics_process(delta):
 
 			var direccion_actual: Vector3 = animal.get_meta("direccion_suave_v56", rumbo)
 			if rumbo.length_squared() > 0.01:
-				var mezcla = 1.0 - exp(-delta_ia * 3.2)
-				direccion_actual = direccion_actual.lerp(rumbo, mezcla)
-				if direccion_actual.length_squared() < 0.001:
-					direccion_actual = rumbo
-				direccion_actual = direccion_actual.normalized()
+				if tipo_animal == "Vaca" and huir_restante > 0.0:
+					# Durante la huida, orientación y desplazamiento usan exactamente el mismo vector.
+					direccion_actual = rumbo.normalized()
+				else:
+					var mezcla = 1.0 - exp(-delta_ia * 3.2)
+					direccion_actual = direccion_actual.lerp(rumbo, mezcla)
+					if direccion_actual.length_squared() < 0.001:
+						direccion_actual = rumbo
+					direccion_actual = direccion_actual.normalized()
 				var destino_animal = animal.global_position + direccion_actual
 				animal.look_at(Vector3(destino_animal.x, animal.global_position.y, destino_animal.z), Vector3.UP)
 			animal.set_meta("direccion_suave_v56", direccion_actual)
