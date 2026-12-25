@@ -7102,8 +7102,8 @@ func _physics_process(delta):
 					if direccion_actual.length_squared() < 0.001:
 						direccion_actual = deseada
 					var angulo = direccion_actual.signed_angle_to(deseada, Vector3.UP)
-					var paso = clampf(angulo, -delta_ia * 5.0, delta_ia * 5.0)
-					direccion_actual = direccion_actual.rotated(Vector3.UP, paso).normalized()
+					var giro_fauna_v64 = clampf(angulo, -delta_ia * 5.0, delta_ia * 5.0)
+					direccion_actual = direccion_actual.rotated(Vector3.UP, giro_fauna_v64).normalized()
 					# Mientras gira, reduce el avance para no patinar de costado.
 					velocidad_actual *= clampf(1.0 - abs(angulo) / PI, 0.0, 1.0)
 				var destino_animal = animal.global_position + direccion_actual
