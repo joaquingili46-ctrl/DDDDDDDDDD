@@ -6921,11 +6921,22 @@ func _physics_process(delta):
 				velocidad_animal *= 0.28
 			animal.set_meta("rumbo", rumbo)
 			animal.set_meta("cambio_rumbo", cambio)
-			if rumbo.length() > 0.05:
-				var destino_animal = animal.global_position + rumbo
+			# V56: acelerar y girar gradualmente para evitar cambios bruscos.
+			var velocidad_actual = float(animal.get_meta("velocidad_suave_v56", 0.0))
+			velocidad_actual = move_toward(velocidad_actual, velocidad_animal, delta_ia * 2.8)
+			animal.set_meta("velocidad_suave_v56", velocidad_actual)
+			var direccion_actual: Vector3 = animal.get_meta("direccion_suave_v56", rumbo)
+			if rumbo.length_squared() > 0.01:
+				var mezcla = 1.0 - exp(-delta_ia * 3.2)
+				direccion_actual = direccion_actual.lerp(rumbo, mezcla)
+				if direccion_actual.length_squared() < 0.001:
+					direccion_actual = rumbo
+				direccion_actual = direccion_actual.normalized()
+				var destino_animal = animal.global_position + direccion_actual
 				animal.look_at(Vector3(destino_animal.x, animal.global_position.y, destino_animal.z), Vector3.UP)
-			animal.position += rumbo * velocidad_animal * delta_ia
-			var fase = float(animal.get_meta("fase_movimiento", 0.0)) + delta_ia * (9.0 if distancia < 8.0 else 3.0)
+			animal.set_meta("direccion_suave_v56", direccion_actual)
+			animal.position += direccion_actual * velocidad_actual * delta_ia
+			var fase = float(animal.get_meta("fase_movimiento", 0.0)) + delta_ia * clampf(velocidad_actual * 2.6, 0.4, 12.0)
 			animal.set_meta("fase_movimiento", fase)
 			var patas_moviles: Array = animal.get_meta("patas_v53", [])
 			for pata_i in range(patas_moviles.size()):
