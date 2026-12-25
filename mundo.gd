@@ -7231,6 +7231,7 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 
 	var superficie = SurfaceTool.new()
 	superficie.begin(Mesh.PRIMITIVE_TRIANGLES)
+	superficie.set_smooth_group(0)
 	var colision_st = SurfaceTool.new()
 	colision_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var pasos = 34
@@ -7243,7 +7244,7 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 			var b = Vector3(x + paso, altura_colina_v39(x + paso, z, radio, alto) + 0.035, z)
 			var c = Vector3(x, altura_colina_v39(x, z + paso, radio, alto) + 0.035, z + paso)
 			var d = Vector3(x + paso, altura_colina_v39(x + paso, z + paso, radio, alto) + 0.035, z + paso)
-			for vertice in [a, c, b, b, c, d]:
+			for vertice in [a, b, c, b, d, c]:
 				superficie.add_vertex(vertice)
 				colision_st.add_vertex(vertice)
 
