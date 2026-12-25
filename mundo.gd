@@ -5909,11 +5909,16 @@ func poner_modelo_v55(padre: Node3D, archivo: String, tamano: Vector3) -> bool:
 	pivote.name = "ModeloExternoV55"
 	padre.add_child(pivote)
 	pivote.add_child(modelo)
-	var mallas = modelo.find_children("*", "MeshInstance3D", true, false)
+	# Godot find_children() no incluye el nodo raíz. Algunos GLB, como
+	# ciertos modelos de un solo objeto, tienen la malla directamente en la raíz.
+	var mallas: Array[MeshInstance3D] = []
+	if modelo is MeshInstance3D:
+		mallas.append(modelo as MeshInstance3D)
+	for nodo in modelo.find_children("*", "MeshInstance3D", true, false):
+		mallas.append(nodo as MeshInstance3D)
 	var limites = AABB()
 	var primero = true
-	for nodo in mallas:
-		var m = nodo as MeshInstance3D
+	for m in mallas:
 		if m.mesh == null:
 			continue
 		var caja_local: AABB = pivote.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
