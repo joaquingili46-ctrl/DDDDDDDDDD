@@ -1566,6 +1566,9 @@ func crear_cielo_detallado():
 		var x = randf_range(-1200, 1200)
 		var z = randf_range(-1200, 1200)
 		nube.position = Vector3(x, randf_range(34, 49), z)
+		nube.set_meta("origen_nube_v62", nube.position)
+		nube.set_meta("fase_nube_v62", float(i) * 1.7)
+		nube.scale = Vector3(randf_range(1.3, 2.4), randf_range(0.7, 1.1), randf_range(1.1, 1.8))
 		var tono = Color("#ffffff") if randf() > 0.25 else Color("#dce8f1")
 		for j in range(5):
 			var escala = randf_range(3.0, 5.5)
@@ -4422,7 +4425,7 @@ func crear_jugador():
 	mano_izq_ref.position = Vector3(0, -0.015, -0.18)
 	crear_brazo_v48(brazo_izq_ref, mano_izq_ref, false)
 	# V61: brazos y manos mas pequenos en primera persona, sin alterar la animacion.
-	brazo_izq_ref.scale = Vector3.ONE * 0.72
+	brazo_izq_ref.scale = Vector3.ONE * 0.58
 	mano_izq_ref.scale = Vector3.ONE * 0.90
 
 	brazo_der_ref = Node3D.new()
@@ -4433,7 +4436,7 @@ func crear_jugador():
 	mano_der_ref.position = Vector3(0, -0.015, -0.18)
 	crear_brazo_v48(brazo_der_ref, mano_der_ref, true)
 	# V61: brazos y manos mas pequenos en primera persona, sin alterar la animacion.
-	brazo_der_ref.scale = Vector3.ONE * 0.72
+	brazo_der_ref.scale = Vector3.ONE * 0.58
 	mano_der_ref.scale = Vector3.ONE * 0.90
 
 	# Cuerpo unido al jugador, NO a la cámara. En primera persona nunca
@@ -6743,6 +6746,12 @@ func _physics_process(delta):
 	if terminado:
 		return
 
+	# V62: deriva lenta de las nubes, sin crear nodos adicionales.
+	for nube in nubes:
+		if is_instance_valid(nube) and nube.has_meta("origen_nube_v62"):
+			var origen: Vector3 = nube.get_meta("origen_nube_v62")
+			var fase_nube = float(nube.get_meta("fase_nube_v62"))
+			nube.position.x = origen.x + sin(Time.get_ticks_msec() * 0.000025 + fase_nube) * 35.0
 	actualizar_dragones(delta)
 	actualizar_tiburones(delta)
 	actualizar_magia(delta)
