@@ -2437,30 +2437,7 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		# No borrar la montaña visual si la colision falla; dejar aviso para corregirla.
 		push_warning("La montana se ve, pero Godot no pudo crear su colision.")
 
-	var modelos = modelos_montana_v75()
-	if modelos.is_empty():
-		push_warning("No se encontraron rocas en assets/models/Naturaleza")
-	else:
-		var rng = RandomNumberGenerator.new()
-		rng.seed = int(absf(pos.x * 173.0 + pos.z * 97.0)) + 85
-		var inicio = rng.randi_range(0, modelos.size() - 1)
-		for i in range(12):
-			var angulo = TAU * float(i) / 12.0 + rng.randf_range(-0.12, 0.12)
-			var distancia = rng.randf_range(0.72, 0.95)
-			var x = cos(angulo) * ancho * distancia
-			var z = sin(angulo) * ancho * distancia
-			var y = altura_montana_v73(x, z, ancho, alto, fase)
-			var soporte = Node3D.new()
-			montana.add_child(soporte)
-			soporte.position = Vector3(x, y - alto * 0.32, z)
-			soporte.rotation.y = rng.randf_range(0.0, TAU)
-			var cuerpo = StaticBody3D.new()
-			cuerpo.set_meta("ef_no_desactivar_colision", true)
-			soporte.add_child(cuerpo)
-			var archivo = modelos[(inicio + i) % modelos.size()]
-			var medida = Vector3(ancho * rng.randf_range(0.32, 0.56), alto * rng.randf_range(0.30, 0.43), ancho * rng.randf_range(0.26, 0.43))
-			colocar_modelo_natural_v69(cuerpo, archivo, Vector3.ZERO, medida, true)
-
+	# V86: no agregar rocas GLB encima del relieve principal; evita la doble montaña.
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
