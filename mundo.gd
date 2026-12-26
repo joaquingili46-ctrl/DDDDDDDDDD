@@ -2416,61 +2416,77 @@ func material_montana_v91() -> Material:
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	print("ECLIPSE MONTAÑAS V97: variedad y pendientes mejoradas")
-	print("V97: crear_montana en posición ", pos)
+	print("ECLIPSE MONTAÑAS V98: variedad ampliada")
+	print("V98: creando montaña en ", pos)
 
-	# Alternar acantilados completos con siluetas y colores distintos.
-	var variantes_montana_v97 = [
+	# Diez modelos descargados distintos: acantilados, basalto y formaciones rocosas.
+	# Se recorren en orden para que las seis montañas del mapa no repitan el mismo modelo.
+	var variantes_montana_v98 = [
 		"granite-cliff-end-slope.glb",
 		"basalt-column-cliff.glb",
 		"sandstone-cliff-wall.glb",
-		"sea-cliff.glb"
+		"sea-cliff.glb",
+		"Rock_Cliff_A.glb",
+		"Rock_Cliff_Chunk_01.glb",
+		"Rock_Formation_Balanced_01.glb",
+		"granite-cliff-inner-corner.glb",
+		"granite-cliff-outer-corner.glb",
+		"granite-cliff-overhang.glb"
 	]
-	var indice_variante = contador_montanas_v97 % variantes_montana_v97.size()
-	var nombre_modelo = variantes_montana_v97[indice_variante]
+
+	var indice_inicio = contador_montanas_v97 % variantes_montana_v98.size()
 	contador_montanas_v97 += 1
 
-	var ruta_modelo = buscar_modelo_montana_v97(nombre_modelo)
-	if ruta_modelo == "":
-		push_warning("V97: no se encontró " + nombre_modelo + "; se usará el acantilado de granito.")
-		ruta_modelo = buscar_modelo_montana_v97("granite-cliff-end-slope.glb")
-
-	if ruta_modelo == "" or not ResourceLoader.exists(ruta_modelo):
-		push_error("V97 ERROR: no se encontró un modelo de montaña válido. Modelo solicitado: " + nombre_modelo)
-		return
-
-	print("V97 MODELO ELEGIDO: ", ruta_modelo)
-
-	var raiz = StaticBody3D.new()
-	raiz.name = "Montana_V97_" + nombre_modelo.get_basename().replace("-", "_")
-	raiz.position = pos
-	raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice_variante) * 0.61, TAU)
-	raiz.collision_layer = 1
-	raiz.collision_mask = 1
-	raiz.set_meta("ef_no_desactivar_colision", true)
-	add_child(raiz)
-
 	var tamano = Vector3(ancho * 2.0, alto * 1.95, ancho * 1.8)
-	var cargada = colocar_modelo_natural_v69(
-		raiz,
-		ruta_modelo,
-		Vector3(0.0, -0.8, 0.0),
-		tamano,
-		true,
-		true,
-		true
-	)
-	print("V97 RESULTADO: colocar_modelo_natural_v69 = ", cargada)
-	if not cargada:
-		push_error("V97 ERROR: Godot encontró el GLB pero no pudo extraer una malla válida: " + ruta_modelo)
-		raiz.queue_free()
+	var raiz: StaticBody3D = null
+	var nombre_modelo = ""
+	var ruta_modelo = ""
+
+	# Si un modelo no está importado o no tiene una malla utilizable,
+	# se prueba el siguiente de la lista en lugar de repetir siempre el granito.
+	for intento in range(variantes_montana_v98.size()):
+		var indice = (indice_inicio + intento) % variantes_montana_v98.size()
+		var nombre_candidato = variantes_montana_v98[indice]
+		var ruta_candidata = buscar_modelo_montana_v97(nombre_candidato)
+		if ruta_candidata == "" or not ResourceLoader.exists(ruta_candidata):
+			print("V98: modelo no disponible, se salta: ", nombre_candidato)
+			continue
+
+		var candidata = StaticBody3D.new()
+		candidata.name = "Montana_V98_" + nombre_candidato.get_basename().replace("-", "_")
+		candidata.position = pos
+		candidata.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice) * 0.61, TAU)
+		candidata.collision_layer = 1
+		candidata.collision_mask = 1
+		candidata.set_meta("ef_no_desactivar_colision", true)
+		add_child(candidata)
+
+		var se_cargo = colocar_modelo_natural_v69(
+			candidata,
+			ruta_candidata,
+			Vector3(0.0, -0.8, 0.0),
+			tamano,
+			true,
+			true,
+			true
+		)
+
+		if se_cargo:
+			raiz = candidata
+			nombre_modelo = nombre_candidato
+			ruta_modelo = ruta_candidata
+			break
+
+		push_warning("V98: el modelo no produjo una malla válida; se prueba otro: " + nombre_candidato)
+		candidata.queue_free()
+
+	if raiz == null:
+		push_error("V98 ERROR: no se pudo cargar ninguno de los modelos de montaña disponibles en assets.")
 		return
 
 	objetos_mapa.append(pos)
-	# No ocultar montañas por distancia.
-	print("Montaña V97 cargada: ", nombre_modelo, " en ", pos, " tamaño ", tamano)
-
-
+	# Se mantienen las colisiones reales y el culling desactivado para estas montañas.
+	print("V98 MONTAÑA ELEGIDA: ", nombre_modelo, " | ruta=", ruta_modelo, " | posición=", pos, " | tamaño=", tamano)
 
 func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
