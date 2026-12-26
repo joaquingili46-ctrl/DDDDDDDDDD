@@ -2404,11 +2404,14 @@ func material_montana_v91() -> Material:
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	print("ECLIPSE MONTAÑAS V94: sin culling")
+	print("ECLIPSE MONTAÑAS V95: diagnóstico de GLB")
+	print("V95: crear_montana en posición ", pos)
 	# V92: una sola malla de acantilado de alta densidad, sin piedras separadas.
 	var ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/granite-cliff-end-slope.glb"
-	if not ResourceLoader.exists(ruta_modelo):
-		push_error("No se encuentra la montaña de granito: " + ruta_modelo)
+	var existe_modelo_v95 = ResourceLoader.exists(ruta_modelo)
+	print("V95 RUTA: ", ruta_modelo, " | existe=", existe_modelo_v95)
+	if not existe_modelo_v95:
+		push_error("V95 ERROR: Godot no encuentra el archivo de montaña: " + ruta_modelo)
 		return
 
 	var raiz = StaticBody3D.new()
@@ -2430,8 +2433,9 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		true,
 		true
 	)
+	print("V95 RESULTADO: colocar_modelo_natural_v69 = ", cargada)
 	if not cargada:
-		push_error("No se pudo cargar la malla completa de granito: " + ruta_modelo)
+		push_error("V95 ERROR: Godot encontró el GLB pero no pudo extraer una malla válida: " + ruta_modelo)
 		raiz.queue_free()
 		return
 
@@ -8044,13 +8048,23 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 	var ruta = archivo
 	if not ruta.begins_with("res://"):
 		ruta = "res://assets/models/Naturaleza/" + ruta
+	var diagnosticar_granito_v95 = ruta.ends_with("granite-cliff-end-slope.glb")
 	if not ResourceLoader.exists(ruta):
+		if diagnosticar_granito_v95:
+			push_error("V95 HELPER: ResourceLoader.exists = false para " + ruta)
 		return false
 	var escena = load(ruta) as PackedScene
 	if escena == null:
+		if diagnosticar_granito_v95:
+			push_error("V95 HELPER: load() no devolvió PackedScene para " + ruta)
 		return false
-	var modelo = escena.instantiate() as Node3D
+	var instancia = escena.instantiate()
+	var modelo = instancia as Node3D
 	if modelo == null:
+		if diagnosticar_granito_v95:
+			push_error("V95 HELPER: la escena no tiene raíz Node3D para " + ruta)
+		if instancia != null:
+			instancia.free()
 		return false
 	var pivote = Node3D.new()
 	padre.add_child(pivote)
@@ -8075,8 +8089,12 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 			caja = caja_local
 			tiene_caja = true
 	if not tiene_caja or caja.size.x < 0.001 or caja.size.y < 0.001 or caja.size.z < 0.001:
+		if diagnosticar_granito_v95:
+			push_error("V95 HELPER: no encontró mallas con dimensiones válidas. MeshInstance3D detectadas: " + str(mallas.size()))
 		pivote.queue_free()
 		return false
+	if diagnosticar_granito_v95:
+		print("V95 HELPER: GLB válido; mallas=", mallas.size(), " dimensiones=", caja.size)
 
 	var escala: Vector3
 	if mantener_proporcion:
