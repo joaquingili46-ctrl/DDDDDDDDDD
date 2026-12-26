@@ -2419,7 +2419,7 @@ func material_montana_v91() -> Material:
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
 	print("ECLIPSE MONTAÑAS V100: sin duplicados visuales")
-	print("V99: creando montaña en ", pos)
+	print("V100: creando montaña sin copias visuales en ", pos)
 
 	# Diez modelos descargados distintos: acantilados, basalto y formaciones rocosas.
 	# Se recorren en orden para que las seis montañas del mapa no repitan el mismo modelo.
