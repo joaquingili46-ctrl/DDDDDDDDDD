@@ -2365,47 +2365,77 @@ func material_montana_v76() -> Material:
 	return material_montana_cache_v76
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	# V80: si los modelos importados están disponibles, usar uno como montaña completa.
-	# No dibujar la montaña procedural debajo ni colocar 12 rocas encima.
-	var modelos = modelos_montana_v75()
-	var nombre_principal = "Rock_Cliff_Chunk_01.glb"
-	if pos.x < 0.0:
-		nombre_principal = "Rock_Formation_Balanced_01.glb"
-	var ruta_principal = ""
-	for ruta in modelos:
-		if ruta.get_file().to_lower() == nombre_principal.to_lower():
-			ruta_principal = ruta
-			break
-	# Alternativas por si falta el modelo principal del pack.
-	if ruta_principal == "":
-		for ruta in modelos:
-			var nombre = ruta.get_file().to_lower()
-			if ("cliff" in nombre or "formation" in nombre) and not ("ledge" in nombre or "corner" in nombre or "overhang" in nombre):
-				ruta_principal = ruta
-				break
+	# V81: usar el acantilado del pack con sus materiales originales.
+	# Se conserva la proporción del modelo para evitar deformaciones.
+	var ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff.glb"
+	if not ResourceLoader.exists(ruta_modelo):
+		ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/granite-cliff-end-slope.glb"
+	if ResourceLoader.exists(ruta_modelo):
+		var escena = load(ruta_modelo) as PackedScene
+		if escena != null:
+			var modelo = escena.instantiate() as Node3D
+			if modelo != null:
+				var raiz = StaticBody3D.new()
+				raiz.name = "Montana_Texturizada_V81"
+				raiz.position = pos
+				raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
+				raiz.set_meta("ef_no_desactivar_colision", true)
+				add_child(raiz)
+				var pivote = Node3D.new()
+				raiz.add_child(pivote)
+				pivote.add_child(modelo)
+				pivote.force_update_transform()
+				modelo.force_update_transform()
+				var mallas: Array[Node] = modelo.find_children("*", "MeshInstance3D", true, false)
+				if modelo is MeshInstance3D:
+					mallas.append(modelo)
+				var caja = AABB()
+				var tiene_caja = false
+				for nodo in mallas:
+					var malla = nodo as MeshInstance3D
+					if malla == null or malla.mesh == null:
+						continue
+					var caja_local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
+					if tiene_caja:
+						caja = caja.merge(caja_local)
+					else:
+						caja = caja_local
+						tiene_caja = true
+				if tiene_caja and caja.size.y > 0.001:
+					var escala_uniforme = (alto * 1.95) / caja.size.y
+					pivote.scale = Vector3.ONE * escala_uniforme
+					pivote.position = Vector3(
+						-caja.get_center().x * escala_uniforme,
+						-0.8 - caja.position.y * escala_uniforme,
+						-caja.get_center().z * escala_uniforme
+					)
+					pivote.force_update_transform()
+					modelo.force_update_transform()
+					for nodo in mallas:
+						var malla = nodo as MeshInstance3D
+						if malla == null or malla.mesh == null:
+							continue
+						var caras = malla.mesh.get_faces()
+						if caras.size() < 3:
+							continue
+						var vertices = PackedVector3Array()
+						var transformacion = raiz.global_transform.affine_inverse() * malla.global_transform
+						for vertice in caras:
+							vertices.append(transformacion * vertice)
+						var forma = ConcavePolygonShape3D.new()
+						forma.set_faces(vertices)
+						forma.backface_collision = true
+						var colision = CollisionShape3D.new()
+						colision.shape = forma
+						raiz.add_child(colision)
+					objetos_mapa.append(pos)
+					registrar_culling_visual(raiz, 300.0)
+					return
+				raiz.queue_free()
 
-	if ruta_principal != "":
-		var montana_modelo = StaticBody3D.new()
-		montana_modelo.name = "Montana_Modelo_Importado_V80"
-		montana_modelo.position = pos
-		montana_modelo.set_meta("ef_no_desactivar_colision", true)
-		add_child(montana_modelo)
-		var cargada = colocar_modelo_natural_v69(
-			montana_modelo,
-			ruta_principal,
-			Vector3(0.0, -0.8, 0.0),
-			Vector3(ancho * 2.0, alto * 1.95, ancho * 1.8),
-			true
-		)
-		if cargada:
-			objetos_mapa.append(pos)
-			registrar_culling_visual(montana_modelo, 300.0)
-			return
-		montana_modelo.queue_free()
-
-	# Respaldo: conservar el relieve anterior solamente si no se pudo cargar ningún modelo.
+	# Respaldo si el modelo texturizado no está disponible o no contiene mallas válidas.
 	var montana = StaticBody3D.new()
-	montana.name = "Montana_Procedural_Respaldo_V80"
+	montana.name = "Montana_Procedural_Respaldo_V81"
 	montana.position = pos
 	montana.set_meta("ef_no_desactivar_colision", true)
 	add_child(montana)
@@ -2449,8 +2479,6 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		forma.backface_collision = true
 	col.shape = forma
 	montana.add_child(col)
-	if modelos.is_empty():
-		push_warning("No se encontraron modelos de roca o acantilado en assets/models/Naturaleza")
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
