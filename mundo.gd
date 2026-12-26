@@ -2296,8 +2296,6 @@ func desmontar_dragon():
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	if crear_montana_natural_v69(pos, ancho, alto):
-		return
 	var montana = StaticBody3D.new()
 	montana.position = pos
 	montana.set_meta("ef_no_desactivar_colision", true)
@@ -2356,6 +2354,11 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	col.position.y = alto * 0.78
 	col.scale = Vector3(ancho, alto * 1.34, ancho)
 	montana.add_child(col)
+	# V70: acantilados naturales en la base, sin el bloque gigante superior.
+	for i in range(3):
+		var angulo = TAU * float(i) / 3.0 + 0.4
+		var base = Vector3(cos(angulo) * ancho * 0.72, -0.7, sin(angulo) * ancho * 0.72)
+		colocar_modelo_natural_v69(montana, "granite-cliff-ledge.glb", base, Vector3(ancho * 0.65, alto * 0.52, ancho * 0.55))
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
