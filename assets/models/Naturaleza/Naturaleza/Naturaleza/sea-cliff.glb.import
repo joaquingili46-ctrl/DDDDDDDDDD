@@ -8,7 +8,7 @@ path="res://.godot/imported/sea-cliff.glb-a7a0691c60bcad3fc02cb93a000d7f0c.scn"
 
 [deps]
 
-source_file="res://assets/models/Naturaleza/sea-cliff.glb"
+source_file="res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff.glb"
 dest_files=["res://.godot/imported/sea-cliff.glb-a7a0691c60bcad3fc02cb93a000d7f0c.scn"]
 
 [params]
