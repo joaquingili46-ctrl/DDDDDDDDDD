@@ -3375,7 +3375,8 @@ func esta_en_mar(pos: Vector3) -> bool:
 	return true
 
 
-func punto_en_agua_con_margen_colision_v117(pos: Vector3, margen: float = 0.15) -> bool:
+func punto_en_agua_con_margen_colision_v117(pos: Vector3, margen: float = -1.5) -> bool:
+	# V117: se quita la colisión solo en el interior claro del agua; la orilla conserva apoyo.
 	if esta_en_zona_tierra_segura(pos):
 		return false
 	for zona_v117 in zonas_lago:
@@ -3423,7 +3424,7 @@ func crear_colision_terreno_sin_lagos_v117():
 			var es_tierra_v117 = false
 			if columna_v117 < celdas_v117:
 				var x_centro_v117 = borde_x_v117 + paso_v117 * 0.5
-				es_tierra_v117 = not punto_en_agua_con_margen_colision_v117(Vector3(x_centro_v117, 0.0, z_v117), 0.15)
+				es_tierra_v117 = not punto_en_agua_con_margen_colision_v117(Vector3(x_centro_v117, 0.0, z_v117), -1.5)
 			if es_tierra_v117 and not dentro_tramo_v117:
 				inicio_tramo_v117 = borde_x_v117
 				dentro_tramo_v117 = true
