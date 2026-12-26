@@ -2365,25 +2365,24 @@ func material_montana_v76() -> Material:
 	return material_montana_cache_v76
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	# V89: montaña GLB completa; corregir caras invisibles sin alterar texturas.
-	# No combinarla con rocas aleatorias ni con una montaña procedural visible.
-	var ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff.glb"
-	if not ResourceLoader.exists(ruta_modelo):
-		push_error("No se encuentra sea-cliff.glb en: " + ruta_modelo)
-		return
-
-	var escena = load(ruta_modelo) as PackedScene
-	if escena == null:
-		push_error("Godot no pudo cargar sea-cliff.glb como PackedScene.")
-		return
-
-	var modelo = escena.instantiate() as Node3D
-	if modelo == null:
-		push_error("sea-cliff.glb no contiene un nodo 3D.")
+	# V90: usar una formacion rocosa completa del paquete, no el acantilado abierto.
+	var modelos = modelos_montana_v75()
+	var ruta_modelo = ""
+	for archivo in modelos:
+		if archivo.get_file().to_lower() == "rock_formation_balanced_01.glb":
+			ruta_modelo = archivo
+			break
+	if ruta_modelo == "":
+		for archivo in modelos:
+			if archivo.get_file().to_lower() == "rock_cliff_chunk_01.glb":
+				ruta_modelo = archivo
+				break
+	if ruta_modelo == "":
+		push_error("No se encontró Rock_Formation_Balanced_01.glb ni Rock_Cliff_Chunk_01.glb en assets/models/Naturaleza.")
 		return
 
 	var raiz = StaticBody3D.new()
-	raiz.name = "Montana_SeaCliff_V88"
+	raiz.name = "Montana_Formacion_Rocosa_V90"
 	raiz.position = pos
 	raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
 	raiz.collision_layer = 1
@@ -2391,79 +2390,21 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	raiz.set_meta("ef_no_desactivar_colision", true)
 	add_child(raiz)
 
-	var pivote = Node3D.new()
-	raiz.add_child(pivote)
-	pivote.add_child(modelo)
-	pivote.force_update_transform()
-	modelo.force_update_transform()
-
-	var mallas: Array[Node] = modelo.find_children("*", "MeshInstance3D", true, false)
-	if modelo is MeshInstance3D:
-		mallas.append(modelo)
-
-	var caja = AABB()
-	var tiene_caja = false
-	for nodo in mallas:
-		var malla = nodo as MeshInstance3D
-		if malla == null or malla.mesh == null:
-			continue
-		malla.visible = true
-		# V89: conservar los materiales originales pero dibujar ambas caras.
-		# Algunos sectores del GLB tienen normales hacia el interior y con
-		# el descarte de caras traseras parecían desaparecer.
-		for superficie in range(malla.mesh.get_surface_count()):
-			var material_original = malla.get_active_material(superficie)
-			if material_original is BaseMaterial3D:
-				var material_doble_cara = material_original.duplicate() as BaseMaterial3D
-				material_doble_cara.cull_mode = BaseMaterial3D.CULL_DISABLED
-				malla.set_surface_override_material(superficie, material_doble_cara)
-		var caja_local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
-		if tiene_caja:
-			caja = caja.merge(caja_local)
-		else:
-			caja = caja_local
-			tiene_caja = true
-
-	if not tiene_caja or caja.size.y < 0.001:
-		push_error("sea-cliff.glb se cargo, pero no contiene mallas visibles validas.")
+	# Escala uniforme y materiales originales; no aplastar ni estirar el GLB.
+	var tamano = Vector3(ancho * 2.1, alto * 1.95, ancho * 2.0)
+	var cargada = colocar_modelo_natural_v69(
+		raiz,
+		ruta_modelo,
+		Vector3(0.0, -0.8, 0.0),
+		tamano,
+		true,
+		true,
+		true
+	)
+	if not cargada:
+		push_error("No se pudo colocar el modelo de montaña: " + ruta_modelo)
 		raiz.queue_free()
 		return
-
-	# Escala uniforme para no aplastar ni estirar la montaña.
-	var escala_uniforme = (alto * 1.95) / caja.size.y
-	pivote.scale = Vector3.ONE * escala_uniforme
-	pivote.position = Vector3(
-		-caja.get_center().x * escala_uniforme,
-		-0.8 - caja.position.y * escala_uniforme,
-		-caja.get_center().z * escala_uniforme
-	)
-	pivote.force_update_transform()
-	modelo.force_update_transform()
-
-	# Colision de malla real sobre todas las partes del modelo.
-	var total_caras = 0
-	var inversa_raiz: Transform3D = raiz.global_transform.affine_inverse()
-	for nodo in mallas:
-		var malla = nodo as MeshInstance3D
-		if malla == null or malla.mesh == null:
-			continue
-		var caras = malla.mesh.get_faces()
-		if caras.size() < 3:
-			continue
-		var transformacion: Transform3D = inversa_raiz * malla.global_transform
-		var vertices = PackedVector3Array()
-		for vertice in caras:
-			vertices.append(transformacion * vertice)
-		var forma = ConcavePolygonShape3D.new()
-		forma.set_faces(vertices)
-		forma.backface_collision = true
-		var colision = CollisionShape3D.new()
-		colision.shape = forma
-		raiz.add_child(colision)
-		total_caras += caras.size()
-
-	if total_caras == 0:
-		push_warning("sea-cliff.glb se ve, pero no se pudieron crear colisiones de malla.")
 
 	objetos_mapa.append(pos)
 	registrar_culling_visual(raiz, 300.0)
