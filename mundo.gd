@@ -2387,7 +2387,8 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var malla = st.commit()
 	var visual = MeshInstance3D.new()
 	visual.mesh = malla
-	visual.material_override = material_montana_v76()
+	# V77: la malla procedural queda solo como base de colision; no debe tapar los modelos 3D importados.
+	visual.visible = false
 	montana.add_child(visual)
 	var col = CollisionShape3D.new()
 	var forma = malla.create_trimesh_shape()
