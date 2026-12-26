@@ -465,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 106 — TEXTURAS PBR DE TERRENO Y ROCA"
+			version.text = "VERSIÓN 107 — TEXTURAS NATURALES MEJORADAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -1223,8 +1223,8 @@ func cargar_textura_terreno_v106(tipo: String, mapa: String) -> Texture2D:
 	return textura_v106
 
 
-func crear_material_suelo_texturizado_v106(doble_cara: bool = false) -> ShaderMaterial:
-	var clave_material_v106 = "suelo_texturizado_v106_doble" if doble_cara else "suelo_texturizado_v106"
+func crear_material_suelo_texturizado_v106(doble_cara: bool = false, es_montana_v107: bool = false) -> ShaderMaterial:
+	var clave_material_v106 = ("suelo_texturizado_v106_montana" if es_montana_v107 else "suelo_texturizado_v106") + ("_doble" if doble_cara else "")
 	if materiales_terreno_cache_v106.has(clave_material_v106):
 		return materiales_terreno_cache_v106[clave_material_v106] as ShaderMaterial
 
@@ -1234,14 +1234,19 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D cesped_color : source_color, repeat_enable;
 uniform sampler2D tierra_color : source_color, repeat_enable;
+uniform sampler2D roca_color : source_color, repeat_enable;
 uniform sampler2D cesped_normal : hint_normal, repeat_enable;
 uniform sampler2D tierra_normal : hint_normal, repeat_enable;
+uniform sampler2D roca_normal : hint_normal, repeat_enable;
 uniform sampler2D cesped_roughness : repeat_enable;
 uniform sampler2D tierra_roughness : repeat_enable;
 uniform sampler2D cesped_ao : repeat_enable;
 uniform sampler2D tierra_ao : repeat_enable;
 uniform bool tiene_cesped_normal = false;
 uniform bool tiene_tierra_normal = false;
+uniform bool tiene_roca_color = false;
+uniform bool tiene_roca_normal = false;
+uniform bool usar_roca_montana = false;
 uniform bool tiene_cesped_roughness = false;
 uniform bool tiene_tierra_roughness = false;
 uniform bool tiene_cesped_ao = false;
@@ -1264,14 +1269,37 @@ void vertex() {
 	posicion_mundo_v106 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	vec2 uv = posicion_mundo_v106.xz * 0.16;
-	vec3 cesped = texture(cesped_color, uv).rgb;
-	vec3 tierra = texture(tierra_color, uv * 0.92).rgb;
-	float manchas = ruido_v106(posicion_mundo_v106.xz * 0.021 + vec2(18.4, 72.1));
-	float parches_tierra = smoothstep(0.56, 0.80, manchas) * 0.38;
-	float grano = ruido_v106(posicion_mundo_v106.xz * 0.44);
+	// Dos escalas combinadas: reducen el patrón repetido sin borrar el detalle de la textura.
+	vec2 uv_macro = posicion_mundo_v106.xz * 0.102;
+	vec2 uv_detalle = posicion_mundo_v106.xz * 0.174 + vec2(13.7, 29.3);
+	float variacion_macro = smoothstep(0.18, 0.82, ruido_v106(posicion_mundo_v106.xz * 0.012 + vec2(7.3, 18.1)));
+	float mezcla_uv = 0.18 + variacion_macro * 0.30;
+	vec2 uv = mix(uv_macro, uv_detalle, mezcla_uv);
+	vec3 cesped_macro = texture(cesped_color, uv_macro).rgb;
+	vec3 cesped_detalle = texture(cesped_color, uv_detalle).rgb;
+	vec3 cesped = mix(cesped_macro, cesped_detalle, mezcla_uv);
+	vec3 tierra_macro = texture(tierra_color, uv_macro * 0.90).rgb;
+	vec3 tierra_detalle = texture(tierra_color, uv_detalle * 0.90).rgb;
+	vec3 tierra = mix(tierra_macro, tierra_detalle, mezcla_uv * 0.80);
+
+	// Manchas de tierra más amplias e irregulares, no una cuadrícula uniforme.
+	float manchas_lentas = ruido_v106(posicion_mundo_v106.xz * 0.010 + vec2(31.0, 9.0));
+	float manchas_medias = ruido_v106(posicion_mundo_v106.xz * 0.034 + vec2(4.0, 22.0));
+	float manchas = manchas_lentas * 0.68 + manchas_medias * 0.32;
+	float parches_tierra = smoothstep(0.48, 0.72, manchas) * 0.34;
+	float grano = ruido_v106(posicion_mundo_v106.xz * 0.31);
 	vec3 color = mix(cesped, tierra, parches_tierra);
-	color *= 0.94 + grano * 0.12;
+	color *= 0.92 + grano * 0.11;
+
+	// En las montañas, las zonas altas pasan gradualmente de césped a roca.
+	float mascara_roca = 0.0;
+	if (usar_roca_montana) {
+		float variacion_altura = (ruido_v106(posicion_mundo_v106.xz * 0.038) - 0.5) * 7.0;
+		mascara_roca = smoothstep(13.0, 29.0, posicion_mundo_v106.y + variacion_altura) * 0.88;
+		vec3 roca_procedural = vec3(0.34, 0.35, 0.34) + vec3(grano * 0.035);
+		vec3 roca = tiene_roca_color ? texture(roca_color, uv_macro * 0.78).rgb : roca_procedural;
+		color = mix(color, roca, mascara_roca);
+	}
 	ALBEDO = color;
 	ROUGHNESS = 0.94;
 	if (tiene_cesped_roughness) {
@@ -1279,11 +1307,16 @@ void fragment() {
 		float rugosidad_tierra = tiene_tierra_roughness ? texture(tierra_roughness, uv * 0.92).r : rugosidad_cesped;
 		ROUGHNESS = mix(rugosidad_cesped, rugosidad_tierra, parches_tierra);
 	}
-	if (tiene_cesped_normal) {
-		vec3 normal_cesped = texture(cesped_normal, uv).rgb;
-		vec3 normal_tierra = tiene_tierra_normal ? texture(tierra_normal, uv * 0.92).rgb : normal_cesped;
-		NORMAL_MAP = mix(normal_cesped, normal_tierra, parches_tierra);
-		NORMAL_MAP_DEPTH = 0.48;
+	if (tiene_cesped_normal or (usar_roca_montana and tiene_roca_normal)) {
+		vec3 normal_cesped = tiene_cesped_normal ? texture(cesped_normal, uv).rgb : vec3(0.5, 0.5, 1.0);
+		vec3 normal_tierra = tiene_tierra_normal ? texture(tierra_normal, uv * 0.90).rgb : normal_cesped;
+		vec3 normal_base = mix(normal_cesped, normal_tierra, parches_tierra);
+		if (usar_roca_montana and tiene_roca_normal) {
+			vec3 normal_roca = texture(roca_normal, uv_macro * 0.78).rgb;
+			normal_base = mix(normal_base, normal_roca, mascara_roca);
+		}
+		NORMAL_MAP = normal_base;
+		NORMAL_MAP_DEPTH = 0.58;
 	}
 	if (tiene_cesped_ao) {
 		float ao_cesped = texture(cesped_ao, uv).r;
@@ -1325,6 +1358,8 @@ void fragment() {
 		print("V106: dirt albedo faltante; usando Grass como respaldo.")
 	var cesped_normal_v106 = cargar_textura_terreno_v106("grass", "normal")
 	var tierra_normal_v106 = cargar_textura_terreno_v106("dirt", "normal")
+	var roca_color_v107: Texture2D = cargar_textura_terreno_v106("rock", "albedo") if es_montana_v107 else null
+	var roca_normal_v107: Texture2D = cargar_textura_terreno_v106("rock", "normal") if es_montana_v107 else null
 	var cesped_rough_v106 = cargar_textura_terreno_v106("grass", "roughness")
 	var tierra_rough_v106 = cargar_textura_terreno_v106("dirt", "roughness")
 	var cesped_ao_v106 = cargar_textura_terreno_v106("grass", "ao")
@@ -1338,6 +1373,10 @@ void fragment() {
 		material_v106.set_shader_parameter("cesped_normal", cesped_normal_v106)
 	if tierra_normal_v106 != null:
 		material_v106.set_shader_parameter("tierra_normal", tierra_normal_v106)
+	if roca_color_v107 != null:
+		material_v106.set_shader_parameter("roca_color", roca_color_v107)
+	if roca_normal_v107 != null:
+		material_v106.set_shader_parameter("roca_normal", roca_normal_v107)
 	if cesped_rough_v106 != null:
 		material_v106.set_shader_parameter("cesped_roughness", cesped_rough_v106)
 	if tierra_rough_v106 != null:
@@ -1349,6 +1388,9 @@ void fragment() {
 
 	material_v106.set_shader_parameter("tiene_cesped_normal", cesped_normal_v106 != null)
 	material_v106.set_shader_parameter("tiene_tierra_normal", tierra_normal_v106 != null)
+	material_v106.set_shader_parameter("tiene_roca_color", roca_color_v107 != null)
+	material_v106.set_shader_parameter("tiene_roca_normal", roca_normal_v107 != null)
+	material_v106.set_shader_parameter("usar_roca_montana", es_montana_v107)
 	material_v106.set_shader_parameter("tiene_cesped_roughness", cesped_rough_v106 != null)
 	material_v106.set_shader_parameter("tiene_tierra_roughness", tierra_rough_v106 != null)
 	material_v106.set_shader_parameter("tiene_cesped_ao", cesped_ao_v106 != null)
@@ -1386,7 +1428,7 @@ func crear_material_roca_texturizado_v106(doble_cara: bool = true) -> StandardMa
 var material_suelo_montana_v105: ShaderMaterial = null
 
 func crear_material_suelo_montana_doble_v105() -> ShaderMaterial:
-	return crear_material_suelo_texturizado_v106(true)
+	return crear_material_suelo_texturizado_v106(true, true)
 
 
 func crear_material_roca_doble_v105(color: Color) -> Material:
@@ -1643,7 +1685,7 @@ func crear_mundo():
 	add_child(suelo)
 	var malla_suelo = caja(suelo, Vector3(960, 0.2, 960),
 		Vector3(0, -0.1, 0), Color("#527b40"), true)
-	print("ECLIPSE V106: aplicando material PBR al suelo principal.")
+	print("ECLIPSE V107: aplicando césped con doble escala y manchas de tierra.")
 	malla_suelo.material_override = crear_material_suelo_texturizado_v106(false)
 
 	var rng = RandomNumberGenerator.new()
@@ -8638,6 +8680,7 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	visual.name = "Superficie_Montana_V105"
 	visual.mesh = malla
 	visual.material_override = crear_material_suelo_montana_doble_v105()
+	print("ECLIPSE V107: superficie de montaña con transición a roca por altura.")
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(visual)
 
