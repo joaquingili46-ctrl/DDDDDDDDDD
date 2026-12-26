@@ -3375,7 +3375,7 @@ func esta_en_mar(pos: Vector3) -> bool:
 	return true
 
 
-func punto_en_agua_con_margen_colision_v117(pos: Vector3, margen: float = 1.0) -> bool:
+func punto_en_agua_con_margen_colision_v117(pos: Vector3, margen: float = 0.15) -> bool:
 	if esta_en_zona_tierra_segura(pos):
 		return false
 	for zona_v117 in zonas_lago:
@@ -3383,6 +3383,8 @@ func punto_en_agua_con_margen_colision_v117(pos: Vector3, margen: float = 1.0) -
 		var radio_v117: Vector2 = zona_v117["radio"]
 		var radio_x_v117 = maxf(0.1, radio_v117.x + 0.25)
 		var radio_z_v117 = maxf(0.1, radio_v117.y + 0.25)
+		if absf(pos.x - centro_v117.x) > radio_x_v117 * 1.4 + margen or absf(pos.z - centro_v117.z) > radio_z_v117 * 1.4 + margen:
+			continue
 		var relativo_v117 = Vector2((pos.x - centro_v117.x) / radio_x_v117, (pos.z - centro_v117.z) / radio_z_v117)
 		var angulo_v117 = atan2(relativo_v117.y, relativo_v117.x)
 		var fase_v117 = fposmod(absf(centro_v117.x * 0.17 + centro_v117.z * 0.11) + 12.0, TAU)
@@ -3421,7 +3423,7 @@ func crear_colision_terreno_sin_lagos_v117():
 			var es_tierra_v117 = false
 			if columna_v117 < celdas_v117:
 				var x_centro_v117 = borde_x_v117 + paso_v117 * 0.5
-				es_tierra_v117 = not punto_en_agua_con_margen_colision_v117(Vector3(x_centro_v117, 0.0, z_v117), 1.0)
+				es_tierra_v117 = not punto_en_agua_con_margen_colision_v117(Vector3(x_centro_v117, 0.0, z_v117), 0.15)
 			if es_tierra_v117 and not dentro_tramo_v117:
 				inicio_tramo_v117 = borde_x_v117
 				dentro_tramo_v117 = true
@@ -3454,6 +3456,8 @@ func profundidad_lago_v114_en(pos: Vector3) -> float:
 	for zona_v114 in zonas_lago:
 		var centro_v114: Vector3 = zona_v114["centro"]
 		var radio_v114: Vector2 = zona_v114["radio"]
+		if absf(pos.x - centro_v114.x) > (radio_v114.x + 0.25) * 1.4 or absf(pos.z - centro_v114.z) > (radio_v114.y + 0.25) * 1.4:
+			continue
 		var relativo_v114 = Vector2(
 			(pos.x - centro_v114.x) / maxf(0.001, radio_v114.x + 0.25),
 			(pos.z - centro_v114.z) / maxf(0.001, radio_v114.y + 0.25)
@@ -7571,7 +7575,6 @@ func poner_modelo_v55(padre: Node3D, archivo: String, tamano: Vector3) -> bool:
 
 func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	var animal = CharacterBody3D.new()
-	animal.name = "Fauna_" + (tipo_forzado if tipo_forzado != "" else "Aleatoria")
 	animal.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	animal.floor_snap_length = 0.18
 	animal.safe_margin = 0.02
@@ -7616,6 +7619,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 			tipo = "Yeti"
 		else:
 			tipo = "Dinosaurio"
+	animal.name = "Fauna_" + tipo
 	animal.set_meta("tipo_animal", tipo)
 	var vida_especie = 58 if tipo in ["Toro", "Yeti", "Dinosaurio"] else (48 if tipo in ["Vaca", "Caballo", "Burro"] else 28)
 	animal.set_meta("vida", vida_especie)
