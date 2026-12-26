@@ -2297,68 +2297,27 @@ func desmontar_dragon():
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var montana = StaticBody3D.new()
+	montana.name = "Montana_Natural_V71"
 	montana.position = pos
 	montana.set_meta("ef_no_desactivar_colision", true)
 	add_child(montana)
-	var piedra_base = Color("#68766b")
-	var forma = SphereMesh.new()
-	forma.radius = 1.0
-	forma.height = 2.0
-	forma.radial_segments = 11
-	forma.rings = 6
-	var malla = MeshInstance3D.new()
-	malla.mesh = forma
-	malla.material_override = crear_material_roca(piedra_base)
-	malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	montana.add_child(malla)
-	malla.position.y = alto * 0.72
-	malla.scale = Vector3(ancho, alto, ancho)
-	# Rocas secundarias rompen la silueta de esfera perfecta.
-	for i in range(3):
-		var angulo = TAU * float(i) / 3.0 + 0.45
-		var centro_roca = Vector3(cos(angulo) * ancho * 0.46, alto * 0.25, sin(angulo) * ancho * 0.46)
-		var tam_roca = Vector3(ancho * 0.48, alto * 0.60, ancho * 0.42)
-		var tono_roca = piedra_base.lightened(0.06 * float(i))
-		var roca = esfera(montana, centro_roca, tam_roca, tono_roca)
-		roca.rotation.z = -0.12 + float(i) * 0.08
-		roca.material_override = crear_material_roca(tono_roca)
-		# Cada saliente de roca también tiene su propio volumen físico.
-		var col_roca = CollisionShape3D.new()
-		var forma_roca = SphereShape3D.new()
-		forma_roca.radius = 0.5
-		col_roca.shape = forma_roca
-		col_roca.position = centro_roca
-		col_roca.rotation = roca.rotation
-		col_roca.scale = tam_roca
-		montana.add_child(col_roca)
-	# Picos facetados superpuestos: rompen la forma de esfera y crean crestas.
-	crear_pico_montana_v53(montana, Vector3(0, alto * 0.64, 0), ancho * 0.78, alto * 1.46, piedra_base.darkened(0.04))
-	crear_pico_montana_v53(montana, Vector3(-ancho * 0.42, alto * 0.55, ancho * 0.24), ancho * 0.43, alto * 1.22, piedra_base.lightened(0.08))
-	crear_pico_montana_v53(montana, Vector3(ancho * 0.40, alto * 0.48, -ancho * 0.28), ancho * 0.38, alto * 1.12, piedra_base.darkened(0.10))
-	# Nieve acumulada sobre la punta, no enterrada dentro de la montaña.
-	if alto >= 15.0:
-		var nieve = MeshInstance3D.new()
-		var capuchon = CylinderMesh.new()
-		capuchon.top_radius = 0.01
-		capuchon.bottom_radius = ancho * 0.27
-		capuchon.height = alto * 0.43
-		capuchon.radial_segments = 9
-		nieve.mesh = capuchon
-		nieve.material_override = obtener_material_visual(Color("#dce8e7"), 0.94)
-		montana.add_child(nieve)
-		nieve.position = Vector3(0, alto * 1.89, 0)
-	var col = CollisionShape3D.new()
-	var esfera_col = SphereShape3D.new()
-	esfera_col.radius = 1.0
-	col.shape = esfera_col
-	col.position.y = alto * 0.78
-	col.scale = Vector3(ancho, alto * 1.34, ancho)
-	montana.add_child(col)
-	# V70: acantilados naturales en la base, sin el bloque gigante superior.
-	for i in range(3):
-		var angulo = TAU * float(i) / 3.0 + 0.4
-		var base = Vector3(cos(angulo) * ancho * 0.72, -0.7, sin(angulo) * ancho * 0.72)
-		colocar_modelo_natural_v69(montana, "granite-cliff-ledge.glb", base, Vector3(ancho * 0.65, alto * 0.52, ancho * 0.55))
+	# Piezas escalonadas: no usar la esfera ni los conos antiguos.
+	var piezas = [
+		["granite-cliff-wall.glb", Vector3(0, -0.6, 0), Vector3(ancho * 1.25, alto * 1.25, ancho * 0.85)],
+		["granite-cliff-tall.glb", Vector3(-ancho * 0.32, -0.6, -ancho * 0.18), Vector3(ancho * 0.85, alto * 1.65, ancho * 0.8)],
+		["granite-cliff-ledge.glb", Vector3(ancho * 0.42, -0.6, ancho * 0.18), Vector3(ancho * 0.8, alto * 0.75, ancho * 0.75)],
+		["granite-cliff-end-slope.glb", Vector3(-ancho * 0.55, -0.6, ancho * 0.22), Vector3(ancho * 0.75, alto * 0.8, ancho * 0.75)]
+	]
+	for pieza in piezas:
+		var centro: Vector3 = pieza[1]
+		var tam: Vector3 = pieza[2]
+		if colocar_modelo_natural_v69(montana, str(pieza[0]), centro, tam):
+			var col = CollisionShape3D.new()
+			var caja = BoxShape3D.new()
+			caja.size = Vector3(tam.x * 0.65, tam.y * 0.85, tam.z * 0.65)
+			col.shape = caja
+			col.position = centro + Vector3(0, caja.size.y * 0.5, 0)
+			montana.add_child(col)
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
