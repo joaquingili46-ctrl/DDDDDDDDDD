@@ -468,7 +468,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 120 — BLOQUE DE NATACIÓN CORREGIDO"
+			version.text = "VERSIÓN 121 — SALTO CON ACCIÓN DE TECLADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -8568,8 +8568,8 @@ func _physics_process(delta):
 				jugador.velocity.x = mov.x * 1.8
 				jugador.velocity.z = mov.z * 1.8
 		elif nadando:
-			var salto_agua_pedido_v120 = Input.is_key_just_pressed(KEY_SPACE)
-			if salto_agua_pedido_v120:
+			var salto_agua_pedido_v121 = Input.is_action_just_pressed("ui_accept")
+			if salto_agua_pedido_v121:
 				nadando = false
 				salto_agua_activo_v119 = true
 				tiempo_ahogo = 0.0
