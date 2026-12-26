@@ -2324,6 +2324,40 @@ func modelos_montana_v75() -> Array[String]:
 	archivos.sort()
 	return archivos
 
+# V76: usar la textura del propio pack sobre el relieve, no solo como adornos.
+var material_montana_cache_v76: Material = null
+
+func material_montana_v76() -> Material:
+	if material_montana_cache_v76 != null:
+		return material_montana_cache_v76
+	for archivo in modelos_montana_v75():
+		var escena = load("res://assets/models/Naturaleza/" + archivo) as PackedScene
+		if escena == null:
+			continue
+		var modelo = escena.instantiate()
+		var mallas = modelo.find_children("*", "MeshInstance3D", true, false)
+		if modelo is MeshInstance3D:
+			mallas.append(modelo)
+		for nodo in mallas:
+			var malla = nodo as MeshInstance3D
+			if malla == null or malla.mesh == null:
+				continue
+			for superficie in range(malla.mesh.get_surface_count()):
+				var original = malla.get_active_material(superficie)
+				if original is StandardMaterial3D:
+					var base = original as StandardMaterial3D
+					if base.albedo_texture != null:
+						var roca = base.duplicate() as StandardMaterial3D
+						roca.uv1_triplanar = true
+						roca.uv1_world_triplanar = true
+						roca.uv1_scale = Vector3.ONE * 0.12
+						material_montana_cache_v76 = roca
+						modelo.free()
+						return roca
+		modelo.free()
+	material_montana_cache_v76 = crear_material_roca(Color("#777e73"))
+	return material_montana_cache_v76
+
 func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var montana = StaticBody3D.new()
 	montana.name = "Montana_Natural_V75"
@@ -2353,7 +2387,7 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var malla = st.commit()
 	var visual = MeshInstance3D.new()
 	visual.mesh = malla
-	visual.material_override = crear_material_roca(Color("#777e73"))
+	visual.material_override = material_montana_v76()
 	montana.add_child(visual)
 	var col = CollisionShape3D.new()
 	var forma = malla.create_trimesh_shape()
@@ -2372,19 +2406,19 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		# Distribucion irregular alrededor de la montana; dejamos pasos libres.
 		for i in range(12):
 			var angulo = TAU * float(i) / 12.0 + rng.randf_range(-0.12, 0.12)
-			var distancia = rng.randf_range(0.55, 0.91)
+			var distancia = rng.randf_range(0.72, 0.95)
 			var x = cos(angulo) * ancho * distancia
 			var z = sin(angulo) * ancho * distancia
 			var y = altura_montana_v73(x, z, ancho, alto, fase)
 			var soporte = Node3D.new()
 			montana.add_child(soporte)
-			soporte.position = Vector3(x, y - alto * 0.16, z)
+			soporte.position = Vector3(x, y - alto * 0.32, z)
 			soporte.rotation.y = rng.randf_range(0.0, TAU)
 			var cuerpo = StaticBody3D.new()
 			cuerpo.set_meta("ef_no_desactivar_colision", true)
 			soporte.add_child(cuerpo)
 			var archivo = modelos[(inicio + i) % modelos.size()]
-			var medida = Vector3(ancho * rng.randf_range(0.32, 0.56), alto * rng.randf_range(0.30, 0.53), ancho * rng.randf_range(0.26, 0.43))
+			var medida = Vector3(ancho * rng.randf_range(0.32, 0.56), alto * rng.randf_range(0.30, 0.43), ancho * rng.randf_range(0.26, 0.43))
 			colocar_modelo_natural_v69(cuerpo, archivo, Vector3.ZERO, medida, true)
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
