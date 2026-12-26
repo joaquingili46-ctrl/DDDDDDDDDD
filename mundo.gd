@@ -1961,8 +1961,34 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	dragon.set_meta("fase", randf_range(0.0, TAU))
 	add_child(dragon)
 
-	# V55: dragón externo con la misma IA, vuelo y colisión.
-	if poner_modelo_v55(dragon, "DragonRealista.glb", Vector3(5.5, 3.4, 5.8)) or poner_modelo_v55(dragon, "Dragon.glb", Vector3(5.5, 3.4, 5.8)):
+	# V67: modelos animados del pack de Vinish.dev. Cada especie busca su GLB;
+	# si todavía no está instalado, conserva el modelo anterior como respaldo.
+	var candidatos_dragon: Array[String] = []
+	match nombre:
+		"Dragon de fuego":
+			candidatos_dragon = ["fire-dragon.glb", "FireDragon.glb", "Fire Dragon.glb", "Fire_Dragon.glb"]
+		"Dragon de hielo":
+			candidatos_dragon = ["ice-dragon.glb", "IceDragon.glb", "Ice Dragon.glb", "Ice_Dragon.glb"]
+		"Dragon de bosque":
+			candidatos_dragon = ["wyvern.glb", "Wyvern.glb"]
+		"Dragon ancestral":
+			candidatos_dragon = ["eastern-dragon.glb", "EasternDragon.glb", "Eastern Dragon.glb", "Eastern_Dragon.glb"]
+	var modelo_dragon_cargado = false
+	for archivo_dragon in candidatos_dragon:
+		if ResourceLoader.exists("res://assets/models/" + archivo_dragon):
+			if poner_modelo_v55(dragon, archivo_dragon, Vector3(6.5, 3.6, 6.5)):
+				modelo_dragon_cargado = true
+				dragon.set_meta("archivo_modelo_dragon_v67", archivo_dragon)
+				var pivote_dragon = dragon.get_node_or_null("ModeloExternoV55") as Node3D
+				if pivote_dragon != null:
+					# Los GLB del pack miran hacia +Z; el movimiento de Eclipse Frontier usa -Z.
+					pivote_dragon.rotation.y = PI
+				break
+	if not modelo_dragon_cargado:
+		modelo_dragon_cargado = poner_modelo_v55(dragon, "DragonRealista.glb", Vector3(5.5, 3.4, 5.8))
+	if not modelo_dragon_cargado:
+		modelo_dragon_cargado = poner_modelo_v55(dragon, "Dragon.glb", Vector3(5.5, 3.4, 5.8))
+	if modelo_dragon_cargado:
 		var col_modelo = CollisionShape3D.new()
 		var forma_modelo = SphereShape3D.new()
 		forma_modelo.radius = 1.30
@@ -6820,57 +6846,50 @@ func actualizar_dragones(delta: float):
 		var fase = float(dragon.get_meta("fase", 0.0)) + delta
 		dragon.set_meta("fase", fase)
 
-		# Diagnostico del modelo estatico: una sola vez por modelo de dragon.
-		if not dragon.has_meta("estructura_dragon_v66"):
-			dragon.set_meta("estructura_dragon_v66", true)
-			var modelo_diag = dragon.get_node_or_null("ModeloExternoV55")
-			if modelo_diag != null:
-				print("DRAGON DIAGNOSTICO: inicio")
-				for nodo in modelo_diag.find_children("*", "Skeleton3D", true, false):
-					var esqueleto = nodo as Skeleton3D
-					var nombres: PackedStringArray = []
-					for i in range(esqueleto.get_bone_count()):
-						nombres.append(esqueleto.get_bone_name(i))
-					print("DRAGON ESQUELETO: ", nombres)
-				for nodo in modelo_diag.find_children("*", "MeshInstance3D", true, false):
-					var m = nodo as MeshInstance3D
-					print("DRAGON MALLA: ", m.name, " caja: ", m.get_aabb(), " esqueleto: ", m.skeleton)
-				print("DRAGON DIAGNOSTICO: fin")
-
-		# V64: el modelo externo usa su propio clip de vuelo, no el reposo.
-		if not dragon.has_meta("vuelo_clip_v64"):
-			var pivote_externo = dragon.get_node_or_null("ModeloExternoV55")
-			var reproductores: Array = []
-			if pivote_externo != null:
-				for nodo in pivote_externo.find_children("*", "AnimationPlayer", true, false):
-					var anim = nodo as AnimationPlayer
-					var elegido = ""
-					var prioridad = -1
-					print("Dragon - animaciones disponibles: ", anim.get_animation_list())
-					for clip in anim.get_animation_list():
-						var nombre = str(clip).to_lower()
-						if nombre == "reset":
-							continue
-						var puntaje = 0
-						if "idle" in nombre or "rest" in nombre:
-							puntaje = 1
-						if "wing" in nombre or "flap" in nombre:
-							puntaje = 3
-						if "fly" in nombre or "flight" in nombre or "vuelo" in nombre:
-							puntaje = 4
-						if puntaje > prioridad:
-							prioridad = puntaje
-							elegido = str(clip)
-					if elegido != "":
-						reproductores.append([anim, elegido])
-			dragon.set_meta("vuelo_clip_v64", reproductores)
-		for dato in dragon.get_meta("vuelo_clip_v64", []):
-			var anim = dato[0] as AnimationPlayer
-			if is_instance_valid(anim) and anim.current_animation != str(dato[1]):
-				var clip_vuelo = anim.get_animation(str(dato[1]))
-				if clip_vuelo != null:
-					clip_vuelo.loop_mode = Animation.LOOP_LINEAR
-				anim.play(str(dato[1]), 0.3)
+		# V67: detectar los clips reales del GLB y alternar vuelo/ataque/reposo.
+		if not dragon.has_meta("clips_dragon_v67"):
+			var pivote_clips = dragon.get_node_or_null("ModeloExternoV55")
+			var datos_clips: Array = []
+			if pivote_clips != null:
+				var reproductores: Array[AnimationPlayer] = []
+				if pivote_clips is AnimationPlayer:
+					reproductores.append(pivote_clips as AnimationPlayer)
+				for nodo_anim in pivote_clips.find_children("*", "AnimationPlayer", true, false):
+					reproductores.append(nodo_anim as AnimationPlayer)
+				for reproductor in reproductores:
+					var clip_idle = ""
+					var clip_fly = ""
+					var clip_attack = ""
+					for nombre_clip in reproductor.get_animation_list():
+						var nombre_bajo = str(nombre_clip).to_lower()
+						if "idle" in nombre_bajo or "rest" in nombre_bajo:
+							clip_idle = str(nombre_clip)
+						elif "fly" in nombre_bajo or "flight" in nombre_bajo:
+							clip_fly = str(nombre_clip)
+						elif "attack" in nombre_bajo:
+							clip_attack = str(nombre_clip)
+					datos_clips.append([reproductor, clip_idle, clip_fly, clip_attack])
+					print("DRAGON CLIPS ", str(dragon.get_meta("nombre_dragon", "Dragon")), ": ", reproductor.get_animation_list())
+			dragon.set_meta("clips_dragon_v67", datos_clips)
+		var estado_dragon = "Fly"
+		if bool(dragon.get_meta("domesticado", false)) and not (dragon_montado and dragon_companero == dragon):
+			estado_dragon = "Idle"
+		if fase < float(dragon.get_meta("ataque_anim_hasta_v67", 0.0)):
+			estado_dragon = "Attack"
+		for dato_clip in dragon.get_meta("clips_dragon_v67", []):
+			var reproductor_dragon = dato_clip[0] as AnimationPlayer
+			if not is_instance_valid(reproductor_dragon):
+				continue
+			var clip_elegido = str(dato_clip[2]) if estado_dragon == "Fly" else (str(dato_clip[3]) if estado_dragon == "Attack" else str(dato_clip[1]))
+			if clip_elegido == "" and estado_dragon == "Attack":
+				clip_elegido = str(dato_clip[2])
+			if clip_elegido == "":
+				clip_elegido = str(dato_clip[1]) if str(dato_clip[1]) != "" else str(dato_clip[2])
+			if clip_elegido != "" and reproductor_dragon.current_animation != clip_elegido:
+				var animacion_dragon = reproductor_dragon.get_animation(clip_elegido)
+				if animacion_dragon != null:
+					animacion_dragon.loop_mode = Animation.LOOP_NONE if estado_dragon == "Attack" else Animation.LOOP_LINEAR
+				reproductor_dragon.play(clip_elegido, 0.22)
 		# Balanceo visual en los giros sin rotar la colisión ni el rumbo.
 		var visual = dragon.get_node_or_null("ModeloExternoV55") as Node3D
 		if visual != null:
@@ -6932,6 +6951,7 @@ func actualizar_dragones(delta: float):
 		dragon.rotation.y = lerp_angle(dragon.rotation.y, atan2(-rumbo.x, -rumbo.z), clampf(delta * 3.0, 0.0, 1.0))
 		var reloj = float(dragon.get_meta("reloj_ataque", 0.0)) - delta
 		if distancia_horizontal < 3.6 and dragon.global_position.y < 5.0 and reloj <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
+			dragon.set_meta("ataque_anim_hasta_v67", fase + 1.05)
 			vida = maxf(0.0, vida - float(dragon.get_meta("ataque", 12)))
 			reproducir_sonido("sonido_danio", -6.0)
 			reloj = 2.2
