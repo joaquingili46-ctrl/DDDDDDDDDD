@@ -344,6 +344,7 @@ var danos = {
 func _ready():
 	cargar_opciones()
 	crear_mundo()
+	crear_colision_terreno_sin_lagos_v117()
 	aplicar_calidad_grafica()
 	crear_jugador()
 	crear_interfaz()
@@ -466,7 +467,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 116 — LAGOS IRREGULARES Y ANIMACIÓN DE FAUNA"
+			version.text = "VERSIÓN 117 — FÍSICA DE FAUNA Y LAGOS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -1658,7 +1659,7 @@ func crear_mundo():
 	suelo.set_meta("suelo_excavable", true)
 	add_child(suelo)
 	var malla_suelo = caja(suelo, Vector3(960, 0.2, 960),
-		Vector3(0, -0.1, 0), Color("#527b40"), true)
+		Vector3(0, -0.1, 0), Color("#527b40"), false)
 	# V114: la superficie visible pasa a ser un plano sin caras laterales ni parte inferior.
 	# Se conserva la colisión en caja para el terreno fuera de los lagos.
 	var plano_terreno_v114 = PlaneMesh.new()
@@ -3103,7 +3104,8 @@ func crear_junco_orilla_v53(base: Vector3, color: Color):
 
 
 func irregularidad_lago_v116(angulo: float, fase: float) -> float:
-	return 1.0 + 0.105 * sin(angulo * 2.0 + fase) + 0.060 * cos(angulo * 3.0 - fase * 0.8) + 0.034 * sin(angulo * 5.0 + fase * 1.4) + 0.018 * cos(angulo * 9.0 - fase * 0.6)
+	# V117: bahías y salientes más amplias; evita el contorno de óvalo perfecto.
+	return 1.0 + 0.155 * sin(angulo * 2.0 + fase) + 0.095 * cos(angulo * 3.0 - fase * 0.8) + 0.060 * sin(angulo * 5.0 + fase * 1.4) + 0.032 * cos(angulo * 8.0 - fase * 0.6) + 0.018 * sin(angulo * 13.0 + fase * 0.35)
 
 
 func crear_material_agua_lago_v113(profundidad: float) -> ShaderMaterial:
@@ -3373,6 +3375,71 @@ func esta_en_mar(pos: Vector3) -> bool:
 	return true
 
 
+func punto_en_agua_con_margen_colision_v117(pos: Vector3, margen: float = 1.0) -> bool:
+	if esta_en_zona_tierra_segura(pos):
+		return false
+	for zona_v117 in zonas_lago:
+		var centro_v117: Vector3 = zona_v117["centro"]
+		var radio_v117: Vector2 = zona_v117["radio"]
+		var radio_x_v117 = maxf(0.1, radio_v117.x + 0.25)
+		var radio_z_v117 = maxf(0.1, radio_v117.y + 0.25)
+		var relativo_v117 = Vector2((pos.x - centro_v117.x) / radio_x_v117, (pos.z - centro_v117.z) / radio_z_v117)
+		var angulo_v117 = atan2(relativo_v117.y, relativo_v117.x)
+		var fase_v117 = fposmod(absf(centro_v117.x * 0.17 + centro_v117.z * 0.11) + 12.0, TAU)
+		var borde_v117 = irregularidad_lago_v116(angulo_v117, fase_v117)
+		var margen_normalizado_v117 = margen / maxf(1.0, minf(radio_x_v117, radio_z_v117))
+		if relativo_v117.length() <= borde_v117 + margen_normalizado_v117:
+			return true
+	for tramo_v117 in segmentos_rio:
+		var inicio_v117: Vector3 = tramo_v117["inicio"]
+		var fin_v117: Vector3 = tramo_v117["fin"]
+		var distancia_v117 = distancia_a_segmento_2d(Vector2(pos.x, pos.z), Vector2(inicio_v117.x, inicio_v117.z), Vector2(fin_v117.x, fin_v117.z))
+		if distancia_v117 <= float(tramo_v117["ancho"]) + margen:
+			return true
+	return false
+
+
+func crear_colision_terreno_sin_lagos_v117():
+	# El suelo visual sigue siendo continuo, pero la colisión se construye por tramos.
+	# Así no queda una plataforma invisible debajo de los lagos ni de los ríos.
+	var suelo_fisico_v117 = StaticBody3D.new()
+	suelo_fisico_v117.name = "Colision_Terreno_Sin_Agua_V117"
+	suelo_fisico_v117.set_meta("suelo_excavable", true)
+	suelo_fisico_v117.collision_layer = 1
+	suelo_fisico_v117.collision_mask = 1
+	add_child(suelo_fisico_v117)
+
+	var paso_v117 = 2.0
+	var celdas_v117 = 480
+	var cantidad_tramos_v117 = 0
+	for fila_v117 in range(celdas_v117):
+		var z_v117 = -480.0 + (float(fila_v117) + 0.5) * paso_v117
+		var dentro_tramo_v117 = false
+		var inicio_tramo_v117 = -480.0
+		for columna_v117 in range(celdas_v117 + 1):
+			var borde_x_v117 = -480.0 + float(columna_v117) * paso_v117
+			var es_tierra_v117 = false
+			if columna_v117 < celdas_v117:
+				var x_centro_v117 = borde_x_v117 + paso_v117 * 0.5
+				es_tierra_v117 = not punto_en_agua_con_margen_colision_v117(Vector3(x_centro_v117, 0.0, z_v117), 1.0)
+			if es_tierra_v117 and not dentro_tramo_v117:
+				inicio_tramo_v117 = borde_x_v117
+				dentro_tramo_v117 = true
+			elif not es_tierra_v117 and dentro_tramo_v117:
+				var ancho_tramo_v117 = borde_x_v117 - inicio_tramo_v117
+				if ancho_tramo_v117 >= 0.8:
+					var forma_suelo_v117 = BoxShape3D.new()
+					forma_suelo_v117.size = Vector3(ancho_tramo_v117, 0.2, paso_v117 + 0.08)
+					var col_suelo_v117 = CollisionShape3D.new()
+					col_suelo_v117.name = "Tramo_Suelo_V117_" + str(cantidad_tramos_v117)
+					col_suelo_v117.shape = forma_suelo_v117
+					col_suelo_v117.position = Vector3(inicio_tramo_v117 + ancho_tramo_v117 * 0.5, -0.1, z_v117)
+					suelo_fisico_v117.add_child(col_suelo_v117)
+					cantidad_tramos_v117 += 1
+				dentro_tramo_v117 = false
+	print("ECLIPSE V117: colisión terrestre dividida; lagos y ríos quedan sin piso invisible. Tramos: ", cantidad_tramos_v117)
+
+
 func distancia_a_segmento_2d(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab = b - a
 	var largo_cuadrado = ab.length_squared()
@@ -3425,6 +3492,24 @@ func esta_en_agua(pos: Vector3) -> bool:
 	if esta_en_zona_tierra_segura(pos):
 		return false
 	return esta_en_mar(pos) or esta_en_lago_o_rio(pos)
+
+
+func rumbo_fauna_evitar_agua_v117(origen: Vector3, rumbo_deseado: Vector3) -> Vector3:
+	if rumbo_deseado.length_squared() < 0.001:
+		return Vector3.ZERO
+	var base_v117 = rumbo_deseado.normalized()
+	var giros_v117: Array[float] = [0.0, 0.58, -0.58, 1.08, -1.08, 1.62, -1.62, 2.25, -2.25, PI]
+	for giro_v117 in giros_v117:
+		var candidato_v117 = base_v117.rotated(Vector3.UP, giro_v117).normalized()
+		var camino_libre_v117 = true
+		for muestra_v117 in range(1, 9):
+			var punto_v117 = origen + candidato_v117 * (float(muestra_v117) * 0.85)
+			if esta_en_agua(punto_v117):
+				camino_libre_v117 = false
+				break
+		if camino_libre_v117:
+			return candidato_v117
+	return Vector3.ZERO
 
 
 func nivel_agua_en(pos: Vector3) -> float:
@@ -6402,6 +6487,9 @@ func recolectar():
 		if str(obj.get_meta("tipo_animal", "")) == "Vaca":
 			obj.set_meta("direccion_suave_v56", direccion_escape.normalized())
 		obj.set_meta("huir_restante", 3.5)
+		if obj is CharacterBody3D:
+			var cuerpo_fauna_v117 = obj as CharacterBody3D
+			cuerpo_fauna_v117.set_meta("impulso_empuje_v117", direccion_escape.normalized() * 4.2 + Vector3.UP * 1.25)
 	# Reacción corta del recurso al impacto para que el golpe tenga respuesta inmediata.
 	if hp > 0:
 		var giro_original = obj.rotation.y
@@ -7482,7 +7570,11 @@ func poner_modelo_v55(padre: Node3D, archivo: String, tamano: Vector3) -> bool:
 
 
 func crear_animal(pos: Vector3, tipo_forzado: String = ""):
-	var animal = StaticBody3D.new()
+	var animal = CharacterBody3D.new()
+	animal.name = "Fauna_" + (tipo_forzado if tipo_forzado != "" else "Aleatoria")
+	animal.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	animal.floor_snap_length = 0.18
+	animal.safe_margin = 0.02
 	animal.position = pos
 	animal.set_meta("animal", true)
 	animal.set_meta("vida", 28)
@@ -7533,6 +7625,9 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	animal.set_meta("fase_movimiento", randf_range(0.0, TAU))
 	animal.set_meta("reloj_ataque", randf_range(0.0, 1.0))
 	animal.set_meta("altura_base", 0.0)
+	animal.set_meta("hundiendo_v117", false)
+	animal.set_meta("tiempo_hundiendo_v117", 0.0)
+	animal.set_meta("impulso_empuje_v117", Vector3.ZERO)
 	add_child(animal)
 
 	# V55: fauna externa; las colisiones y la IA siguen siendo las originales.
@@ -7738,12 +7833,12 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		var forma_vaca = BoxShape3D.new()
 		forma_vaca.size = Vector3(0.98, 1.48, 2.25)
 		col.shape = forma_vaca
-		col.position.y = 0.88
+		col.position.y = 0.74
 	else:
 		var shape = SphereShape3D.new()
 		shape.radius = 0.68 if tipo in ["Oso", "Alce"] else (0.62 if tipo == "Cocodrilo" else (0.48 if tipo in ["Jabali", "Lobo", "Zorro", "Cabra montes"] else 0.36))
 		col.shape = shape
-		col.position.y = 0.65 if tipo not in ["Cocodrilo", "Nutria"] else 0.35
+		col.position.y = shape.radius + 0.025
 	animal.add_child(col)
 	animales.append(animal)
 	registrar_culling_visual(animal, 210.0)
@@ -7752,7 +7847,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 # Modelo elegido: Low-Poly Gray Wolf de Quaternius, licencia CC0.
 # Archivo esperado: res://assets/models/animals/wolf.glb
 # Fuente: https://mint.gg/free-3d-models/low-poly-gray-wolf
-func crear_lobo_modelo_externo_v54(animal: StaticBody3D) -> bool:
+func crear_lobo_modelo_externo_v54(animal: CharacterBody3D) -> bool:
 	const RUTA_MODELO = "res://assets/models/Wolf.glb"
 	if not ResourceLoader.exists(RUTA_MODELO):
 		return false
@@ -8466,6 +8561,16 @@ func _physics_process(delta):
 			jugador.velocity.y = 4.5
 
 		jugador.move_and_slide()
+		for choque_i_v117 in range(jugador.get_slide_collision_count()):
+			var choque_v117 = jugador.get_slide_collision(choque_i_v117)
+			var cuerpo_empujado_v117 = choque_v117.get_collider()
+			if cuerpo_empujado_v117 is CharacterBody3D and cuerpo_empujado_v117.has_meta("animal"):
+				var direccion_empuje_v117 = Vector3(mov.x, 0.0, mov.z)
+				if direccion_empuje_v117.length_squared() < 0.001:
+					direccion_empuje_v117 = -choque_v117.get_normal()
+				direccion_empuje_v117.y = 0.0
+				if direccion_empuje_v117.length_squared() > 0.001:
+					cuerpo_empujado_v117.set_meta("impulso_empuje_v117", direccion_empuje_v117.normalized() * 3.4 + Vector3.UP * 0.85)
 		if barco_montado and is_instance_valid(barco_actual):
 			jugador.global_position.y = 0.95
 			jugador.velocity.y = 0.0
@@ -8648,10 +8753,26 @@ func _physics_process(delta):
 			enemigo.move_and_slide()
 
 		for animal in animales:
-			if Engine.get_physics_frames() % 2 != 0:
-				continue
-			var delta_ia = delta * 2.0
+			var delta_ia = delta
 			if not is_instance_valid(animal):
+				continue
+			if bool(animal.get_meta("hundiendo_v117", false)):
+				var tiempo_hundiendo_v117 = float(animal.get_meta("tiempo_hundiendo_v117", 0.0)) + delta_ia
+				animal.set_meta("tiempo_hundiendo_v117", tiempo_hundiendo_v117)
+				animal.velocity.x = move_toward(animal.velocity.x, 0.0, delta_ia * 7.0)
+				animal.velocity.z = move_toward(animal.velocity.z, 0.0, delta_ia * 7.0)
+				animal.velocity.y = maxf(animal.velocity.y - 9.8 * delta_ia, -2.0)
+				animal.move_and_slide()
+				if tiempo_hundiendo_v117 >= 1.9:
+					animal.queue_free()
+					animales.erase(animal)
+				continue
+			if esta_en_agua(animal.global_position):
+				animal.set_meta("hundiendo_v117", true)
+				animal.set_meta("tiempo_hundiendo_v117", 0.0)
+				animal.collision_mask = 0
+				animal.velocity.x = 0.0
+				animal.velocity.z = 0.0
 				continue
 			var distancia = animal.global_position.distance_to(jugador.global_position)
 			if distancia > 210.0:
@@ -8741,6 +8862,12 @@ func _physics_process(delta):
 			# V56: acelerar y girar gradualmente para evitar cambios bruscos.
 			var velocidad_actual = float(animal.get_meta("velocidad_suave_v56", 0.0))
 			velocidad_actual = move_toward(velocidad_actual, velocidad_animal, delta_ia * 2.8)
+			var rumbo_seguro_v117 = rumbo_fauna_evitar_agua_v117(animal.global_position, rumbo)
+			if rumbo_seguro_v117.length_squared() > 0.001:
+				rumbo = rumbo_seguro_v117
+			else:
+				velocidad_actual = 0.0
+				velocidad_animal = 0.0
 			animal.set_meta("velocidad_suave_v56", velocidad_actual)
 			# V57: reproducir clips de marcha si el GLB incluye un esqueleto animado.
 			animar_fauna_glb_v57(animal, velocidad_actual)
@@ -8773,7 +8900,24 @@ func _physics_process(delta):
 				var destino_animal = animal.global_position + direccion_actual
 				animal.look_at(Vector3(destino_animal.x, animal.global_position.y, destino_animal.z), Vector3.UP)
 			animal.set_meta("direccion_suave_v56", direccion_actual)
-			animal.position += direccion_actual * velocidad_actual * delta_ia
+			var empuje_fauna_v117: Vector3 = animal.get_meta("impulso_empuje_v117", Vector3.ZERO)
+			if empuje_fauna_v117.length_squared() > 0.05:
+				animal.velocity.x = empuje_fauna_v117.x
+				animal.velocity.z = empuje_fauna_v117.z
+				animal.velocity.y = maxf(animal.velocity.y, empuje_fauna_v117.y)
+				empuje_fauna_v117.x = move_toward(empuje_fauna_v117.x, 0.0, delta_ia * 7.0)
+				empuje_fauna_v117.z = move_toward(empuje_fauna_v117.z, 0.0, delta_ia * 7.0)
+				empuje_fauna_v117.y = move_toward(empuje_fauna_v117.y, 0.0, delta_ia * 4.0)
+				animal.set_meta("impulso_empuje_v117", empuje_fauna_v117)
+				velocidad_actual = 0.0
+			else:
+				animal.velocity.x = direccion_actual.x * velocidad_actual
+				animal.velocity.z = direccion_actual.z * velocidad_actual
+			if not animal.is_on_floor():
+				animal.velocity.y -= 9.8 * delta_ia
+			elif animal.velocity.y < 0.0:
+				animal.velocity.y = 0.0
+			animal.move_and_slide()
 			var fase = float(animal.get_meta("fase_movimiento", 0.0)) + delta_ia * clampf(velocidad_actual * 2.6, 0.4, 12.0)
 			animal.set_meta("fase_movimiento", fase)
 			var patas_moviles: Array = animal.get_meta("patas_v53", [])
@@ -8786,8 +8930,7 @@ func _physics_process(delta):
 			if cola_vaca != null and is_instance_valid(cola_vaca):
 				cola_vaca.rotation.x = sin(fase * 0.55) * 0.13
 				cola_vaca.rotation.z = sin(fase * 0.8) * 0.10
-			var altura_anim = -0.16 if tipo_animal in ["Cocodrilo", "Nutria"] else 0.025
-			animal.position.y = altura_anim + abs(sin(fase)) * (0.07 if distancia < 8.0 else 0.02)
+			# V117: la altura del animal ahora la resuelven la gravedad y el suelo.
 			var lobo_glb = animal.get_meta("modelo_externo_v54", null) as Node3D
 			if lobo_glb != null and is_instance_valid(lobo_glb):
 				# Movimiento sutil mientras llega el modelo con esqueleto y clips reales.
