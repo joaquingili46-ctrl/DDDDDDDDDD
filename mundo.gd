@@ -2377,6 +2377,16 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		for ix in range(pasos):
 			var x = -rx + float(ix) * dx
 			var z = -rz + float(iz) * dz
+			# Recortar el borde exterior en forma ovalada e irregular: evita la plataforma rectangular.
+			var cx = x + dx * 0.5
+			var cz = z + dz * 0.5
+			var nx = cx / rx
+			var nz = cz / rz
+			var angulo_borde = atan2(nz, nx)
+			var radio_borde = sqrt(nx * nx + nz * nz)
+			var limite_borde = 1.0 + 0.055 * sin(angulo_borde * 3.0 + fase) + 0.025 * cos(angulo_borde * 5.0 - fase)
+			if radio_borde > limite_borde:
+				continue
 			var a = Vector3(x, altura_montana_v73(x, z, ancho, alto, fase), z)
 			var b = Vector3(x + dx, altura_montana_v73(x + dx, z, ancho, alto, fase), z)
 			var c = Vector3(x, altura_montana_v73(x, z + dz, ancho, alto, fase), z + dz)
@@ -2387,8 +2397,9 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var malla = st.commit()
 	var visual = MeshInstance3D.new()
 	visual.mesh = malla
-	# V77: la malla procedural queda solo como base de colision; no debe tapar los modelos 3D importados.
-	visual.visible = false
+	# V78: la superficie visible y su colision usan exactamente la misma malla.
+	visual.material_override = crear_material_roca(Color("#777e73"))
+	visual.visible = true
 	montana.add_child(visual)
 	var col = CollisionShape3D.new()
 	var forma = malla.create_trimesh_shape()
