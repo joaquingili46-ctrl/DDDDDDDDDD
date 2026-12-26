@@ -1,6 +1,6 @@
 extends Node3D
 
-# V55: integración de modelos GLB externos para fauna, dragones y comerciantes.
+# V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
 var mezcla_movimiento_v47: float = 0.0
 var mezcla_carrera_v47: float = 0.0
 
@@ -41,6 +41,9 @@ var barra_energia: ProgressBar
 var barra_hambre: ProgressBar
 var barra_sed: ProgressBar
 var barra_cansancio: ProgressBar
+var flash_danio: ColorRect
+var reloj_flash_danio = 0.0
+var intensidad_flash_danio = 0.0
 var mapa_hud
 var barra_rapida: HBoxContainer
 var ranuras_rapidas: Array[PanelContainer] = []
@@ -825,6 +828,15 @@ func generar_stream_sonido(tipo: String, duracion_s: float, en_bucle: bool = fal
 			"sonido_danio":
 				envolvente = exp(-t * 12.0)
 				muestra = (sin(TAU * 72.0 * t) * 0.45 + ruido * 0.35) * envolvente * 0.5
+			"sonido_dragon_vuelo":
+				var batido = pow(maxf(0.0, sin(TAU * 1.55 * t)), 2.0)
+				var viento = sin(TAU * (54.0 + 10.0 * sin(TAU * 0.7 * t)) * t)
+				muestra = (viento * 0.20 + sin(TAU * 92.0 * t) * 0.07 + ruido * 0.11) * (0.48 + batido * 0.52)
+			"sonido_dragon_ataque":
+				envolvente = pow(maxf(0.0, 1.0 - t / maxf(0.05, duracion_s)), 1.35)
+				var rugido = sin(TAU * (74.0 - 24.0 * t) * t) * 0.52
+				rugido += sin(TAU * (118.0 - 32.0 * t) * t) * 0.24
+				muestra = (rugido + ruido * 0.34) * envolvente * 0.58
 			"sonido_agua":
 				envolvente = maxf(0.0, 1.0 - t / duracion_s)
 				muestra = (ruido * 0.45 + sin(TAU * (330.0 + 90.0 * t) * t) * 0.25) * envolvente * 0.45
@@ -900,8 +912,9 @@ func cambiar_musica_ambiente(activada: bool):
 
 func obtener_sonido(tipo: String) -> AudioStreamWAV:
 	if not sonidos_cache.has(tipo):
-		var duracion_s = 3.2 if tipo.begins_with("ambiente_") else (0.62 if tipo == "sonido_arbol_caida" else 0.30)
-		sonidos_cache[tipo] = generar_stream_sonido(tipo, duracion_s, tipo.begins_with("ambiente_"))
+		var duracion_s = 1.8 if tipo == "sonido_dragon_vuelo" else (0.86 if tipo == "sonido_dragon_ataque" else (3.2 if tipo.begins_with("ambiente_") else (0.62 if tipo == "sonido_arbol_caida" else 0.30)))
+		var en_bucle = tipo.begins_with("ambiente_") or tipo == "sonido_dragon_vuelo"
+		sonidos_cache[tipo] = generar_stream_sonido(tipo, duracion_s, en_bucle)
 	return sonidos_cache[tipo] as AudioStreamWAV
 
 
@@ -912,6 +925,20 @@ func reproducir_sonido(tipo: String, volumen_db: float = -8.0):
 	reproductor.stream = obtener_sonido(tipo)
 	reproductor.volume_db = volumen_db
 	add_child(reproductor)
+	reproductor.finished.connect(reproductor.queue_free)
+	reproductor.play()
+
+
+
+func reproducir_sonido_3d(padre: Node3D, tipo: String, volumen_db: float = -8.0):
+	if not sonido_habilitado or padre == null or not is_instance_valid(padre):
+		return
+	var reproductor = AudioStreamPlayer3D.new()
+	reproductor.stream = obtener_sonido(tipo)
+	reproductor.volume_db = volumen_db
+	reproductor.unit_size = 7.0
+	reproductor.max_distance = 58.0
+	padre.add_child(reproductor)
 	reproductor.finished.connect(reproductor.queue_free)
 	reproductor.play()
 
@@ -1356,7 +1383,7 @@ func crear_mundo():
 		crear_piedrita(Vector3(rng.randf_range(-35, 35), 0, rng.randf_range(-35, 35)))
 	crear_arbusto(Vector3(0, 0, -7))
 
-	for i in range(34):
+	for i in range(40):
 		crear_animal(Vector3(rng.randf_range(-245, 245), 0,
 			rng.randf_range(-245, 245)))
 
@@ -1364,11 +1391,33 @@ func crear_mundo():
 	for i in range(8):
 		crear_animal(Vector3(rng.randf_range(-92, 88), 0, rng.randf_range(-82, 86)), "Vaca")
 
+	# Nuevos grupos regionales: fauna de montaña, bosque y humedales.
+	crear_animal(Vector3(-190, 0, 110), "Alce")
+	crear_animal(Vector3(190, 0, 110), "Alce")
+	crear_animal(Vector3(-155, 0, -195), "Cabra montes")
+	crear_animal(Vector3(160, 0, -195), "Cabra montes")
+	crear_animal(Vector3(-210, 0, -210), "Buho")
+	crear_animal(Vector3(210, 0, -210), "Buho")
+	crear_animal(Vector3(-215, 0, 45), "Oso")
+	crear_animal(Vector3(215, 0, 45), "Oso")
+	crear_animal(Vector3(-45, 0, 200), "Nutria")
+	crear_animal(Vector3(45, 0, 200), "Nutria")
+	crear_animal(Vector3(-120, 0, 210), "Cocodrilo")
+	crear_animal(Vector3(120, 0, 210), "Cocodrilo")
+
 	# Dragones raros: se encuentran explorando, no aparecen cerca del refugio inicial.
 	crear_dragon(Vector3(-88, 0, -118), "Dragon de bosque", Color("#4d9b68"), 1.0)
+	crear_dragon(Vector3(-235, 0, 175), "Dragon de bosque", Color("#4d9b68"), 1.0)
+	crear_dragon(Vector3(245, 0, -205), "Dragon de bosque", Color("#4d9b68"), 1.0)
 	crear_dragon(Vector3(138, 0, 78), "Dragon de fuego", Color("#c85b37"), 1.15)
+	crear_dragon(Vector3(-225, 0, -210), "Dragon de fuego", Color("#c85b37"), 1.15)
+	crear_dragon(Vector3(250, 0, 215), "Dragon de fuego", Color("#c85b37"), 1.15)
 	crear_dragon(Vector3(82, 0, -132), "Dragon de hielo", Color("#75b9d1"), 1.05)
+	crear_dragon(Vector3(245, 0, -25), "Dragon de hielo", Color("#75b9d1"), 1.05)
+	crear_dragon(Vector3(-245, 0, 225), "Dragon de hielo", Color("#75b9d1"), 1.05)
 	crear_dragon(Vector3(-145, 0, 22), "Dragon ancestral", Color("#9875bd"), 1.3)
+	crear_dragon(Vector3(210, 0, -235), "Dragon ancestral", Color("#9875bd"), 1.3)
+	crear_dragon(Vector3(-205, 0, 245), "Dragon ancestral", Color("#9875bd"), 1.3)
 
 	# Puesto inicial de mejoras y red de mercaderes especializados.
 	# El vendedor del inicio conserva las mejoras de habilidades.
@@ -1960,6 +2009,14 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	dragon.set_meta("rumbo", Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized())
 	dragon.set_meta("fase", randf_range(0.0, TAU))
 	add_child(dragon)
+	var audio_vuelo_dragon = AudioStreamPlayer3D.new()
+	audio_vuelo_dragon.name = "AudioVueloDragon"
+	audio_vuelo_dragon.stream = obtener_sonido("sonido_dragon_vuelo")
+	audio_vuelo_dragon.volume_db = -23.0
+	audio_vuelo_dragon.unit_size = 8.0
+	audio_vuelo_dragon.max_distance = 72.0
+	dragon.add_child(audio_vuelo_dragon)
+	dragon.set_meta("audio_vuelo_dragon_v68", audio_vuelo_dragon)
 
 	# V67: modelos animados del pack de Vinish.dev. Cada especie busca su GLB;
 	# si todavía no está instalado, conserva el modelo anterior como respaldo.
@@ -2506,6 +2563,7 @@ func actualizar_superficie_nado(delta: float, moviendo: bool):
 			if reloj_danio_ahogo >= 0.75:
 				reloj_danio_ahogo = 0.0
 				vida = maxf(0.0, vida - 6.0)
+				mostrar_flash_danio(6.0)
 				if vida <= 0.0:
 					iniciar_muerte()
 		if not aviso_ahogo_mostrado:
@@ -2574,6 +2632,7 @@ func actualizar_danio_caida():
 		if distancia_caida > 6.0:
 			var danio_caida = (distancia_caida - 6.0) * 4.0
 			vida = maxf(0.0, vida - danio_caida)
+			mostrar_flash_danio(danio_caida)
 			mostrar_aviso("¡Caída fuerte! -%d de vida" % int(ceil(danio_caida)))
 			if vida <= 0.0:
 				iniciar_muerte()
@@ -2619,6 +2678,7 @@ func actualizar_peligros(delta: float):
 		reloj_sonido_fuego = 0.0
 	if danio_total > 0.0:
 		vida = maxf(0.0, vida - danio_total * delta)
+		mostrar_flash_danio(danio_total * delta)
 		reloj_aviso_peligro += delta
 		if reloj_aviso_peligro >= 1.0:
 			reloj_aviso_peligro = 0.0
@@ -2713,6 +2773,7 @@ func resolver_proyectil_magico(proyectil: Node3D, destino: Vector3, danio: float
 		if amuleto_proteccion:
 			danio *= 0.65
 		vida = maxf(0.0, vida - danio)
+		mostrar_flash_danio(danio)
 		reproducir_sonido("sonido_danio", -7.0)
 		mostrar_aviso("¡Un mago te alcanzó con magia! -%d vida" % int(danio))
 		if vida <= 0.0:
@@ -2780,6 +2841,7 @@ func actualizar_tiburones(delta: float):
 			if distancia < 2.6:
 				if reloj <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
 					vida = maxf(0.0, vida - 11.0)
+					mostrar_flash_danio(11.0)
 					reproducir_sonido("sonido_danio", -6.0)
 					reloj = 2.0
 					mostrar_aviso("¡Un tiburón se acercó demasiado! -11 de vida. Volvé a la costa.")
@@ -4727,8 +4789,37 @@ func crear_interfaz():
 	crear_barra_rapida()
 	actualizar_barra_rapida()
 	actualizar_hud()
+	crear_flash_danio()
 	crear_pantalla_muerte()
 
+
+
+func crear_flash_danio():
+	flash_danio = ColorRect.new()
+	flash_danio.name = "FlashRojoDanio"
+	flash_danio.color = Color(0.82, 0.015, 0.025, 0.0)
+	flash_danio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash_danio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_danio.z_index = 20
+	interfaz.add_child(flash_danio)
+
+
+func mostrar_flash_danio(cantidad: float):
+	if flash_danio == null or not is_instance_valid(flash_danio):
+		return
+	var fuerza_flash = clampf(0.16 + cantidad * 0.014, 0.16, 0.48)
+	intensidad_flash_danio = maxf(intensidad_flash_danio, fuerza_flash)
+	reloj_flash_danio = 0.24
+
+
+func actualizar_flash_danio(delta: float):
+	if flash_danio == null or not is_instance_valid(flash_danio):
+		return
+	if reloj_flash_danio > 0.0:
+		reloj_flash_danio = maxf(0.0, reloj_flash_danio - delta)
+	else:
+		intensidad_flash_danio = move_toward(intensidad_flash_danio, 0.0, delta * 1.9)
+	flash_danio.color.a = intensidad_flash_danio
 
 func crear_pantalla_muerte():
 	# Pantalla de muerte superpuesta al HUD, con fondo gradual y botón de reaparición.
@@ -6206,12 +6297,12 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	var modelos = {"Vaca":"Cow.glb", "Ciervo":"Deer.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb", "Alce":"Stag.glb", "Ave":"Pigeon.glb"}
 	var medidas = {"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.3,2.0,2.2), "Zorro":Vector3(0.8,1.0,1.8), "Conejo":Vector3(0.65,0.75,0.9), "Alce":Vector3(1.8,2.6,2.7), "Ave":Vector3(0.65,0.7,0.9)}
 	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
-		# El modelo de vaca tiene el frente invertido respecto del eje -Z de Godot.
-		# Corregimos el giro en el pivote visual, sin tocar la dirección física.
-		if tipo in ["Vaca", "Ciervo"]:
-			var pivote_visual_vaca = animal.get_node_or_null("ModeloExternoV55") as Node3D
-			if pivote_visual_vaca != null:
-				pivote_visual_vaca.rotation.y = PI
+		# Ajustes de frente por especie: la vaca y el zorro miran al +Z;
+		# el ciervo ya usa el frente -Z del movimiento de Godot.
+		if tipo in ["Vaca", "Zorro"]:
+			var pivote_visual_animal = animal.get_node_or_null("ModeloExternoV55") as Node3D
+			if pivote_visual_animal != null:
+				pivote_visual_animal.rotation.y = PI
 		var col_externa = CollisionShape3D.new()
 		var forma_externa = BoxShape3D.new()
 		forma_externa.size = Vector3(medidas[tipo].x * 0.75, medidas[tipo].y * 0.8, medidas[tipo].z * 0.8)
@@ -6845,6 +6936,13 @@ func actualizar_dragones(delta: float):
 			continue
 		var fase = float(dragon.get_meta("fase", 0.0)) + delta
 		dragon.set_meta("fase", fase)
+		var audio_vuelo = dragon.get_meta("audio_vuelo_dragon_v68", null) as AudioStreamPlayer3D
+		if is_instance_valid(audio_vuelo):
+			var debe_sonar = sonido_habilitado and distancia_jugador < 72.0 and (not bool(dragon.get_meta("domesticado", false)) or dragon_montado)
+			if debe_sonar and not audio_vuelo.playing:
+				audio_vuelo.play()
+			elif not debe_sonar and audio_vuelo.playing:
+				audio_vuelo.stop()
 
 		# V67: detectar los clips reales del GLB y alternar vuelo/ataque/reposo.
 		if not dragon.has_meta("clips_dragon_v67"):
@@ -6925,11 +7023,13 @@ func actualizar_dragones(delta: float):
 		# V60: giro progresivo y patrullas sin cambios bruscos de rumbo.
 		var objetivo_rumbo: Vector3 = dragon.get_meta("rumbo_objetivo_v60", rumbo)
 		var espera = float(dragon.get_meta("espera_rumbo_v60", 0.0)) - delta
-		if distancia_jugador < 23.0:
-			var escape = dragon.global_position - jugador.global_position
-			escape.y = 0.0
-			if escape.length_squared() > 0.01:
-				objetivo_rumbo = escape.normalized()
+		var dragon_persigue_jugador = distancia_jugador < 38.0 and not bool(dragon.get_meta("domesticado", false))
+		if dragon_persigue_jugador:
+			var direccion_jugador = jugador.global_position - dragon.global_position
+			direccion_jugador.y = 0.0
+			if direccion_jugador.length_squared() > 0.01:
+				objetivo_rumbo = direccion_jugador.normalized()
+			espera = 0.35
 		elif espera <= 0.0:
 			var giro = randf_range(-0.85, 0.85)
 			objetivo_rumbo = rumbo.rotated(Vector3.UP, giro).normalized()
@@ -6942,18 +7042,30 @@ func actualizar_dragones(delta: float):
 		dragon.set_meta("rumbo_objetivo_v60", objetivo_rumbo)
 		dragon.set_meta("espera_rumbo_v60", espera)
 		dragon.set_meta("rumbo", rumbo)
-		dragon.global_position += rumbo * velocidad_vuelo * delta * 2.2
+		var factor_velocidad_ataque = 1.55 if dragon_persigue_jugador else 1.0
+		dragon.global_position += rumbo * velocidad_vuelo * delta * 2.2 * factor_velocidad_ataque
 		dragon.global_position.x = clampf(dragon.global_position.x, -440.0, 440.0)
 		dragon.global_position.z = clampf(dragon.global_position.z, -440.0, 440.0)
 		var distancia_horizontal = Vector2(dragon.global_position.x - jugador.global_position.x, dragon.global_position.z - jugador.global_position.z).length()
-		var altura_objetivo = 2.4 if distancia_horizontal < 11.0 else altura
+		var altura_objetivo = jugador.global_position.y + 1.8 if distancia_horizontal < 14.0 and dragon_persigue_jugador else altura
 		dragon.global_position.y = lerpf(dragon.global_position.y, altura_objetivo + sin(fase * 1.7) * 0.65, delta * 1.8)
 		dragon.rotation.y = lerp_angle(dragon.rotation.y, atan2(-rumbo.x, -rumbo.z), clampf(delta * 3.0, 0.0, 1.0))
 		var reloj = float(dragon.get_meta("reloj_ataque", 0.0)) - delta
-		if distancia_horizontal < 3.6 and dragon.global_position.y < 5.0 and reloj <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
-			dragon.set_meta("ataque_anim_hasta_v67", fase + 1.05)
-			vida = maxf(0.0, vida - float(dragon.get_meta("ataque", 12)))
-			reproducir_sonido("sonido_danio", -6.0)
+		var diferencia_altura_jugador = absf(dragon.global_position.y - (jugador.global_position.y + 1.0))
+		if distancia_horizontal < 4.2 and diferencia_altura_jugador < 4.5 and reloj <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
+			# Antes del impacto, orientar el cuerpo hacia la posición actual del jugador.
+			var objetivo_ataque = jugador.global_position - dragon.global_position
+			objetivo_ataque.y = 0.0
+			if objetivo_ataque.length_squared() > 0.01:
+				dragon.rotation.y = atan2(-objetivo_ataque.normalized().x, -objetivo_ataque.normalized().z)
+			dragon.set_meta("ataque_anim_hasta_v67", fase + 1.2)
+			var danio_dragon = float(dragon.get_meta("ataque", 12))
+			vida = maxf(0.0, vida - danio_dragon)
+			mostrar_flash_danio(danio_dragon)
+			mostrar_flash_danio(danio_dragon)
+			reproducir_sonido_3d(dragon, "sonido_dragon_ataque", -4.0)
+			reproducir_sonido("sonido_danio", -7.0)
+			impulso_camara = maxf(impulso_camara, 0.16)
 			reloj = 2.2
 			mostrar_aviso("¡Un dragón salvaje te atacó! -%d vida" % int(dragon.get_meta("ataque", 12)))
 			if vida <= 0.0:
@@ -6979,6 +7091,7 @@ func _physics_process(delta):
 			var origen: Vector3 = nube.get_meta("origen_nube_v62")
 			var fase_nube = float(nube.get_meta("fase_nube_v62"))
 			nube.position.x = origen.x + sin(Time.get_ticks_msec() * 0.000025 + fase_nube) * 35.0
+	actualizar_flash_danio(delta)
 	actualizar_dragones(delta)
 	actualizar_tiburones(delta)
 	actualizar_magia(delta)
@@ -7237,6 +7350,7 @@ func _physics_process(delta):
 			if distancia < 1.3:
 				if tiempo_proteccion_reaparicion <= 0.0:
 					vida -= delta * 7
+					mostrar_flash_danio(delta * 7)
 					if reloj_sonido_enemigo <= 0.0:
 						reproducir_sonido("sonido_danio", -9.0)
 						reloj_sonido_enemigo = 1.0
@@ -7284,6 +7398,7 @@ func _physics_process(delta):
 				if distancia < alcance_ataque and reloj_ataque_animal <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
 					var danio_animal = 11.0 if tipo_animal in ["Oso", "Cocodrilo"] else (10.0 if tipo_animal == "Alce" else (8.0 if tipo_animal == "Lobo" else 7.0))
 					vida = maxf(0.0, vida - danio_animal)
+					mostrar_flash_danio(danio_animal)
 					reproducir_sonido("sonido_animal", -8.0)
 					reproducir_sonido("sonido_danio", -10.0)
 					reloj_ataque_animal = 1.35
@@ -7295,13 +7410,10 @@ func _physics_process(delta):
 			elif huir_restante > 0.0:
 				# Durante la huida recalculamos el vector desde el jugador hacia el animal.
 				# Así la vaca no puede conservar un rumbo que la haga correr de frente hacia él.
-				if tipo_animal == "Vaca":
-					rumbo = animal.global_position - jugador.global_position
-					rumbo.y = 0.0
-					if rumbo.length_squared() > 0.001:
-						rumbo = rumbo.normalized()
-				else:
-					rumbo = animal.get_meta("rumbo", rumbo)
+				rumbo = animal.global_position - jugador.global_position
+				rumbo.y = 0.0
+				if rumbo.length_squared() > 0.001:
+					rumbo = rumbo.normalized()
 				velocidad_animal = 3.2 if tipo_animal == "Vaca" else (3.8 if tipo_animal in ["Ciervo", "Alce"] else 3.4)
 				cambio = 0.35
 			elif cambio <= 0.0:
@@ -7381,10 +7493,13 @@ func _physics_process(delta):
 
 		if hambre <= 0.0:
 			vida -= delta * 1.5
+			mostrar_flash_danio(delta * 1.5)
 		if sed <= 0.0:
 			vida -= delta * 2.5
+			mostrar_flash_danio(delta * 2.5)
 		if cansancio <= 0.0 and not nadando:
 			vida -= delta * 0.8
+			mostrar_flash_danio(delta * 0.8)
 
 		if vida <= 0:
 			iniciar_muerte()
