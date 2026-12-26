@@ -2365,122 +2365,99 @@ func material_montana_v76() -> Material:
 	return material_montana_cache_v76
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	# V81: usar el acantilado del pack con sus materiales originales.
-	# Se conserva la proporción del modelo para evitar deformaciones.
-	var ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff.glb"
-	if not ResourceLoader.exists(ruta_modelo):
-		ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/granite-cliff-end-slope.glb"
-	if ResourceLoader.exists(ruta_modelo):
-		var escena = load(ruta_modelo) as PackedScene
-		if escena != null:
-			var modelo = escena.instantiate() as Node3D
-			if modelo != null:
-				var raiz = StaticBody3D.new()
-				raiz.name = "Montana_Texturizada_V81"
-				raiz.position = pos
-				raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
-				raiz.set_meta("ef_no_desactivar_colision", true)
-				add_child(raiz)
-				var pivote = Node3D.new()
-				raiz.add_child(pivote)
-				pivote.add_child(modelo)
-				pivote.force_update_transform()
-				modelo.force_update_transform()
-				var mallas: Array[Node] = modelo.find_children("*", "MeshInstance3D", true, false)
-				if modelo is MeshInstance3D:
-					mallas.append(modelo)
-				var caja = AABB()
-				var tiene_caja = false
-				for nodo in mallas:
-					var malla = nodo as MeshInstance3D
-					if malla == null or malla.mesh == null:
-						continue
-					var caja_local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
-					if tiene_caja:
-						caja = caja.merge(caja_local)
-					else:
-						caja = caja_local
-						tiene_caja = true
-				if tiene_caja and caja.size.y > 0.001:
-					var escala_uniforme = (alto * 1.95) / caja.size.y
-					pivote.scale = Vector3.ONE * escala_uniforme
-					pivote.position = Vector3(
-						-caja.get_center().x * escala_uniforme,
-						-0.8 - caja.position.y * escala_uniforme,
-						-caja.get_center().z * escala_uniforme
-					)
-					pivote.force_update_transform()
-					modelo.force_update_transform()
-					for nodo in mallas:
-						var malla = nodo as MeshInstance3D
-						if malla == null or malla.mesh == null:
-							continue
-						var caras = malla.mesh.get_faces()
-						if caras.size() < 3:
-							continue
-						var vertices = PackedVector3Array()
-						var transformacion = raiz.global_transform.affine_inverse() * malla.global_transform
-						for vertice in caras:
-							vertices.append(transformacion * vertice)
-						var forma = ConcavePolygonShape3D.new()
-						forma.set_faces(vertices)
-						forma.backface_collision = true
-						var colision = CollisionShape3D.new()
-						colision.shape = forma
-						raiz.add_child(colision)
-					objetos_mapa.append(pos)
-					registrar_culling_visual(raiz, 300.0)
-					return
-				raiz.queue_free()
-
-	# Respaldo si el modelo texturizado no está disponible o no contiene mallas válidas.
-	var montana = StaticBody3D.new()
-	montana.name = "Montana_Procedural_Respaldo_V81"
-	montana.position = pos
-	montana.set_meta("ef_no_desactivar_colision", true)
-	add_child(montana)
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(0)
-	var pasos = 48
-	var rx = ancho * 1.7
-	var rz = ancho * 1.6
-	var dx = rx * 2.0 / float(pasos)
-	var dz = rz * 2.0 / float(pasos)
-	var fase = pos.x * 0.037 + pos.z * 0.021
-	for iz in range(pasos):
-		for ix in range(pasos):
-			var x = -rx + float(ix) * dx
-			var z = -rz + float(iz) * dz
-			var cx = x + dx * 0.5
-			var cz = z + dz * 0.5
-			var nx = cx / rx
-			var nz = cz / rz
-			var angulo_borde = atan2(nz, nx)
-			var radio_borde = sqrt(nx * nx + nz * nz)
-			var limite_borde = 1.0 + 0.055 * sin(angulo_borde * 3.0 + fase) + 0.025 * cos(angulo_borde * 5.0 - fase)
-			if radio_borde > limite_borde:
-				continue
-			var a = Vector3(x, altura_montana_v73(x, z, ancho, alto, fase), z)
-			var b = Vector3(x + dx, altura_montana_v73(x + dx, z, ancho, alto, fase), z)
-			var c = Vector3(x, altura_montana_v73(x, z + dz, ancho, alto, fase), z + dz)
-			var d = Vector3(x + dx, altura_montana_v73(x + dx, z + dz, ancho, alto, fase), z + dz)
-			for vertice in [a, b, c, b, d, c]:
-				st.add_vertex(vertice)
-	st.generate_normals()
-	var malla = st.commit()
-	var visual = MeshInstance3D.new()
-	visual.mesh = malla
-	visual.material_override = crear_material_roca(Color("#777e73"))
-	montana.add_child(visual)
-	var col = CollisionShape3D.new()
-	var forma = malla.create_trimesh_shape()
-	if forma is ConcavePolygonShape3D:
+	# V82: acantilado de granito del paquete importado, sin montana procedural.
+	var carpeta = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/"
+	var ruta = carpeta + "granite-cliff-end-slope.glb"
+	if not ResourceLoader.exists(ruta):
+		push_warning("Falta modelo de montana: " + ruta)
+		return
+	var escena = load(ruta) as PackedScene
+	if escena == null:
+		push_warning("No se pudo cargar: " + ruta)
+		return
+	var modelo = escena.instantiate() as Node3D
+	if modelo == null:
+		return
+	var raiz = StaticBody3D.new()
+	raiz.name = "Montana_Granito_V82"
+	raiz.position = pos
+	raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
+	raiz.set_meta("ef_no_desactivar_colision", true)
+	add_child(raiz)
+	var pivote = Node3D.new()
+	raiz.add_child(pivote)
+	pivote.add_child(modelo)
+	var mallas = modelo.find_children("*", "MeshInstance3D", true, false)
+	if modelo is MeshInstance3D:
+		mallas.append(modelo)
+	var caja = AABB()
+	var hay_caja = false
+	for nodo in mallas:
+		var malla = nodo as MeshInstance3D
+		if malla == null or malla.mesh == null:
+			continue
+		var local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
+		caja = caja.merge(local) if hay_caja else local
+		hay_caja = true
+	if not hay_caja or caja.size.y < 0.001:
+		raiz.queue_free()
+		return
+	# Texturas externas del pack: roca y pasto segun la inclinacion.
+	var roca = load(carpeta + "granite-cliff-end-slope_granite.jpg") as Texture2D
+	var pasto = load(carpeta + "granite-cliff-end-slope_grass.jpg") as Texture2D
+	var material = ShaderMaterial.new()
+	var shader = Shader.new()
+	shader.code = """
+shader_type spatial;
+uniform sampler2D roca : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D pasto : source_color, repeat_enable, filter_linear_mipmap;
+varying vec3 posicion;
+varying vec3 normal_mundo;
+void vertex() {
+	posicion = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	normal_mundo = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+void fragment() {
+	vec3 n = normalize(normal_mundo);
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= max(w.x + w.y + w.z, 0.0001);
+	vec3 p = posicion * 0.20;
+	vec3 r = texture(roca, p.yz).rgb*w.x + texture(roca, p.xz).rgb*w.y + texture(roca, p.xy).rgb*w.z;
+	vec3 g = texture(pasto, p.xz).rgb;
+	float verde = smoothstep(0.65, 0.88, n.y);
+	ALBEDO = mix(r, g, verde);
+	ROUGHNESS = 0.92;
+}
+"""
+	material.shader = shader
+	if roca != null:
+		material.set_shader_parameter("roca", roca)
+	if pasto != null:
+		material.set_shader_parameter("pasto", pasto)
+	var escala = (alto * 1.95) / caja.size.y
+	pivote.scale = Vector3.ONE * escala
+	pivote.position = Vector3(-caja.get_center().x * escala, -0.8 - caja.position.y * escala, -caja.get_center().z * escala)
+	for nodo in mallas:
+		var malla = nodo as MeshInstance3D
+		if malla == null or malla.mesh == null:
+			continue
+		if roca != null and pasto != null:
+			malla.material_override = material
+		var caras = malla.mesh.get_faces()
+		if caras.size() < 3:
+			continue
+		var vertices = PackedVector3Array()
+		var transformacion = raiz.global_transform.affine_inverse() * malla.global_transform
+		for vertice in caras:
+			vertices.append(transformacion * vertice)
+		var forma = ConcavePolygonShape3D.new()
+		forma.set_faces(vertices)
 		forma.backface_collision = true
-	col.shape = forma
-	montana.add_child(col)
+		var colision = CollisionShape3D.new()
+		colision.shape = forma
+		raiz.add_child(colision)
 	objetos_mapa.append(pos)
-	registrar_culling_visual(montana, 300.0)
+	registrar_culling_visual(raiz, 300.0)
 
 
 func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
