@@ -2364,25 +2364,49 @@ func material_montana_v76() -> Material:
 	material_montana_cache_v76 = crear_material_roca(Color("#777e73"))
 	return material_montana_cache_v76
 
-func crear_montana(pos: Vector3, ancho: float, alto: float):
-	# V90: usar una formacion rocosa completa del paquete, no el acantilado abierto.
-	var modelos = modelos_montana_v75()
-	var ruta_modelo = ""
-	for archivo in modelos:
-		if archivo.get_file().to_lower() == "rock_formation_balanced_01.glb":
-			ruta_modelo = archivo
-			break
-	if ruta_modelo == "":
-		for archivo in modelos:
-			if archivo.get_file().to_lower() == "rock_cliff_chunk_01.glb":
-				ruta_modelo = archivo
-				break
-	if ruta_modelo == "":
-		push_error("No se encontró Rock_Formation_Balanced_01.glb ni Rock_Cliff_Chunk_01.glb en assets/models/Naturaleza.")
-		return
+# V91: terreno de montaña continuo, con textura de granito del paquete.
+var material_montana_cache_v91: Material = null
 
+func material_montana_v91() -> Material:
+	if material_montana_cache_v91 != null:
+		return material_montana_cache_v91
+
+	var ruta_textura = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/granite-cliff-end-slope.glb"
+	if ResourceLoader.exists(ruta_textura):
+		var escena = load(ruta_textura) as PackedScene
+		if escena != null:
+			var modelo = escena.instantiate() as Node3D
+			if modelo != null:
+				var mallas = modelo.find_children("*", "MeshInstance3D", true, false)
+				if modelo is MeshInstance3D:
+					mallas.append(modelo)
+				for nodo in mallas:
+					var malla = nodo as MeshInstance3D
+					if malla == null or malla.mesh == null:
+						continue
+					for superficie in range(malla.mesh.get_surface_count()):
+						var original = malla.get_active_material(superficie)
+						if original is StandardMaterial3D:
+							var base = original as StandardMaterial3D
+							if base.albedo_texture != null:
+								var roca = base.duplicate() as StandardMaterial3D
+								roca.uv1_triplanar = true
+								roca.uv1_world_triplanar = true
+								roca.uv1_scale = Vector3.ONE * 0.12
+								material_montana_cache_v91 = roca
+								modelo.free()
+								return roca
+				modelo.free()
+
+	# Respaldo con el material del pack ya utilizado en versiones anteriores.
+	material_montana_cache_v91 = material_montana_v76()
+	return material_montana_cache_v91
+
+
+func crear_montana(pos: Vector3, ancho: float, alto: float):
+	# Una sola superficie natural; no se colocan rocas GLB adicionales encima.
 	var raiz = StaticBody3D.new()
-	raiz.name = "Montana_Formacion_Rocosa_V90"
+	raiz.name = "Montana_Terreno_Texturizado_V91"
 	raiz.position = pos
 	raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
 	raiz.collision_layer = 1
@@ -2390,24 +2414,75 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	raiz.set_meta("ef_no_desactivar_colision", true)
 	add_child(raiz)
 
-	# Escala uniforme y materiales originales; no aplastar ni estirar el GLB.
-	var tamano = Vector3(ancho * 2.1, alto * 1.95, ancho * 2.0)
-	var cargada = colocar_modelo_natural_v69(
-		raiz,
-		ruta_modelo,
-		Vector3(0.0, -0.8, 0.0),
-		tamano,
-		true,
-		true,
-		true
-	)
-	if not cargada:
-		push_error("No se pudo colocar el modelo de montaña: " + ruta_modelo)
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(1)
+
+	var anillos = 40
+	var segmentos = 96
+	var fase = pos.x * 0.037 + pos.z * 0.021
+
+	# Malla radial para que el contorno sea ovalado e irregular, nunca cuadrado.
+	for anillo in range(anillos):
+		var radio_interior = float(anillo) / float(anillos)
+		var radio_exterior = float(anillo + 1) / float(anillos)
+
+		for segmento in range(segmentos):
+			var angulo_a = TAU * float(segmento) / float(segmentos)
+			var angulo_b = TAU * float(segmento + 1) / float(segmentos)
+
+			var borde_a = 1.0 + 0.075 * sin(angulo_a * 3.0 + fase) + 0.035 * cos(angulo_a * 5.0 - fase)
+			var borde_b = 1.0 + 0.075 * sin(angulo_b * 3.0 + fase) + 0.035 * cos(angulo_b * 5.0 - fase)
+
+			var x00 = cos(angulo_a) * ancho * 1.45 * radio_interior * borde_a
+			var z00 = sin(angulo_a) * ancho * 1.35 * radio_interior * borde_a
+			var x01 = cos(angulo_b) * ancho * 1.45 * radio_interior * borde_b
+			var z01 = sin(angulo_b) * ancho * 1.35 * radio_interior * borde_b
+			var x10 = cos(angulo_a) * ancho * 1.45 * radio_exterior * borde_a
+			var z10 = sin(angulo_a) * ancho * 1.35 * radio_exterior * borde_a
+			var x11 = cos(angulo_b) * ancho * 1.45 * radio_exterior * borde_b
+			var z11 = sin(angulo_b) * ancho * 1.35 * radio_exterior * borde_b
+
+			var p00 = Vector3(x00, altura_montana_v73(x00, z00, ancho, alto, fase), z00)
+			var p01 = Vector3(x01, altura_montana_v73(x01, z01, ancho, alto, fase), z01)
+			var p10 = Vector3(x10, altura_montana_v73(x10, z10, ancho, alto, fase), z10)
+			var p11 = Vector3(x11, altura_montana_v73(x11, z11, ancho, alto, fase), z11)
+
+			st.add_vertex(p00)
+			st.add_vertex(p01)
+			st.add_vertex(p11)
+			st.add_vertex(p00)
+			st.add_vertex(p11)
+			st.add_vertex(p10)
+
+	# Unificar vertices coincidentes antes de calcular normales suaves.
+	st.index()
+	st.generate_normals()
+	var malla = st.commit()
+	if malla == null:
+		push_error("No se pudo construir la malla de montaña V91.")
 		raiz.queue_free()
 		return
 
+	var visual = MeshInstance3D.new()
+	visual.name = "Superficie_Montana"
+	visual.mesh = malla
+	visual.material_override = material_montana_v91()
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(visual)
+
+	# La colisión usa exactamente la misma superficie visible.
+	var colision = CollisionShape3D.new()
+	var forma = malla.create_trimesh_shape()
+	if forma is ConcavePolygonShape3D:
+		forma.backface_collision = true
+	colision.shape = forma
+	raiz.add_child(colision)
+
 	objetos_mapa.append(pos)
 	registrar_culling_visual(raiz, 300.0)
+
+
 
 func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
