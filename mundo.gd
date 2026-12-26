@@ -8023,6 +8023,9 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 	var pivote = Node3D.new()
 	padre.add_child(pivote)
 	pivote.add_child(modelo)
+	# Actualizar las transformaciones antes de medir el modelo importado.
+	pivote.force_update_transform()
+	modelo.force_update_transform()
 	var mallas = modelo.find_children("*", "MeshInstance3D", true, false)
 	if modelo is MeshInstance3D:
 		mallas.append(modelo)
@@ -8055,6 +8058,8 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 
 	pivote.scale = escala
 	pivote.position = centro - Vector3(caja.get_center().x * escala.x, caja.position.y * escala.y, caja.get_center().z * escala.z)
+	pivote.force_update_transform()
+	modelo.force_update_transform()
 
 	# Algunas rocas tienen caras de una sola orientacion; duplicar material sin perder texturas.
 	if mostrar_dos_caras:
