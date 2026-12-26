@@ -1434,9 +1434,7 @@ func crear_mundo():
 
 	# Relieve y zonas naturales para que el mapa tenga más variedad.
 	crear_montana(Vector3(-125, 0, -105), 19.0, 13.0)
-	crear_montana(Vector3(-145, 0, -72), 13.0, 10.0)
 	crear_montana(Vector3(132, 0, -118), 21.0, 15.0)
-	crear_montana(Vector3(105, 0, -142), 14.0, 10.0)
 	crear_montana(Vector3(145, 0, 118), 18.0, 12.0)
 	crear_montana(Vector3(-142, 0, 132), 17.0, 12.0)
 
@@ -1485,9 +1483,7 @@ func crear_mundo():
 
 	# Nuevos relieves y lagunas secundarias para que cada zona tenga puntos de referencia.
 	crear_montana(Vector3(390, 0, -390), 26.0, 18.0)
-	crear_montana(Vector3(425, 0, -340), 18.0, 13.0)
 	crear_montana(Vector3(-410, 0, -385), 23.0, 16.0)
-	crear_montana(Vector3(-395, 0, -325), 15.0, 11.0)
 
 	# Fauna por hábitat: nuevos osos, alces, cabras, búhos, cocodrilos y nutrias.
 	for i in range(4):
