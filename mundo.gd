@@ -8513,10 +8513,10 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 			var malla = nodo as MeshInstance3D
 			if malla == null or malla.mesh == null:
 				continue
+			var es_suelo_v101 = false
+			var es_puente_v103 = false
 			if solo_colision_suelo_v101:
 				var actual_suelo_v101: Node = malla
-				var es_suelo_v101 = false
-				var es_puente_v103 = false
 				while actual_suelo_v101 != null and actual_suelo_v101 != pivote:
 					var nombre_suelo_v101 = actual_suelo_v101.name.to_lower()
 					if "ground" in nombre_suelo_v101 or "terrain" in nombre_suelo_v101 or "suelo" in nombre_suelo_v101:
