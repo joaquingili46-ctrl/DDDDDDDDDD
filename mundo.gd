@@ -2365,7 +2365,7 @@ func material_montana_v76() -> Material:
 	return material_montana_cache_v76
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	# V88: usar una sola montaña GLB completa con sus materiales originales.
+	# V89: montaña GLB completa; corregir caras invisibles sin alterar texturas.
 	# No combinarla con rocas aleatorias ni con una montaña procedural visible.
 	var ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff.glb"
 	if not ResourceLoader.exists(ruta_modelo):
@@ -2408,6 +2408,15 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		if malla == null or malla.mesh == null:
 			continue
 		malla.visible = true
+		# V89: conservar los materiales originales pero dibujar ambas caras.
+		# Algunos sectores del GLB tienen normales hacia el interior y con
+		# el descarte de caras traseras parecían desaparecer.
+		for superficie in range(malla.mesh.get_surface_count()):
+			var material_original = malla.get_active_material(superficie)
+			if material_original is BaseMaterial3D:
+				var material_doble_cara = material_original.duplicate() as BaseMaterial3D
+				material_doble_cara.cull_mode = BaseMaterial3D.CULL_DISABLED
+				malla.set_surface_override_material(superficie, material_doble_cara)
 		var caja_local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
 		if tiene_caja:
 			caja = caja.merge(caja_local)
