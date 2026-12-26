@@ -1391,6 +1391,20 @@ func crear_mundo():
 	for i in range(8):
 		crear_animal(Vector3(rng.randf_range(-92, 88), 0, rng.randf_range(-82, 86)), "Vaca")
 
+	# Nuevos animales GLB en zonas apropiadas del mapa.
+	for i in range(3):
+		crear_animal(Vector3(rng.randf_range(-80, 80), 0, rng.randf_range(105, 175)), "Caballo")
+	for i in range(3):
+		crear_animal(Vector3(rng.randf_range(-155, -75), 0, rng.randf_range(-80, 10)), "Alpaca")
+	for i in range(4):
+		crear_animal(Vector3(rng.randf_range(15, 75), 0, rng.randf_range(-55, 5)), "Gallina")
+	for i in range(2):
+		crear_animal(Vector3(rng.randf_range(85, 145), 0, rng.randf_range(115, 175)), "Burro")
+	for i in range(2):
+		crear_animal(Vector3(rng.randf_range(-65, 15), 0, rng.randf_range(70, 135)), "Perro")
+	crear_animal(Vector3(-315, 0, -260), "Yeti")
+	crear_animal(Vector3(315, 0, -310), "Dinosaurio")
+
 	# Dragones raros: se encuentran explorando, no aparecen cerca del refugio inicial.
 	crear_dragon(Vector3(-88, 0, -118), "Dragon de bosque", Color("#4d9b68"), 1.0)
 	crear_dragon(Vector3(-235, 0, 175), "Dragon de bosque", Color("#4d9b68"), 1.0)
@@ -4795,9 +4809,9 @@ func mostrar_flash_danio(cantidad: float):
 		return
 	if cantidad < 1.0 and reloj_flash_danio > 0.02:
 		return
-	var fuerza_flash = clampf(0.16 + cantidad * 0.014, 0.16, 0.48)
+	var fuerza_flash = clampf(0.045 + cantidad * 0.0035, 0.045, 0.12)
 	intensidad_flash_danio = maxf(intensidad_flash_danio, fuerza_flash)
-	reloj_flash_danio = 0.24
+	reloj_flash_danio = 0.16
 
 
 func actualizar_flash_danio(delta: float):
@@ -4806,7 +4820,7 @@ func actualizar_flash_danio(delta: float):
 	if reloj_flash_danio > 0.0:
 		reloj_flash_danio = maxf(0.0, reloj_flash_danio - delta)
 	else:
-		intensidad_flash_danio = move_toward(intensidad_flash_danio, 0.0, delta * 1.9)
+		intensidad_flash_danio = move_toward(intensidad_flash_danio, 0.0, delta * 1.45)
 	var color_actual = flash_danio.color
 	color_actual.a = intensidad_flash_danio
 	flash_danio.color = color_actual
@@ -6271,9 +6285,42 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	var tipo = tipo_forzado
 	if tipo == "":
 		var roll = randf()
-		tipo = "Vaca" if roll < 0.10 else "Ciervo" if roll < 0.27 else "Conejo" if roll < 0.41 else "Jabali" if roll < 0.54 else "Lobo" if roll < 0.68 else "Zorro" if roll < 0.82 else "Ave"
+		if roll < 0.09:
+			tipo = "Vaca"
+		elif roll < 0.20:
+			tipo = "Ciervo"
+		elif roll < 0.30:
+			tipo = "Conejo"
+		elif roll < 0.39:
+			tipo = "Jabali"
+		elif roll < 0.48:
+			tipo = "Lobo"
+		elif roll < 0.57:
+			tipo = "Zorro"
+		elif roll < 0.64:
+			tipo = "Ave"
+		elif roll < 0.69:
+			tipo = "Alpaca"
+		elif roll < 0.74:
+			tipo = "Caballo"
+		elif roll < 0.78:
+			tipo = "Burro"
+		elif roll < 0.82:
+			tipo = "Gallina"
+		elif roll < 0.86:
+			tipo = "Gato"
+		elif roll < 0.90:
+			tipo = "Perro"
+		elif roll < 0.94:
+			tipo = "Toro"
+		elif roll < 0.97:
+			tipo = "Rana"
+	elif roll < 0.985:
+			tipo = "Yeti"
+		else:
+			tipo = "Dinosaurio"
 	animal.set_meta("tipo_animal", tipo)
-	var vida_especie = 48 if tipo == "Vaca" else 28
+	var vida_especie = 58 if tipo in ["Toro", "Yeti", "Dinosaurio"] else (48 if tipo in ["Vaca", "Caballo", "Burro"] else 28)
 	animal.set_meta("vida", vida_especie)
 	animal.set_meta("vida_max", vida_especie)
 	animal.set_meta("rumbo", Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized())
@@ -6284,15 +6331,29 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	add_child(animal)
 
 	# V55: fauna externa; las colisiones y la IA siguen siendo las originales.
-	var modelos = {"Vaca":"Cow.glb", "Ciervo":"Deer.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb", "Alce":"Stag.glb", "Ave":"Pigeon.glb"}
-	var medidas = {"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.3,2.0,2.2), "Zorro":Vector3(0.8,1.0,1.8), "Conejo":Vector3(0.65,0.75,0.9), "Alce":Vector3(1.8,2.6,2.7), "Ave":Vector3(0.65,0.7,0.9)}
+	var modelos = {
+		"Vaca":"Cow.glb", "Ciervo":"Deer.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb",
+		"Alce":"Stag.glb", "Ave":"Pigeon.glb", "Alpaca":"Alpaca.glb",
+		"Caballo":"Horse.glb", "Burro":"Donkey.glb", "Gallina":"Chicken.glb",
+		"Gato":"Cat.glb", "Perro":"Husky.glb", "Toro":"Bull.glb",
+		"Rana":"Frog.glb", "Yeti":"Yeti.glb", "Dinosaurio":"Dino.glb"
+	}
+	var medidas = {
+		"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.3,2.0,2.2),
+		"Zorro":Vector3(0.8,1.0,1.8), "Conejo":Vector3(0.65,0.75,0.9),
+		"Alce":Vector3(1.8,2.6,2.7), "Ave":Vector3(0.65,0.7,0.9),
+		"Alpaca":Vector3(1.15,1.55,1.75), "Caballo":Vector3(1.55,2.1,2.7),
+		"Burro":Vector3(1.25,1.75,2.3), "Gallina":Vector3(0.60,0.72,0.82),
+		"Gato":Vector3(0.70,0.78,1.15), "Perro":Vector3(0.90,1.10,1.70),
+		"Toro":Vector3(1.8,2.0,2.8), "Rana":Vector3(1.0,0.8,1.0),
+		"Yeti":Vector3(1.7,2.5,2.2), "Dinosaurio":Vector3(1.8,2.5,3.2)
+	}
 	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
-		# Ajustes de frente por especie: la vaca y el zorro miran al +Z;
-		# el ciervo ya usa el frente -Z del movimiento de Godot.
-		if tipo in ["Vaca", "Zorro"]:
-			var pivote_visual_animal = animal.get_node_or_null("ModeloExternoV55") as Node3D
-			if pivote_visual_animal != null:
-				pivote_visual_animal.rotation.y = PI
+		# Los GLB de fauna de este paquete usan +Z como frente; el controlador
+		# orienta el cuerpo hacia -Z. El pivote visual corrige ese eje sin tocar la IA.
+		var pivote_visual_animal = animal.get_node_or_null("ModeloExternoV55") as Node3D
+		if pivote_visual_animal != null:
+			pivote_visual_animal.rotation.y = PI
 		var col_externa = CollisionShape3D.new()
 		var forma_externa = BoxShape3D.new()
 		forma_externa.size = Vector3(medidas[tipo].x * 0.75, medidas[tipo].y * 0.8, medidas[tipo].z * 0.8)
@@ -7366,9 +7427,9 @@ func _physics_process(delta):
 			var tipo_animal = str(animal.get_meta("tipo_animal", "Ciervo"))
 			var rumbo: Vector3 = animal.get_meta("rumbo", Vector3.FORWARD)
 			var cambio = float(animal.get_meta("cambio_rumbo", 1.0)) - delta_ia
-			var velocidad_animal = 1.35 if tipo_animal == "Vaca" else (2.8 if tipo_animal in ["Ciervo", "Alce"] else (2.1 if tipo_animal == "Jabali" else (3.4 if tipo_animal in ["Zorro", "Nutria"] else (4.8 if tipo_animal in ["Ave", "Buho"] else 2.5))))
-			var depredador = tipo_animal in ["Lobo", "Jabali", "Oso", "Cocodrilo"]
-			var puede_perseguir = (not nadando or tipo_animal == "Cocodrilo") and distancia < (15.0 if tipo_animal == "Oso" else 12.0)
+			var velocidad_animal = 1.35 if tipo_animal == "Vaca" else (4.1 if tipo_animal == "Caballo" else (3.0 if tipo_animal == "Burro" else (2.4 if tipo_animal == "Alpaca" else (2.0 if tipo_animal == "Gallina" else (3.1 if tipo_animal in ["Gato", "Rana"] else (3.8 if tipo_animal == "Perro" else (2.8 if tipo_animal == "Toro" else (3.4 if tipo_animal == "Yeti" else (4.0 if tipo_animal == "Dinosaurio" else (2.8 if tipo_animal in ["Ciervo", "Alce"] else (2.1 if tipo_animal == "Jabali" else (3.4 if tipo_animal in ["Zorro", "Nutria"] else (4.8 if tipo_animal in ["Ave", "Buho"] else 2.5))))))))))))
+			var depredador = tipo_animal in ["Lobo", "Jabali", "Oso", "Cocodrilo", "Yeti", "Dinosaurio"]
+			var puede_perseguir = (not nadando or tipo_animal == "Cocodrilo") and distancia < (15.0 if tipo_animal in ["Oso", "Yeti", "Dinosaurio"] else 12.0)
 			if tipo_animal == "Alce" and distancia < 4.0:
 				puede_perseguir = true
 			var huir_restante = maxf(0.0, float(animal.get_meta("huir_restante", 0.0)) - delta_ia)
@@ -7379,12 +7440,12 @@ func _physics_process(delta):
 				rumbo.y = 0.0
 				if rumbo.length() > 0.01:
 					rumbo = rumbo.normalized()
-				velocidad_animal = 4.8 if tipo_animal in ["Lobo", "Cocodrilo"] else (4.1 if tipo_animal == "Oso" else (4.4 if tipo_animal == "Alce" else 3.6))
+				velocidad_animal = 4.8 if tipo_animal in ["Lobo", "Cocodrilo", "Dinosaurio"] else (4.1 if tipo_animal in ["Oso", "Yeti"] else (4.4 if tipo_animal in ["Alce", "Toro"] else 3.6))
 				cambio = 0.5
 				var reloj_ataque_animal = maxf(0.0, float(animal.get_meta("reloj_ataque", 0.0)) - delta_ia)
 				var alcance_ataque = 2.2 if tipo_animal == "Cocodrilo" else 1.9
 				if distancia < alcance_ataque and reloj_ataque_animal <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
-					var danio_animal = 11.0 if tipo_animal in ["Oso", "Cocodrilo"] else (10.0 if tipo_animal == "Alce" else (8.0 if tipo_animal == "Lobo" else 7.0))
+					var danio_animal = 11.0 if tipo_animal in ["Oso", "Cocodrilo", "Dinosaurio"] else (10.0 if tipo_animal in ["Alce", "Yeti", "Toro"] else (8.0 if tipo_animal == "Lobo" else 7.0))
 					vida = maxf(0.0, vida - danio_animal)
 					mostrar_flash_danio(danio_animal)
 					reproducir_sonido("sonido_animal", -8.0)
