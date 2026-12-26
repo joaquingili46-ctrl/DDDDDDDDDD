@@ -6820,6 +6820,23 @@ func actualizar_dragones(delta: float):
 		var fase = float(dragon.get_meta("fase", 0.0)) + delta
 		dragon.set_meta("fase", fase)
 
+		# Diagnostico del modelo estatico: una sola vez por modelo de dragon.
+		if not dragon.has_meta("estructura_dragon_v66"):
+			dragon.set_meta("estructura_dragon_v66", true)
+			var modelo_diag = dragon.get_node_or_null("ModeloExternoV55")
+			if modelo_diag != null:
+				print("DRAGON DIAGNOSTICO: inicio")
+				for nodo in modelo_diag.find_children("*", "Skeleton3D", true, false):
+					var esqueleto = nodo as Skeleton3D
+					var nombres: PackedStringArray = []
+					for i in range(esqueleto.get_bone_count()):
+						nombres.append(esqueleto.get_bone_name(i))
+					print("DRAGON ESQUELETO: ", nombres)
+				for nodo in modelo_diag.find_children("*", "MeshInstance3D", true, false):
+					var m = nodo as MeshInstance3D
+					print("DRAGON MALLA: ", m.name, " caja: ", m.get_aabb(), " esqueleto: ", m.skeleton)
+				print("DRAGON DIAGNOSTICO: fin")
+
 		# V64: el modelo externo usa su propio clip de vuelo, no el reposo.
 		if not dragon.has_meta("vuelo_clip_v64"):
 			var pivote_externo = dragon.get_node_or_null("ModeloExternoV55")
