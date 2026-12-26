@@ -14,7 +14,7 @@ generator_parameters={
 
 [deps]
 
-source_file="res://assets/models/Naturaleza/granite-cliff-end-slope_grass.jpg"
+source_file="res://assets/models/Naturaleza/Naturaleza/Naturaleza/granite-cliff-end-slope_grass.jpg"
 dest_files=["res://.godot/imported/granite-cliff-end-slope_grass.jpg-6ce458713e6fb5ca05c65fdd1bf0006f.s3tc.ctex"]
 
 [params]
