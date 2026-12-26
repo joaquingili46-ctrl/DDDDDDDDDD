@@ -764,7 +764,7 @@ func crear_audio_juego():
 	audio_musica_ambiente = AudioStreamPlayer.new()
 	audio_musica_ambiente.name = "MusicaAmbienteOriginal"
 	audio_musica_ambiente.stream = generar_musica_ambiente_v53()
-	audio_musica_ambiente.volume_db = -23.0
+	audio_musica_ambiente.volume_db = -20.0
 	add_child(audio_musica_ambiente)
 	aplicar_volumen_general()
 	tipo_ambiente_actual = ""
@@ -1998,7 +1998,7 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	var audio_vuelo_dragon = AudioStreamPlayer3D.new()
 	audio_vuelo_dragon.name = "AudioVueloDragon"
 	audio_vuelo_dragon.stream = obtener_sonido("sonido_dragon_vuelo")
-	audio_vuelo_dragon.volume_db = -23.0
+	audio_vuelo_dragon.volume_db = -19.0
 	audio_vuelo_dragon.unit_size = 8.0
 	audio_vuelo_dragon.max_distance = 72.0
 	dragon.add_child(audio_vuelo_dragon)
@@ -4793,6 +4793,8 @@ func crear_flash_danio():
 func mostrar_flash_danio(cantidad: float):
 	if flash_danio == null or not is_instance_valid(flash_danio):
 		return
+	if cantidad < 1.0 and reloj_flash_danio > 0.02:
+		return
 	var fuerza_flash = clampf(0.16 + cantidad * 0.014, 0.16, 0.48)
 	intensidad_flash_danio = maxf(intensidad_flash_danio, fuerza_flash)
 	reloj_flash_danio = 0.24
@@ -6955,7 +6957,6 @@ func actualizar_dragones(delta: float):
 						elif "attack" in nombre_bajo:
 							clip_attack = str(nombre_clip)
 					datos_clips.append([reproductor, clip_idle, clip_fly, clip_attack])
-					print("DRAGON CLIPS ", str(dragon.get_meta("nombre_dragon", "Dragon")), ": ", reproductor.get_animation_list())
 			dragon.set_meta("clips_dragon_v67", datos_clips)
 		var estado_dragon = "Fly"
 		if bool(dragon.get_meta("domesticado", false)) and not (dragon_montado and dragon_companero == dragon):
@@ -7049,7 +7050,6 @@ func actualizar_dragones(delta: float):
 			dragon.set_meta("ataque_anim_hasta_v67", fase + 1.2)
 			var danio_dragon = float(dragon.get_meta("ataque", 12))
 			vida = maxf(0.0, vida - danio_dragon)
-			mostrar_flash_danio(danio_dragon)
 			mostrar_flash_danio(danio_dragon)
 			reproducir_sonido_3d(dragon, "sonido_dragon_ataque", -4.0)
 			reproducir_sonido("sonido_danio", -7.0)
