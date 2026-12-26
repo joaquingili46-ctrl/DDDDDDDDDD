@@ -6315,7 +6315,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 			tipo = "Toro"
 		elif roll < 0.97:
 			tipo = "Rana"
-	elif roll < 0.985:
+		elif roll < 0.985:
 			tipo = "Yeti"
 		else:
 			tipo = "Dinosaurio"
@@ -7427,7 +7427,36 @@ func _physics_process(delta):
 			var tipo_animal = str(animal.get_meta("tipo_animal", "Ciervo"))
 			var rumbo: Vector3 = animal.get_meta("rumbo", Vector3.FORWARD)
 			var cambio = float(animal.get_meta("cambio_rumbo", 1.0)) - delta_ia
-			var velocidad_animal = 1.35 if tipo_animal == "Vaca" else (4.1 if tipo_animal == "Caballo" else (3.0 if tipo_animal == "Burro" else (2.4 if tipo_animal == "Alpaca" else (2.0 if tipo_animal == "Gallina" else (3.1 if tipo_animal in ["Gato", "Rana"] else (3.8 if tipo_animal == "Perro" else (2.8 if tipo_animal == "Toro" else (3.4 if tipo_animal == "Yeti" else (4.0 if tipo_animal == "Dinosaurio" else (2.8 if tipo_animal in ["Ciervo", "Alce"] else (2.1 if tipo_animal == "Jabali" else (3.4 if tipo_animal in ["Zorro", "Nutria"] else (4.8 if tipo_animal in ["Ave", "Buho"] else 2.5))))))))))))
+			var velocidad_animal = 2.5
+			match tipo_animal:
+				"Vaca":
+					velocidad_animal = 1.35
+				"Ciervo", "Alce":
+					velocidad_animal = 2.8
+				"Jabali":
+					velocidad_animal = 2.1
+				"Zorro", "Nutria":
+					velocidad_animal = 3.4
+				"Ave", "Buho":
+					velocidad_animal = 4.8
+				"Caballo":
+					velocidad_animal = 4.1
+				"Burro":
+					velocidad_animal = 3.0
+				"Alpaca":
+					velocidad_animal = 2.4
+				"Gallina":
+					velocidad_animal = 2.0
+				"Gato", "Rana":
+					velocidad_animal = 3.1
+				"Perro":
+					velocidad_animal = 3.8
+				"Toro":
+					velocidad_animal = 2.8
+				"Yeti":
+					velocidad_animal = 3.4
+				"Dinosaurio":
+					velocidad_animal = 4.0
 			var depredador = tipo_animal in ["Lobo", "Jabali", "Oso", "Cocodrilo", "Yeti", "Dinosaurio"]
 			var puede_perseguir = (not nadando or tipo_animal == "Cocodrilo") and distancia < (15.0 if tipo_animal in ["Oso", "Yeti", "Dinosaurio"] else 12.0)
 			if tipo_animal == "Alce" and distancia < 4.0:
