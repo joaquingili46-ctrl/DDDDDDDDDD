@@ -2309,9 +2309,24 @@ func altura_montana_v73(x: float, z: float, ancho: float, alto: float, fase: flo
 	var detalle = 0.92 + 0.06 * sin(x * 0.23 + fase) * cos(z * 0.19) + 0.04 * sin(z * 0.31 + x * 0.13)
 	return alto * 1.35 * base * detalle - 0.10
 
+# V75: descubrir las rocas del pack instalado sin adivinar nombres.
+func modelos_montana_v75() -> Array[String]:
+	var archivos: Array[String] = []
+	var carpeta = DirAccess.open("res://assets/models/Naturaleza")
+	if carpeta == null:
+		return archivos
+	for nombre in carpeta.get_files():
+		var minus = nombre.to_lower()
+		if not (minus.ends_with(".glb") or minus.ends_with(".gltf")):
+			continue
+		if "rock" in minus or "cliff" in minus or "mountain" in minus or "stone" in minus or "roca" in minus or "montana" in minus:
+			archivos.append(nombre)
+	archivos.sort()
+	return archivos
+
 func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var montana = StaticBody3D.new()
-	montana.name = "Montana_Con_Acantilados_V74"
+	montana.name = "Montana_Natural_V75"
 	montana.position = pos
 	montana.set_meta("ef_no_desactivar_colision", true)
 	add_child(montana)
@@ -2340,24 +2355,37 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	visual.mesh = malla
 	visual.material_override = crear_material_roca(Color("#777e73"))
 	montana.add_child(visual)
-	# La misma malla define la superficie pisable: sin cajas invisibles.
 	var col = CollisionShape3D.new()
-	col.shape = malla.create_trimesh_shape()
+	var forma = malla.create_trimesh_shape()
+	if forma is ConcavePolygonShape3D:
+		forma.backface_collision = true
+	col.shape = forma
 	montana.add_child(col)
-	# Acantilados del pack sobre el relieve continuo; dejamos libre la subida.
-	# Las piezas se colocan en ambos lados y usan la misma geometria para colision.
-	for lado in [-1.0, 1.0]:
-		for i in range(3):
-			var x = (float(i) - 1.0) * ancho * 0.48
-			var z = lado * ancho * 0.65
+	# Las piezas importadas conservan sus materiales y usan colision de malla.
+	var modelos = modelos_montana_v75()
+	if modelos.is_empty():
+		push_warning("No se encontraron rocas en assets/models/Naturaleza")
+	else:
+		var rng = RandomNumberGenerator.new()
+		rng.seed = int(absf(pos.x * 173.0 + pos.z * 97.0)) + 75
+		var inicio = rng.randi_range(0, modelos.size() - 1)
+		# Distribucion irregular alrededor de la montana; dejamos pasos libres.
+		for i in range(12):
+			var angulo = TAU * float(i) / 12.0 + rng.randf_range(-0.12, 0.12)
+			var distancia = rng.randf_range(0.55, 0.91)
+			var x = cos(angulo) * ancho * distancia
+			var z = sin(angulo) * ancho * distancia
 			var y = altura_montana_v73(x, z, ancho, alto, fase)
 			var soporte = Node3D.new()
-			soporte.position = Vector3(x, y - alto * 0.20, z)
-			soporte.rotation.y = 0.0 if lado > 0.0 else PI
 			montana.add_child(soporte)
+			soporte.position = Vector3(x, y - alto * 0.16, z)
+			soporte.rotation.y = rng.randf_range(0.0, TAU)
 			var cuerpo = StaticBody3D.new()
+			cuerpo.set_meta("ef_no_desactivar_colision", true)
 			soporte.add_child(cuerpo)
-			colocar_modelo_natural_v69(cuerpo, "granite-cliff-ledge.glb", Vector3.ZERO, Vector3(ancho * 0.48, alto * 0.48, ancho * 0.30), true)
+			var archivo = modelos[(inicio + i) % modelos.size()]
+			var medida = Vector3(ancho * rng.randf_range(0.32, 0.56), alto * rng.randf_range(0.30, 0.53), ancho * rng.randf_range(0.26, 0.43))
+			colocar_modelo_natural_v69(cuerpo, archivo, Vector3.ZERO, medida, true)
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
