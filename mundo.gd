@@ -465,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 105 — MONTAÑAS CERRADAS Y VISIBLES"
+			version.text = "VERSIÓN 106 — TEXTURAS PBR DE TERRENO Y ROCA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -1118,33 +1118,233 @@ void fragment() {
 	return material
 
 
+# V106: carga automáticamente mapas PBR PNG/JPG guardados en assets/textures/terreno.
+var texturas_terreno_cache_v106: Dictionary = {}
+var materiales_terreno_cache_v106: Dictionary = {}
+
+
+func buscar_archivo_textura_terreno_v106(tipo: String, mapa: String) -> String:
+	var carpeta_raiz_v106 = "res://assets/textures/terreno/" + tipo
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(carpeta_raiz_v106)):
+		push_warning("V106: no existe la carpeta " + carpeta_raiz_v106)
+		return ""
+
+	var pendientes_v106: Array[String] = [carpeta_raiz_v106]
+	var archivos_v106: Array[String] = []
+	while not pendientes_v106.is_empty():
+		var carpeta_actual_v106 = pendientes_v106.pop_back()
+		var directorio_v106 = DirAccess.open(carpeta_actual_v106)
+		if directorio_v106 == null:
+			continue
+		directorio_v106.list_dir_begin()
+		var nombre_archivo_v106 = directorio_v106.get_next()
+		while nombre_archivo_v106 != "":
+			if nombre_archivo_v106 != "." and nombre_archivo_v106 != "..":
+				var ruta_archivo_v106 = carpeta_actual_v106.path_join(nombre_archivo_v106)
+				if directorio_v106.current_is_dir():
+					pendientes_v106.append(ruta_archivo_v106)
+				else:
+					var extension_v106 = nombre_archivo_v106.get_extension().to_lower()
+					if extension_v106 in ["png", "jpg", "jpeg", "webp"]:
+						archivos_v106.append(ruta_archivo_v106)
+			nombre_archivo_v106 = directorio_v106.get_next()
+		directorio_v106.list_dir_end()
+
+	var prioridades_v106: Array[String] = []
+	match mapa:
+		"albedo":
+			prioridades_v106 = ["_color", "albedo", "basecolor", "diffuse"]
+		"normal":
+			prioridades_v106 = ["normalgl", "normal"]
+		"roughness":
+			prioridades_v106 = ["roughness", "rough"]
+		"ao":
+			prioridades_v106 = ["ambientocclusion", "occlusion", "_ao"]
+		_:
+			return ""
+
+	for prioridad_v106 in prioridades_v106:
+		for archivo_v106 in archivos_v106:
+			var nombre_lower_v106 = archivo_v106.get_file().to_lower()
+			if prioridad_v106 in nombre_lower_v106:
+				if mapa == "normal" and "normaldx" in nombre_lower_v106:
+					continue
+				return archivo_v106
+
+	# Si no existe NormalGL pero sí NormalDX, lo usamos como último recurso.
+	if mapa == "normal":
+		for archivo_v106 in archivos_v106:
+			var nombre_lower_v106 = archivo_v106.get_file().to_lower()
+			if "normal" in nombre_lower_v106:
+				return archivo_v106
+	return ""
+
+
+func cargar_textura_terreno_v106(tipo: String, mapa: String) -> Texture2D:
+	var clave_v106 = tipo + "_" + mapa
+	if texturas_terreno_cache_v106.has(clave_v106):
+		return texturas_terreno_cache_v106[clave_v106] as Texture2D
+	var ruta_v106 = buscar_archivo_textura_terreno_v106(tipo, mapa)
+	if ruta_v106 == "":
+		push_warning("V106: no encontré el mapa " + mapa + " de " + tipo + ".")
+		texturas_terreno_cache_v106[clave_v106] = null
+		return null
+	var textura_v106 = ResourceLoader.load(ruta_v106) as Texture2D
+	if textura_v106 == null:
+		push_warning("V106: no se pudo cargar " + ruta_v106)
+		texturas_terreno_cache_v106[clave_v106] = null
+		return null
+	texturas_terreno_cache_v106[clave_v106] = textura_v106
+	print("V106 TEXTURA OK: ", clave_v106, " -> ", ruta_v106)
+	return textura_v106
+
+
+func crear_material_suelo_texturizado_v106(doble_cara: bool = false) -> ShaderMaterial:
+	var clave_material_v106 = "suelo_texturizado_v106_doble" if doble_cara else "suelo_texturizado_v106"
+	if materiales_terreno_cache_v106.has(clave_material_v106):
+		return materiales_terreno_cache_v106[clave_material_v106] as ShaderMaterial
+
+	var shader_v106 = Shader.new()
+	shader_v106.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform sampler2D cesped_color : source_color, repeat_enable;
+uniform sampler2D tierra_color : source_color, repeat_enable;
+uniform sampler2D cesped_normal : hint_normal, repeat_enable;
+uniform sampler2D tierra_normal : hint_normal, repeat_enable;
+uniform sampler2D cesped_roughness : repeat_enable;
+uniform sampler2D tierra_roughness : repeat_enable;
+uniform sampler2D cesped_ao : repeat_enable;
+uniform sampler2D tierra_ao : repeat_enable;
+uniform bool tiene_cesped_normal = false;
+uniform bool tiene_tierra_normal = false;
+uniform bool tiene_cesped_roughness = false;
+uniform bool tiene_tierra_roughness = false;
+uniform bool tiene_cesped_ao = false;
+uniform bool tiene_tierra_ao = false;
+varying vec3 posicion_mundo_v106;
+float hash_v106(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float ruido_v106(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash_v106(i);
+	float b = hash_v106(i + vec2(1.0, 0.0));
+	float c = hash_v106(i + vec2(0.0, 1.0));
+	float d = hash_v106(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void vertex() {
+	posicion_mundo_v106 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 uv = posicion_mundo_v106.xz * 0.16;
+	vec3 cesped = texture(cesped_color, uv).rgb;
+	vec3 tierra = texture(tierra_color, uv * 0.92).rgb;
+	float manchas = ruido_v106(posicion_mundo_v106.xz * 0.021 + vec2(18.4, 72.1));
+	float parches_tierra = smoothstep(0.56, 0.80, manchas) * 0.38;
+	float grano = ruido_v106(posicion_mundo_v106.xz * 0.44);
+	vec3 color = mix(cesped, tierra, parches_tierra);
+	color *= 0.94 + grano * 0.12;
+	ALBEDO = color;
+	ROUGHNESS = 0.94;
+	if (tiene_cesped_roughness) {
+		float rugosidad_cesped = texture(cesped_roughness, uv).r;
+		float rugosidad_tierra = tiene_tierra_roughness ? texture(tierra_roughness, uv * 0.92).r : rugosidad_cesped;
+		ROUGHNESS = mix(rugosidad_cesped, rugosidad_tierra, parches_tierra);
+	}
+	if (tiene_cesped_normal) {
+		vec3 normal_cesped = texture(cesped_normal, uv).rgb;
+		vec3 normal_tierra = tiene_tierra_normal ? texture(tierra_normal, uv * 0.92).rgb : normal_cesped;
+		NORMAL_MAP = mix(normal_cesped, normal_tierra, parches_tierra);
+		NORMAL_MAP_DEPTH = 0.48;
+	}
+	if (tiene_cesped_ao) {
+		float ao_cesped = texture(cesped_ao, uv).r;
+		float ao_tierra = tiene_tierra_ao ? texture(tierra_ao, uv * 0.92).r : ao_cesped;
+		AO = mix(ao_cesped, ao_tierra, parches_tierra);
+	}
+	METALLIC = 0.0;
+	SPECULAR = 0.24;
+}
+"""
+	if doble_cara:
+		shader_v106.code = shader_v106.code.replace(
+			"specular_schlick_ggx;",
+			"specular_schlick_ggx, cull_disabled;"
+		)
+
+	var material_v106 = ShaderMaterial.new()
+	material_v106.shader = shader_v106
+	var cesped_color_v106 = cargar_textura_terreno_v106("grass", "albedo")
+	var tierra_color_v106 = cargar_textura_terreno_v106("dirt", "albedo")
+	var cesped_normal_v106 = cargar_textura_terreno_v106("grass", "normal")
+	var tierra_normal_v106 = cargar_textura_terreno_v106("dirt", "normal")
+	var cesped_rough_v106 = cargar_textura_terreno_v106("grass", "roughness")
+	var tierra_rough_v106 = cargar_textura_terreno_v106("dirt", "roughness")
+	var cesped_ao_v106 = cargar_textura_terreno_v106("grass", "ao")
+	var tierra_ao_v106 = cargar_textura_terreno_v106("dirt", "ao")
+
+	if cesped_color_v106 != null:
+		material_v106.set_shader_parameter("cesped_color", cesped_color_v106)
+	if tierra_color_v106 != null:
+		material_v106.set_shader_parameter("tierra_color", tierra_color_v106)
+	if cesped_normal_v106 != null:
+		material_v106.set_shader_parameter("cesped_normal", cesped_normal_v106)
+	if tierra_normal_v106 != null:
+		material_v106.set_shader_parameter("tierra_normal", tierra_normal_v106)
+	if cesped_rough_v106 != null:
+		material_v106.set_shader_parameter("cesped_roughness", cesped_rough_v106)
+	if tierra_rough_v106 != null:
+		material_v106.set_shader_parameter("tierra_roughness", tierra_rough_v106)
+	if cesped_ao_v106 != null:
+		material_v106.set_shader_parameter("cesped_ao", cesped_ao_v106)
+	if tierra_ao_v106 != null:
+		material_v106.set_shader_parameter("tierra_ao", tierra_ao_v106)
+
+	material_v106.set_shader_parameter("tiene_cesped_normal", cesped_normal_v106 != null)
+	material_v106.set_shader_parameter("tiene_tierra_normal", tierra_normal_v106 != null)
+	material_v106.set_shader_parameter("tiene_cesped_roughness", cesped_rough_v106 != null)
+	material_v106.set_shader_parameter("tiene_tierra_roughness", tierra_rough_v106 != null)
+	material_v106.set_shader_parameter("tiene_cesped_ao", cesped_ao_v106 != null)
+	material_v106.set_shader_parameter("tiene_tierra_ao", tierra_ao_v106 != null)
+	materiales_terreno_cache_v106[clave_material_v106] = material_v106
+	return material_v106
+
+
+func crear_material_roca_texturizado_v106(doble_cara: bool = true) -> StandardMaterial3D:
+	var clave_material_v106 = "roca_texturizada_v106"
+	if materiales_terreno_cache_v106.has(clave_material_v106):
+		return materiales_terreno_cache_v106[clave_material_v106] as StandardMaterial3D
+
+	var material_v106 = StandardMaterial3D.new()
+	material_v106.albedo_color = Color.WHITE
+	material_v106.albedo_texture = cargar_textura_terreno_v106("rock", "albedo")
+	material_v106.normal_texture = cargar_textura_terreno_v106("rock", "normal")
+	material_v106.normal_enabled = material_v106.normal_texture != null
+	material_v106.normal_scale = 0.58
+	material_v106.roughness_texture = cargar_textura_terreno_v106("rock", "roughness")
+	material_v106.roughness = 0.96
+	material_v106.ao_texture = cargar_textura_terreno_v106("rock", "ao")
+	material_v106.ao_enabled = material_v106.ao_texture != null
+	material_v106.uv1_triplanar = true
+	material_v106.uv1_world_triplanar = true
+	material_v106.uv1_scale = Vector3.ONE * 0.13
+	material_v106.cull_mode = BaseMaterial3D.CULL_DISABLED if doble_cara else BaseMaterial3D.CULL_BACK
+	materiales_terreno_cache_v106[clave_material_v106] = material_v106
+	return material_v106
+
+
 var material_suelo_montana_v105: ShaderMaterial = null
 
 func crear_material_suelo_montana_doble_v105() -> ShaderMaterial:
-	if material_suelo_montana_v105 != null:
-		return material_suelo_montana_v105
-	var base_suelo_v105 = crear_material_suelo()
-	var shader_suelo_v105 = Shader.new()
-	shader_suelo_v105.code = base_suelo_v105.shader.code.replace(
-		"render_mode diffuse_burley, specular_schlick_ggx;",
-		"render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;"
-	)
-	material_suelo_montana_v105 = ShaderMaterial.new()
-	material_suelo_montana_v105.shader = shader_suelo_v105
-	return material_suelo_montana_v105
+	return crear_material_suelo_texturizado_v106(true)
 
 
-func crear_material_roca_doble_v105(color: Color) -> ShaderMaterial:
-	var base_roca_v105 = crear_material_roca(color)
-	var shader_roca_v105 = Shader.new()
-	shader_roca_v105.code = base_roca_v105.shader.code.replace(
-		"shader_type spatial;",
-		"shader_type spatial;\nrender_mode cull_disabled;"
-	)
-	var material_roca_v105 = ShaderMaterial.new()
-	material_roca_v105.shader = shader_roca_v105
-	material_roca_v105.set_shader_parameter("tono_base", color)
-	return material_roca_v105
+func crear_material_roca_doble_v105(color: Color) -> Material:
+	return crear_material_roca_texturizado_v106(true)
 
 
 func crear_material_suelo() -> ShaderMaterial:
@@ -1397,7 +1597,7 @@ func crear_mundo():
 	add_child(suelo)
 	var malla_suelo = caja(suelo, Vector3(960, 0.2, 960),
 		Vector3(0, -0.1, 0), Color("#527b40"), true)
-	malla_suelo.material_override = crear_material_suelo()
+	malla_suelo.material_override = crear_material_suelo_texturizado_v106(false)
 
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 12345
