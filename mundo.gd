@@ -6820,6 +6820,48 @@ func actualizar_dragones(delta: float):
 		var fase = float(dragon.get_meta("fase", 0.0)) + delta
 		dragon.set_meta("fase", fase)
 
+		# V64: el modelo externo usa su propio clip de vuelo, no el reposo.
+		if not dragon.has_meta("vuelo_clip_v64"):
+			var pivote_externo = dragon.get_node_or_null("ModeloExternoV55")
+			var reproductores: Array = []
+			if pivote_externo != null:
+				for nodo in pivote_externo.find_children("*", "AnimationPlayer", true, false):
+					var anim = nodo as AnimationPlayer
+					var elegido = ""
+					var prioridad = -1
+					for clip in anim.get_animation_list():
+						var nombre = str(clip).to_lower()
+						if nombre == "reset":
+							continue
+						var puntaje = 0
+						if "idle" in nombre or "rest" in nombre:
+							puntaje = 1
+						if "wing" in nombre or "flap" in nombre:
+							puntaje = 3
+						if "fly" in nombre or "flight" in nombre or "vuelo" in nombre:
+							puntaje = 4
+						if puntaje > prioridad:
+							prioridad = puntaje
+							elegido = str(clip)
+					if elegido != "":
+						reproductores.append([anim, elegido])
+			dragon.set_meta("vuelo_clip_v64", reproductores)
+		for dato in dragon.get_meta("vuelo_clip_v64", []):
+			var anim = dato[0] as AnimationPlayer
+			if is_instance_valid(anim) and anim.current_animation != str(dato[1]):
+				anim.play(str(dato[1]), 0.3)
+		# Balanceo visual en los giros sin rotar la colisión ni el rumbo.
+		var visual = dragon.get_node_or_null("ModeloExternoV55") as Node3D
+		if visual != null:
+			var rumbo_actual: Vector3 = dragon.get_meta("rumbo", Vector3.FORWARD)
+			var rumbo_previo: Vector3 = dragon.get_meta("rumbo_previo_v64", rumbo_actual)
+			var giro_visual = clampf(rumbo_previo.cross(rumbo_actual).y * 14.0, -0.28, 0.28)
+			var inclinacion = float(dragon.get_meta("inclinacion_v64", 0.0))
+			inclinacion = lerpf(inclinacion, giro_visual, clampf(delta * 3.0, 0.0, 1.0))
+			dragon.set_meta("inclinacion_v64", inclinacion)
+			dragon.set_meta("rumbo_previo_v64", rumbo_actual)
+			visual.rotation.z = inclinacion
+			visual.rotation.x = sin(fase * 2.1) * 0.035
 		# Aleteo y movimiento suave de la cola, también en dragones domesticados.
 		var aleteo = sin(fase * 5.2) * 0.52
 		var ala_izq = dragon.get_meta("ala_izq", null) as Node3D
