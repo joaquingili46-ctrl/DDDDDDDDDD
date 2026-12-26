@@ -2309,18 +2309,28 @@ func altura_montana_v73(x: float, z: float, ancho: float, alto: float, fase: flo
 	var detalle = 0.92 + 0.06 * sin(x * 0.23 + fase) * cos(z * 0.19) + 0.04 * sin(z * 0.31 + x * 0.13)
 	return alto * 1.35 * base * detalle - 0.10
 
-# V75: descubrir las rocas del pack instalado sin adivinar nombres.
+# V78: buscar modelos de roca recursivamente porque el pack puede venir dentro de subcarpetas.
+func _recopilar_modelos_montana_v78(ruta: String, archivos: Array[String]) -> void:
+	var carpeta = DirAccess.open(ruta)
+	if carpeta == null:
+		return
+	carpeta.list_dir_begin()
+	var nombre = carpeta.get_next()
+	while nombre != "":
+		if nombre != "." and nombre != "..":
+			if carpeta.current_is_dir():
+				_recopilar_modelos_montana_v78(ruta.path_join(nombre), archivos)
+			else:
+				var minus = nombre.to_lower()
+				if (minus.ends_with(".glb") or minus.ends_with(".gltf")) and ("rock" in minus or "cliff" in minus or "mountain" in minus or "stone" in minus or "roca" in minus or "montana" in minus):
+					archivos.append(ruta.path_join(nombre))
+		nombre = carpeta.get_next()
+	carpeta.list_dir_end()
+
+# Devuelve rutas res:// completas para que funcionen aunque haya carpetas repetidas.
 func modelos_montana_v75() -> Array[String]:
 	var archivos: Array[String] = []
-	var carpeta = DirAccess.open("res://assets/models/Naturaleza")
-	if carpeta == null:
-		return archivos
-	for nombre in carpeta.get_files():
-		var minus = nombre.to_lower()
-		if not (minus.ends_with(".glb") or minus.ends_with(".gltf")):
-			continue
-		if "rock" in minus or "cliff" in minus or "mountain" in minus or "stone" in minus or "roca" in minus or "montana" in minus:
-			archivos.append(nombre)
+	_recopilar_modelos_montana_v78("res://assets/models/Naturaleza", archivos)
 	archivos.sort()
 	return archivos
 
@@ -2331,7 +2341,7 @@ func material_montana_v76() -> Material:
 	if material_montana_cache_v76 != null:
 		return material_montana_cache_v76
 	for archivo in modelos_montana_v75():
-		var escena = load("res://assets/models/Naturaleza/" + archivo) as PackedScene
+		var escena = load(archivo) as PackedScene
 		if escena == null:
 			continue
 		var modelo = escena.instantiate()
@@ -8036,7 +8046,9 @@ func agregar_mamposteria_v63(padre: Node3D, piedra: Color, ancho: float, fondo: 
 
 # V69: modelos de naturaleza importados. Si faltan, se conserva la montana anterior.
 func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3, colision_real: bool = false) -> bool:
-	var ruta = "res://assets/models/Naturaleza/" + archivo
+	var ruta = archivo
+	if not ruta.begins_with("res://"):
+		ruta = "res://assets/models/Naturaleza/" + ruta
 	if not ResourceLoader.exists(ruta):
 		return false
 	var escena = load(ruta) as PackedScene
