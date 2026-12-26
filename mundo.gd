@@ -5346,10 +5346,10 @@ func recolectar():
 		return
 	if obj.has_meta("animal"):
 		var especie = str(obj.get_meta("tipo_animal", "Ciervo"))
-		var carne_obtenida = 5 if especie == "Vaca" else (4 if especie in ["Oso", "Alce", "Cocodrilo"] else (2 if especie in ["Ciervo", "Conejo", "Buho"] else 3))
+		var carne_obtenida = 5 if especie == "Vaca" else (4 if especie in ["Oso", "Alce", "Cocodrilo", "Yeti", "Dinosaurio", "Toro", "Caballo", "Burro"] else (2 if especie in ["Ciervo", "Conejo", "Buho", "Ave", "Gallina", "Rana", "Gato"] else 3))
 		inventario["Carne"] = int(inventario.get("Carne", 0)) + carne_obtenida
-		inventario["Cuero"] = int(inventario.get("Cuero", 0)) + (2 if especie in ["Oso", "Vaca"] else (1 if especie != "Conejo" and especie != "Buho" else 0))
-		if especie in ["Ave", "Buho"]:
+		inventario["Cuero"] = int(inventario.get("Cuero", 0)) + (2 if especie in ["Oso", "Vaca", "Alce", "Toro", "Yeti", "Dinosaurio", "Caballo", "Burro"] else (1 if especie not in ["Conejo", "Buho", "Ave", "Gallina", "Rana", "Gato"] else 0))
+		if especie in ["Ave", "Buho", "Gallina"]:
 			inventario["Plumas"] = int(inventario.get("Plumas", 0)) + 3
 		animales.erase(obj)
 		obj.queue_free()
