@@ -6182,7 +6182,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
 		# El modelo de vaca tiene el frente invertido respecto del eje -Z de Godot.
 		# Corregimos el giro en el pivote visual, sin tocar la dirección física.
-		if tipo == "Vaca":
+		if tipo in ["Vaca", "Ciervo"]:
 			var pivote_visual_vaca = animal.get_node_or_null("ModeloExternoV55") as Node3D
 			if pivote_visual_vaca != null:
 				pivote_visual_vaca.rotation.y = PI
@@ -7676,7 +7676,12 @@ func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
 		if not is_instance_valid(reproductor):
 			continue
 		var elegido = str(dato[2]) if velocidad > 0.65 else str(dato[1])
+		if elegido == "":
+			elegido = str(dato[1]) if str(dato[1]) != "" else str(dato[2])
 		if elegido != "" and reproductor.current_animation != elegido:
+			var clip_fauna = reproductor.get_animation(elegido)
+			if clip_fauna != null:
+				clip_fauna.loop_mode = Animation.LOOP_LINEAR
 			reproductor.play(elegido, 0.25)
 
 # V63: detalles de piedra agrupados en una sola MultiMesh por fortaleza.
