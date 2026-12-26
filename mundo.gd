@@ -1572,6 +1572,7 @@ func crear_mundo():
 	crear_paisajes_v39()
 	crear_pastizal_v67()
 	crear_flores_v68()
+	crear_vegetacion_extendida_v99()
 
 	# Tiburones patrullan el océano; solo persiguen al jugador que está nadando.
 	crear_tiburon(Vector3(535, -0.10, 35), 0)
@@ -2492,9 +2493,39 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		push_error("V98 ERROR: no se pudo cargar ninguno de los modelos de montaña disponibles en assets.")
 		return
 
+	# Algunos GLB son piezas modulares con una cara trasera plana.
+	# Una segunda cara visual, girada 180 grados y sin colisión, continúa el relieve por detrás.
+	var modelos_con_respaldo_v99 = [
+		"granite-cliff-end-slope.glb",
+		"basalt-column-cliff.glb",
+		"sandstone-cliff-wall.glb",
+		"sea-cliff.glb",
+		"granite-cliff-inner-corner.glb",
+		"granite-cliff-outer-corner.glb",
+		"granite-cliff-overhang.glb"
+	]
+	if modelos_con_respaldo_v99.has(nombre_modelo):
+		var respaldo_visual = Node3D.new()
+		respaldo_visual.name = "Continuacion_Rocosa_Trasera_V99"
+		respaldo_visual.rotation.y = PI
+		respaldo_visual.position.y = -0.06
+		raiz.add_child(respaldo_visual)
+		var respaldo_ok = colocar_modelo_natural_v69(
+			respaldo_visual,
+			ruta_modelo,
+			Vector3(0.0, -0.8, 0.0),
+			tamano * 0.985,
+			false,
+			true,
+			true
+		)
+		if not respaldo_ok:
+			respaldo_visual.queue_free()
+
 	objetos_mapa.append(pos)
-	# Se mantienen las colisiones reales y el culling desactivado para estas montañas.
-	print("V98 MONTAÑA ELEGIDA: ", nombre_modelo, " | ruta=", ruta_modelo, " | posición=", pos, " | tamaño=", tamano)
+	# Se mantienen las colisiones reales del modelo principal.
+	print("ECLIPSE MONTAÑAS V99: cara trasera y relieve mejorados")
+	print("V99 MONTAÑA ELEGIDA: ", nombre_modelo, " | ruta=", ruta_modelo, " | posición=", pos, " | tamaño=", tamano)
 
 func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
@@ -3152,6 +3183,103 @@ func crear_oceano():
 	add_child(oceano)
 
 
+func crear_vegetacion_extendida_v99():
+	# Hierba agrupada en 8 x 8 sectores: cubre el continente sin crear un nodo por brizna.
+	var rng_hierba = RandomNumberGenerator.new()
+	rng_hierba.seed = 990126
+	var malla_hierba = obtener_malla_cobertura_bioma()
+
+	for sx in range(8):
+		for sz in range(8):
+			var centro_x = -420.0 + float(sx) * 120.0
+			var centro_z = -420.0 + float(sz) * 120.0
+			var posiciones: Array[Vector3] = []
+			var intentos = 0
+			while posiciones.size() < 145 and intentos < 230:
+				intentos += 1
+				var local_x = rng_hierba.randf_range(-56.0, 56.0)
+				var local_z = rng_hierba.randf_range(-56.0, 56.0)
+				var mundo = Vector3(centro_x + local_x, 0.0, centro_z + local_z)
+				if Vector2(mundo.x, mundo.z).length() < 15.0 or esta_en_lago_o_rio(mundo):
+					continue
+				posiciones.append(Vector3(local_x, 0.025, local_z))
+
+			var lote = MultiMesh.new()
+			lote.transform_format = MultiMesh.TRANSFORM_3D
+			lote.mesh = malla_hierba
+			lote.instance_count = posiciones.size()
+			for i in range(posiciones.size()):
+				var escala = rng_hierba.randf_range(0.72, 1.42)
+				var base = Basis(Vector3.UP, rng_hierba.randf_range(0.0, TAU)).scaled(Vector3.ONE * escala)
+				lote.set_instance_transform(i, Transform3D(base, posiciones[i]))
+
+			var tono = Color("#638644")
+			if centro_x > 150.0 and centro_z > 150.0:
+				tono = Color("#ad945d")
+			elif centro_x > 150.0 and centro_z < -150.0:
+				tono = Color("#91a9a2")
+			elif centro_x < -150.0 and centro_z > 150.0:
+				tono = Color("#4b6845")
+			elif centro_x > 150.0 and absf(centro_z) <= 150.0:
+				tono = Color("#a17a45")
+
+			var cobertura = MultiMeshInstance3D.new()
+			cobertura.name = "Hierba_Extendida_V99_%d_%d" % [sx, sz]
+			cobertura.multimesh = lote
+			cobertura.material_override = crear_material_cobertura_bioma(tono)
+			cobertura.position = Vector3(centro_x, 0.0, centro_z)
+			cobertura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			cobertura.visibility_range_end = 205.0
+			cobertura.visibility_range_end_margin = 24.0
+			add_child(cobertura)
+			registrar_culling_visual(cobertura, 230.0)
+
+	# Árboles y arbustos en una cuadrícula amplia, con separación para evitar amontonamientos.
+	var rng_arboles = RandomNumberGenerator.new()
+	rng_arboles.seed = 990127
+	for gx in range(5):
+		for gz in range(5):
+			var centro_x = -370.0 + float(gx) * 185.0
+			var centro_z = -370.0 + float(gz) * 185.0
+			var cerca_del_inicio = Vector2(centro_x, centro_z).length() < 125.0
+			var arboles_objetivo = 4 if cerca_del_inicio else 8
+			var arboles_creados = 0
+			var intentos_arbol = 0
+			while arboles_creados < arboles_objetivo and intentos_arbol < arboles_objetivo * 12:
+				intentos_arbol += 1
+				var punto = Vector3(centro_x + rng_arboles.randf_range(-68.0, 68.0), 0.0, centro_z + rng_arboles.randf_range(-68.0, 68.0))
+				if Vector2(punto.x, punto.z).length() < 62.0 or esta_en_lago_o_rio(punto):
+					continue
+				var libre = true
+				for existente in objetos_mapa:
+					if Vector2(punto.x - existente.x, punto.z - existente.z).length() < 7.5:
+						libre = false
+						break
+				if not libre:
+					continue
+				crear_arbol(punto, rng_arboles.randi_range(0, 5))
+				arboles_creados += 1
+
+			var arbustos_creados = 0
+			var intentos_arbusto = 0
+			while arbustos_creados < 6 and intentos_arbusto < 80:
+				intentos_arbusto += 1
+				var punto_arbusto = Vector3(centro_x + rng_arboles.randf_range(-72.0, 72.0), 0.0, centro_z + rng_arboles.randf_range(-72.0, 72.0))
+				if Vector2(punto_arbusto.x, punto_arbusto.z).length() < 42.0 or esta_en_lago_o_rio(punto_arbusto):
+					continue
+				var libre_arbusto = true
+				for existente in objetos_mapa:
+					if Vector2(punto_arbusto.x - existente.x, punto_arbusto.z - existente.z).length() < 3.2:
+						libre_arbusto = false
+						break
+				if not libre_arbusto:
+					continue
+				crear_arbusto(punto_arbusto)
+				arbustos_creados += 1
+
+	print("ECLIPSE VEGETACION V99: cobertura amplia, árboles y arbustos repartidos")
+
+
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	var acantilado = MeshInstance3D.new()
 	var forma_acantilado = CylinderMesh.new()
@@ -3220,7 +3348,7 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 8100 + indice * 73
-	for i in range(9):
+	for i in range(16):
 		var angulo = rng.randf_range(0.0, TAU)
 		var distancia = rng.randf_range(18.0, 61.0)
 		var punto = Vector3(pos.x + cos(angulo) * distancia, 0.20, pos.z + sin(angulo) * distancia)
@@ -3228,10 +3356,16 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 			crear_roca(punto)
 		else:
 			crear_arbol(punto)
+	for i in range(10):
+		var angulo_arbusto = rng.randf_range(0.0, TAU)
+		var distancia_arbusto = rng.randf_range(20.0, 65.0)
+		crear_arbusto(Vector3(pos.x + cos(angulo_arbusto) * distancia_arbusto, 0.20, pos.z + sin(angulo_arbusto) * distancia_arbusto))
 	for i in range(5):
 		var angulo_roca = rng.randf_range(0.0, TAU)
 		var distancia_roca = rng.randf_range(22.0, 66.0)
 		crear_roca(Vector3(pos.x + cos(angulo_roca) * distancia_roca, 0.20, pos.z + sin(angulo_roca) * distancia_roca))
+	# Cobertura vegetal adicional sobre la superficie de esta isla.
+	crear_cobertura_bioma(pos, Vector2(148.0, 148.0), color, 990 + indice, 170)
 
 	crear_lago(pos + Vector3(18, 0.20, -18), Vector2(10, 7))
 	crear_cueva(pos + Vector3(-30, 0.20, 28), nombre + " - Cueva")
@@ -7785,64 +7919,69 @@ func crear_paisajes_v39():
 
 func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool):
 	var raiz = StaticBody3D.new()
-	raiz.name = "Montanita_Solida"
+	raiz.name = "Montanita_Redondeada_V99"
 	raiz.position = pos
 	raiz.collision_layer = 1
 	raiz.collision_mask = 1
 	raiz.set_meta("ef_no_desactivar_colision", true)
 	add_child(raiz)
 
+	# Superficie radial irregular: elimina el contorno rectangular de la antigua cuadrícula.
 	var superficie = SurfaceTool.new()
 	superficie.begin(Mesh.PRIMITIVE_TRIANGLES)
 	superficie.set_smooth_group(0)
 	var colision_st = SurfaceTool.new()
 	colision_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pasos = 34
-	var paso = radio * 2.0 / float(pasos)
-	for iz in range(pasos):
-		for ix in range(pasos):
-			var x = -radio + ix * paso
-			var z = -radio + iz * paso
-			var a = Vector3(x, altura_colina_v39(x, z, radio, alto) + 0.035, z)
-			var b = Vector3(x + paso, altura_colina_v39(x + paso, z, radio, alto) + 0.035, z)
-			var c = Vector3(x, altura_colina_v39(x, z + paso, radio, alto) + 0.035, z + paso)
-			var d = Vector3(x + paso, altura_colina_v39(x + paso, z + paso, radio, alto) + 0.035, z + paso)
-			for vertice in [a, b, c, b, d, c]:
+
+	var segmentos = 48
+	var anillos = 18
+	var fase = fposmod(absf(pos.x * 0.17 + pos.z * 0.11), TAU)
+	var puntos_anillos: Array[PackedVector3Array] = []
+
+	for anillo in range(1, anillos + 1):
+		var puntos = PackedVector3Array()
+		var proporcion = float(anillo) / float(anillos)
+		for segmento in range(segmentos):
+			var angulo = TAU * float(segmento) / float(segmentos)
+			var irregularidad = 1.0 + 0.055 * sin(angulo * 3.0 + fase) + 0.028 * cos(angulo * 5.0 - fase)
+			var distancia = radio * proporcion * irregularidad
+			var normalizado = clampf(distancia / radio, 0.0, 1.0)
+			var perfil = pow(maxf(0.0, 1.0 - normalizado * normalizado), 2.0)
+			var detalle = 0.96 + 0.035 * sin(angulo * 4.0 + fase) * proporcion
+			puntos.append(Vector3(cos(angulo) * distancia, alto * perfil * detalle + 0.035, sin(angulo) * distancia))
+		puntos_anillos.append(puntos)
+
+	var centro_superficie = Vector3(0.0, alto + 0.035, 0.0)
+	for segmento in range(segmentos):
+		var siguiente = (segmento + 1) % segmentos
+		for vertice in [centro_superficie, puntos_anillos[0][siguiente], puntos_anillos[0][segmento]]:
+			superficie.add_vertex(vertice)
+			colision_st.add_vertex(vertice)
+
+	for anillo in range(anillos - 1):
+		for segmento in range(segmentos):
+			var siguiente = (segmento + 1) % segmentos
+			var a = puntos_anillos[anillo][segmento]
+			var b = puntos_anillos[anillo][siguiente]
+			var c = puntos_anillos[anillo + 1][segmento]
+			var d = puntos_anillos[anillo + 1][siguiente]
+			for vertice in [a, b, c, c, b, d]:
 				superficie.add_vertex(vertice)
 				colision_st.add_vertex(vertice)
 
-	# Cerramos los cuatro laterales y la base del volumen físico.
-	# Así no queda una simple lámina de triángulos por la que se pueda colar el jugador.
+	# Cerramiento circular para la colisión, sin paredes cuadradas en la parte trasera.
 	var base_y = -2.0
-	for i in range(pasos):
-		var v1 = -radio + float(i) * paso
-		var v2 = v1 + paso
-		var frente_a = Vector3(v1, altura_colina_v39(v1, -radio, radio, alto) + 0.035, -radio)
-		var frente_b = Vector3(v2, altura_colina_v39(v2, -radio, radio, alto) + 0.035, -radio)
-		var atras_a = Vector3(v1, altura_colina_v39(v1, radio, radio, alto) + 0.035, radio)
-		var atras_b = Vector3(v2, altura_colina_v39(v2, radio, radio, alto) + 0.035, radio)
-		var izquierda_a = Vector3(-radio, altura_colina_v39(-radio, v1, radio, alto) + 0.035, v1)
-		var izquierda_b = Vector3(-radio, altura_colina_v39(-radio, v2, radio, alto) + 0.035, v2)
-		var derecha_a = Vector3(radio, altura_colina_v39(radio, v1, radio, alto) + 0.035, v1)
-		var derecha_b = Vector3(radio, altura_colina_v39(radio, v2, radio, alto) + 0.035, v2)
-		for vertice in [
-			frente_a, Vector3(v1, base_y, -radio), frente_b,
-			frente_b, Vector3(v1, base_y, -radio), Vector3(v2, base_y, -radio),
-			atras_a, atras_b, Vector3(v1, base_y, radio),
-			atras_b, Vector3(v2, base_y, radio), Vector3(v1, base_y, radio),
-			izquierda_a, izquierda_b, Vector3(-radio, base_y, v1),
-			izquierda_b, Vector3(-radio, base_y, v2), Vector3(-radio, base_y, v1),
-			derecha_a, Vector3(radio, base_y, v1), derecha_b,
-			derecha_b, Vector3(radio, base_y, v1), Vector3(radio, base_y, v2)
-		]:
+	for segmento in range(segmentos):
+		var siguiente = (segmento + 1) % segmentos
+		var cima_a = puntos_anillos[anillos - 1][segmento]
+		var cima_b = puntos_anillos[anillos - 1][siguiente]
+		var base_a = Vector3(cima_a.x, base_y, cima_a.z)
+		var base_b = Vector3(cima_b.x, base_y, cima_b.z)
+		for vertice in [cima_a, base_a, cima_b, cima_b, base_a, base_b]:
 			colision_st.add_vertex(vertice)
-	for vertice in [
-		Vector3(-radio, base_y, -radio), Vector3(-radio, base_y, radio), Vector3(radio, base_y, -radio),
-		Vector3(radio, base_y, -radio), Vector3(-radio, base_y, radio), Vector3(radio, base_y, radio)
-	]:
-		colision_st.add_vertex(vertice)
+		for vertice in [Vector3(0.0, base_y, 0.0), base_b, base_a]:
+			colision_st.add_vertex(vertice)
 
-	# Normales visibles de la pendiente y colision sobre la misma geometria.
 	superficie.generate_normals()
 	var malla = superficie.commit()
 	var visual = MeshInstance3D.new()
@@ -7856,12 +7995,12 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	if forma_colision is ConcavePolygonShape3D:
 		forma_colision.backface_collision = true
 	var col = CollisionShape3D.new()
-	col.name = "Colision_Solida_Completa"
+	col.name = "Colision_Radial_Redondeada_V99"
 	col.shape = forma_colision
 	col.disabled = false
 	raiz.add_child(col)
 
-	# Vegetación ligera sobre la pendiente, sin crear cuerpos físicos innecesarios.
+	# Vegetación ligera sobre la pendiente, con instancias agrupadas.
 	var rng = RandomNumberGenerator.new()
 	rng.seed = int(absf(pos.x * 13.0 + pos.z * 31.0))
 	var tronco = CylinderMesh.new()
@@ -7889,7 +8028,7 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 		var z = sin(angulo) * r
 		if con_cascada and z > 0.0 and absf(x) < 5.0:
 			x += 7.0
-		var y = altura_colina_v39(x, z, radio, alto) + 0.04
+		var y = alto * pow(maxf(0.0, 1.0 - (Vector2(x, z).length() / radio) ** 2.0), 2.0) + 0.04
 		troncos.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 1.3, z)))
 		copas.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 3.1, z)))
 	var vt = MultiMeshInstance3D.new()
