@@ -2457,11 +2457,11 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 			continue
 		var ruta_candidata = buscar_modelo_montana_v97(nombre_candidato)
 		if ruta_candidata == "" or not ResourceLoader.exists(ruta_candidata):
-			print("V98: modelo no disponible, se salta: ", nombre_candidato)
+			print("V99: modelo no disponible, se salta: ", nombre_candidato)
 			continue
 
 		var candidata = StaticBody3D.new()
-		candidata.name = "Montana_V98_" + nombre_candidato.get_basename().replace("-", "_")
+		candidata.name = "Montana_V99_" + nombre_candidato.get_basename().replace("-", "_")
 		candidata.position = pos
 		candidata.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice) * 0.61, TAU)
 		candidata.collision_layer = 1
@@ -2486,11 +2486,11 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 			modelos_montana_usados_v98.append(nombre_candidato)
 			break
 
-		push_warning("V98: el modelo no produjo una malla válida; se prueba otro: " + nombre_candidato)
+		push_warning("V99: el modelo no produjo una malla válida; se prueba otro: " + nombre_candidato)
 		candidata.queue_free()
 
 	if raiz == null:
-		push_error("V98 ERROR: no se pudo cargar ninguno de los modelos de montaña disponibles en assets.")
+		push_error("V99 ERROR: no se pudo cargar ninguno de los modelos de montaña disponibles en assets.")
 		return
 
 	# Algunos GLB son piezas modulares con una cara trasera plana.
