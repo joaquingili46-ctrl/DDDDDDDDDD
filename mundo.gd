@@ -466,7 +466,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 114 — LAGOS ESTABLES Y ORILLAS SIN CORTES"
+			version.text = "VERSIÓN 115 — FONDOS DE LAGOS SIN CAPAS DE BIOMA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -2045,20 +2045,52 @@ func crear_zona_bioma_organica(pos: Vector3, tam: Vector2, color: Color, nombre:
 	crear_cobertura_bioma(pos, tam, color, semilla, cantidad_cobertura)
 
 
+func aplicar_mascara_lagos_material_v115(material: ShaderMaterial):
+	if material == null:
+		return
+	var datos_mascara_v115 = PackedVector4Array()
+	var cantidad_v115 = mini(zonas_lago.size(), 16)
+	for i in range(cantidad_v115):
+		var zona_v115: Dictionary = zonas_lago[i]
+		var centro_v115: Vector3 = zona_v115["centro"]
+		var radio_v115: Vector2 = zona_v115["radio"]
+		datos_mascara_v115.append(Vector4(centro_v115.x, centro_v115.z, radio_v115.x + 1.5, radio_v115.y + 1.5))
+	while datos_mascara_v115.size() < 16:
+		datos_mascara_v115.append(Vector4.ZERO)
+	material.set_shader_parameter("cantidad_lagos_mascara_v115", cantidad_v115)
+	material.set_shader_parameter("lagos_mascara_v115", datos_mascara_v115)
+
+
 func crear_material_transicion_bioma(color: Color) -> ShaderMaterial:
 	var clave = "transicion_bioma_v1_" + color.to_html(true)
 	if materiales_compartidos.has(clave):
-		return materiales_compartidos[clave] as ShaderMaterial
+		var material_existente = materiales_compartidos[clave] as ShaderMaterial
+		aplicar_mascara_lagos_material_v115(material_existente)
+		return material_existente
 	var shader = Shader.new()
 	shader.code = """
 shader_type spatial;
 render_mode cull_disabled;
 uniform vec4 tono_bioma : source_color = vec4(0.26, 0.39, 0.22, 1.0);
+uniform int cantidad_lagos_mascara_v115 = 0;
+uniform vec4 lagos_mascara_v115[16];
 varying vec3 posicion_bioma;
 void vertex() {
 	posicion_bioma = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
+	for (int i = 0; i < 16; i++) {
+		if (i < cantidad_lagos_mascara_v115) {
+			vec4 area_lago = lagos_mascara_v115[i];
+			vec2 relativo = (posicion_bioma.xz - area_lago.xy) / max(area_lago.zw, vec2(0.001));
+			float angulo_lago = atan(relativo.y, relativo.x);
+			float fase_lago = mod(abs(area_lago.x * 0.17 + area_lago.y * 0.11) + 12.0, 6.2831853);
+			float borde_lago = 1.0 + 0.070 * sin(angulo_lago * 3.0 + fase_lago) + 0.038 * cos(angulo_lago * 5.0 - fase_lago * 0.8) + 0.018 * sin(angulo_lago * 7.0 + fase_lago * 1.4);
+			if (length(relativo) < borde_lago) {
+				discard;
+			}
+		}
+	}
 	float manchas = sin(posicion_bioma.x * 0.035 + sin(posicion_bioma.z * 0.027) * 2.0) * 0.5 + 0.5;
 	float grano = fract(sin(dot(floor(posicion_bioma.xz * 0.72), vec2(127.1, 311.7))) * 43758.5453);
 	vec3 tono = tono_bioma.rgb * (0.84 + manchas * 0.16 + grano * 0.08);
@@ -2070,6 +2102,7 @@ void fragment() {
 	var material = ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("tono_bioma", color)
+	aplicar_mascara_lagos_material_v115(material)
 	materiales_compartidos[clave] = material
 	return material
 
@@ -3277,16 +3310,16 @@ func actualizar_mascara_lagos_suelo_v113():
 		var zona_v113: Dictionary = zonas_lago[i]
 		var centro_v113: Vector3 = zona_v113["centro"]
 		var radio_v113: Vector2 = zona_v113["radio"]
-		datos_mascara_v113.append(Vector4(
-			centro_v113.x,
-			centro_v113.z,
-			radio_v113.x + 1.5,
-			radio_v113.y + 1.5
-		))
+		datos_mascara_v113.append(Vector4(centro_v113.x, centro_v113.z, radio_v113.x + 1.5, radio_v113.y + 1.5))
 	while datos_mascara_v113.size() < 16:
 		datos_mascara_v113.append(Vector4.ZERO)
 	material_suelo_continente_v113.set_shader_parameter("cantidad_lagos_mascara_v113", cantidad_v113)
 	material_suelo_continente_v113.set_shader_parameter("lagos_mascara_v113", datos_mascara_v113)
+	# Los parches de bioma pueden crearse después de los lagos: se les aplica la misma máscara.
+	for clave_material_v115 in materiales_compartidos.keys():
+		if str(clave_material_v115).begins_with("transicion_bioma_v1_"):
+			var material_bioma_v115 = materiales_compartidos[clave_material_v115] as ShaderMaterial
+			aplicar_mascara_lagos_material_v115(material_bioma_v115)
 
 
 func esta_en_mar(pos: Vector3) -> bool:
