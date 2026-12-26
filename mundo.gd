@@ -2460,14 +2460,15 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		true,
 		true
 	)
-	print("V96 RESULTADO: colocar_modelo_natural_v69 = ", cargada)
+	print("V97 RESULTADO: colocar_modelo_natural_v69 = ", cargada)
 	if not cargada:
-		push_error("V96 ERROR: Godot encontró el GLB pero no pudo extraer una malla válida: " + ruta_modelo)
+		push_error("V97 ERROR: Godot encontró el GLB pero no pudo extraer una malla válida: " + ruta_modelo)
 		raiz.queue_free()
 		return
 
 	objetos_mapa.append(pos)
 	# No ocultar montañas por distancia.
+	print("Montaña V97 cargada: ", nombre_modelo, " en ", pos, " tamaño ", tamano)
 	print("Montaña V97 cargada: ", nombre_modelo, " en ", pos, " tamaño ", tamano)
 
 
