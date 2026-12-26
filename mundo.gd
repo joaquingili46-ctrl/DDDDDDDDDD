@@ -452,7 +452,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 101 — TERRENOS DE MONTAÑA COMPLETOS"
+			version.text = "VERSIÓN 102 — CORDILLERAS Y ESCALADA MEJORADA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -1444,6 +1444,8 @@ func crear_mundo():
 	crear_montana(Vector3(132, 0, -118), 21.0, 15.0)
 	crear_montana(Vector3(145, 0, 118), 18.0, 12.0)
 	crear_montana(Vector3(-142, 0, 132), 17.0, 12.0)
+	# V102: cordilleras nuevas en distintas regiones del continente.
+	crear_montanas_extra_v102()
 
 	# Lagos en zonas separadas del punto inicial y de las cabañas.
 	crear_lago(Vector3(-92, 0, 18), Vector2(13, 9))
@@ -1483,11 +1485,11 @@ func crear_mundo():
 	# Vegetación de borde y rocas en las regiones que antes estaban casi vacías.
 	for i in range(38):
 		var borde_pos = Vector3(rng.randf_range(-445, 445), 0, rng.randf_range(-445, 445))
-		if borde_pos.length() > 260.0 and not esta_en_lago_o_rio(borde_pos) and not esta_dentro_paso_montanoso_v101(borde_pos):
+		if borde_pos.length() > 260.0 and not esta_en_lago_o_rio(borde_pos) and not esta_cerca_de_montana_v102(borde_pos, 6.0):
 			crear_arbol(borde_pos)
 	for i in range(28):
 		var roca_pos_v101 = Vector3(rng.randf_range(-440, 440), 0, rng.randf_range(-440, 440))
-		if not esta_dentro_paso_montanoso_v101(roca_pos_v101):
+		if not esta_cerca_de_montana_v102(roca_pos_v101, 4.0):
 			crear_roca(roca_pos_v101)
 
 	# Nuevos relieves y lagunas secundarias para que cada zona tenga puntos de referencia.
@@ -2340,6 +2342,8 @@ var modelos_montana_v96_busqueda_hecha: bool = false
 # V97/V98: índice y registro para repartir modelos diferentes por el mapa.
 var contador_montanas_v97: int = 0
 var modelos_montana_usados_v98: Array[String] = []
+# V102: zonas reservadas para que la vegetación no atraviese las montañas.
+var zonas_montana_v102: Array[Dictionary] = []
 
 func modelos_montana_v75() -> Array[String]:
 	if not modelos_montana_v96_busqueda_hecha:
@@ -2353,6 +2357,17 @@ func buscar_modelo_montana_v97(nombre: String) -> String:
 		if candidato.get_file().to_lower() == nombre.to_lower():
 			return candidato
 	return ""
+
+
+# V102: evita que árboles, arbustos y hierba atraviesen las laderas importadas.
+func esta_cerca_de_montana_v102(pos: Vector3, margen: float = 5.0) -> bool:
+	for zona in zonas_montana_v102:
+		var centro: Vector3 = zona["centro"]
+		var radio = float(zona["radio"]) + margen
+		if Vector2(pos.x - centro.x, pos.z - centro.z).length() <= radio:
+			return true
+	return false
+
 
 # V76: usar la textura del propio pack sobre el relieve, no solo como adornos.
 var material_montana_cache_v76: Material = null
@@ -2435,47 +2450,70 @@ func esta_dentro_paso_montanoso_v101(pos: Vector3) -> bool:
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	var indice_montana_v101 = contador_montanas_v97
+	var indice_montana_v102 = contador_montanas_v97
 	contador_montanas_v97 += 1
 
-	var archivo_v101 = "trail-switchbacks.glb"
-	var tamano_v101 = Vector3(31.2, 33.012, 31.2)
-	if indice_montana_v101 % 2 == 1:
-		archivo_v101 = "scree-slope.glb"
-		tamano_v101 = Vector3(35.7, 59.0625, 37.8105)
+	# Alternar dos formas completas; las dimensiones varían según cada montaña.
+	var archivo_v102 = "trail-switchbacks.glb" if indice_montana_v102 % 2 == 0 else "scree-slope.glb"
+	var variacion_v102 = 1.0 + float(indice_montana_v102 % 3) * 0.10
+	var tamano_v102 = Vector3(ancho * 2.65, alto * 2.65, ancho * 2.65) * variacion_v102
 
-	var ruta_v101 = buscar_modelo_montana_v97(archivo_v101)
-	if ruta_v101 == "":
-		push_error("V101: no se encontró " + archivo_v101 + " dentro de res://assets.")
+	var ruta_v102 = buscar_modelo_montana_v97(archivo_v102)
+	if ruta_v102 == "":
+		push_error("V102: no se encontró " + archivo_v102 + " dentro de res://assets.")
 		return
 
-	var raiz_v101 = StaticBody3D.new()
-	raiz_v101.name = "Montana_V101_" + archivo_v101.get_basename().replace("-", "_")
-	raiz_v101.position = pos
-	raiz_v101.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice_montana_v101) * 0.61, TAU)
-	raiz_v101.collision_layer = 1
-	raiz_v101.collision_mask = 1
-	raiz_v101.set_meta("ef_no_desactivar_colision", true)
-	add_child(raiz_v101)
+	var raiz_v102 = StaticBody3D.new()
+	raiz_v102.name = "Montana_V102_" + archivo_v102.get_basename().replace("-", "_")
+	raiz_v102.position = pos
+	raiz_v102.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice_montana_v102) * 0.61, TAU)
+	raiz_v102.collision_layer = 1
+	raiz_v102.collision_mask = 1
+	raiz_v102.set_meta("ef_no_desactivar_colision", true)
+	add_child(raiz_v102)
 
-	var cargado_v101 = colocar_modelo_natural_v69(
-		raiz_v101,
-		ruta_v101,
+	var cargado_v102 = colocar_modelo_natural_v69(
+		raiz_v102,
+		ruta_v102,
 		Vector3.ZERO,
-		tamano_v101,
+		tamano_v102,
 		true,
 		true,
 		true,
 		true
 	)
-	if not cargado_v101:
-		raiz_v101.queue_free()
-		push_error("V101: no se pudo instanciar el terreno " + archivo_v101)
+	if not cargado_v102:
+		raiz_v102.queue_free()
+		push_error("V102: no se pudo instanciar el terreno " + archivo_v102)
 		return
 
 	objetos_mapa.append(pos)
-	registrar_culling_visual(raiz_v101, 300.0)
-	print("ECLIPSE MONTAÑAS V101: ", archivo_v101, " | colisión solo Ground | posición=", pos)
+	zonas_montana_v102.append({"centro": pos, "radio": ancho * 1.50 + 8.0})
+	registrar_culling_visual(raiz_v102, 360.0)
+	print("ECLIPSE MONTAÑAS V102: ", archivo_v102, " | tamaño objetivo=", tamano_v102, " | colisión solo Ground | posición=", pos)
+
+
+func crear_montanas_extra_v102():
+	var posiciones_v102 = [
+		{"x": -300.0, "z": -385.0, "ancho": 28.0, "alto": 24.0},
+		{"x": -190.0, "z": -405.0, "ancho": 22.0, "alto": 20.0},
+		{"x": 190.0, "z": -395.0, "ancho": 30.0, "alto": 25.0},
+		{"x": 310.0, "z": -345.0, "ancho": 23.0, "alto": 19.0},
+		{"x": -430.0, "z": -160.0, "ancho": 27.0, "alto": 23.0},
+		{"x": -330.0, "z": -65.0, "ancho": 22.0, "alto": 18.0},
+		{"x": 430.0, "z": -160.0, "ancho": 29.0, "alto": 24.0},
+		{"x": 330.0, "z": -65.0, "ancho": 23.0, "alto": 19.0},
+		{"x": -420.0, "z": 220.0, "ancho": 28.0, "alto": 24.0},
+		{"x": -320.0, "z": 305.0, "ancho": 22.0, "alto": 19.0},
+		{"x": 420.0, "z": 220.0, "ancho": 30.0, "alto": 25.0},
+		{"x": 320.0, "z": 305.0, "ancho": 23.0, "alto": 19.0},
+		{"x": -175.0, "z": 455.0, "ancho": 24.0, "alto": 20.0},
+		{"x": 175.0, "z": 455.0, "ancho": 26.0, "alto": 22.0}
+	]
+	for dato_v102 in posiciones_v102:
+		var punto_v102 = Vector3(float(dato_v102["x"]), 0.0, float(dato_v102["z"]))
+		crear_montana(punto_v102, float(dato_v102["ancho"]), float(dato_v102["alto"]))
+	print("ECLIPSE MONTAÑAS V102: 14 montañas añadidas y repartidas por el continente")
 
 
 func crear_paso_montanoso_v101(pos: Vector3):
@@ -2509,8 +2547,9 @@ func crear_paso_montanoso_v101(pos: Vector3):
 		return
 
 	objetos_mapa.append(pos)
-	registrar_culling_visual(raiz_v101, 360.0)
-	print("ECLIPSE PASO MONTAÑOSO V101: Mountain Pass Trail | 200 x 200 m | colisión solo Ground | posición=", pos)
+	zonas_montana_v102.append({"centro": pos, "radio": 112.0})
+	registrar_culling_visual(raiz_v101, 420.0)
+	print("ECLIPSE PASO MONTAÑOSO V102: Mountain Pass Trail | 200 x 200 m | colisión solo Ground | posición=", pos)
 
 
 func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
@@ -3186,7 +3225,7 @@ func crear_vegetacion_extendida_v99():
 				var local_x = rng_hierba.randf_range(-56.0, 56.0)
 				var local_z = rng_hierba.randf_range(-56.0, 56.0)
 				var mundo = Vector3(centro_x + local_x, 0.0, centro_z + local_z)
-				if Vector2(mundo.x, mundo.z).length() < 15.0 or esta_en_lago_o_rio(mundo) or esta_dentro_paso_montanoso_v101(mundo):
+				if Vector2(mundo.x, mundo.z).length() < 15.0 or esta_en_lago_o_rio(mundo) or esta_cerca_de_montana_v102(mundo, 5.0):
 					continue
 				posiciones.append(Vector3(local_x, 0.025, local_z))
 
@@ -3234,7 +3273,7 @@ func crear_vegetacion_extendida_v99():
 			while arboles_creados < arboles_objetivo and intentos_arbol < arboles_objetivo * 12:
 				intentos_arbol += 1
 				var punto = Vector3(centro_x + rng_arboles.randf_range(-68.0, 68.0), 0.0, centro_z + rng_arboles.randf_range(-68.0, 68.0))
-				if Vector2(punto.x, punto.z).length() < 62.0 or esta_en_lago_o_rio(punto) or esta_dentro_paso_montanoso_v101(punto):
+				if Vector2(punto.x, punto.z).length() < 62.0 or esta_en_lago_o_rio(punto) or esta_cerca_de_montana_v102(punto, 9.0):
 					continue
 				var libre = true
 				for existente in objetos_mapa:
@@ -3251,7 +3290,7 @@ func crear_vegetacion_extendida_v99():
 			while arbustos_creados < 6 and intentos_arbusto < 80:
 				intentos_arbusto += 1
 				var punto_arbusto = Vector3(centro_x + rng_arboles.randf_range(-72.0, 72.0), 0.0, centro_z + rng_arboles.randf_range(-72.0, 72.0))
-				if Vector2(punto_arbusto.x, punto_arbusto.z).length() < 42.0 or esta_en_lago_o_rio(punto_arbusto) or esta_dentro_paso_montanoso_v101(punto_arbusto):
+				if Vector2(punto_arbusto.x, punto_arbusto.z).length() < 42.0 or esta_en_lago_o_rio(punto_arbusto) or esta_cerca_de_montana_v102(punto_arbusto, 5.0):
 					continue
 				var libre_arbusto = true
 				for existente in objetos_mapa:
@@ -4851,9 +4890,13 @@ func actualizar_objetivo_hud():
 
 func crear_jugador():
 	jugador = CharacterBody3D.new()
-	# Pendientes algo más empinadas y mejor contacto con el suelo de los acantilados.
-	jugador.floor_max_angle = deg_to_rad(68.0)
-	jugador.floor_snap_length = 0.90
+	# V102: facilitar la escalada de laderas rocosas pronunciadas.
+	jugador.floor_max_angle = deg_to_rad(78.0)
+	jugador.floor_snap_length = 1.35
+	jugador.floor_block_on_wall = false
+	jugador.floor_constant_speed = true
+	jugador.floor_stop_on_slope = true
+	jugador.safe_margin = 0.035
 	jugador.position = Vector3(0, 2, 0)
 	add_child(jugador)
 
@@ -7876,7 +7919,13 @@ func altura_colina_v39(x: float, z: float, radio: float, alto: float) -> float:
 	return alto * borde * borde
 
 func crear_paisajes_v39():
-	var candidatos = [Vector3(-205, 0, 205), Vector3(205, 0, 205), Vector3(205, 0, -205), Vector3(-205, 0, -205), Vector3(0, 0, 230), Vector3(0, 0, -245), Vector3(230, 0, 0), Vector3(-230, 0, 0), Vector3(350, 0, -180), Vector3(-350, 0, 180), Vector3(350, 0, 380), Vector3(-350, 0, -180)]
+	var candidatos = [
+		Vector3(-205, 0, 205), Vector3(205, 0, 205), Vector3(205, 0, -205), Vector3(-205, 0, -205),
+		Vector3(0, 0, 230), Vector3(0, 0, -245), Vector3(230, 0, 0), Vector3(-230, 0, 0),
+		Vector3(350, 0, -180), Vector3(-350, 0, 180), Vector3(350, 0, 380), Vector3(-350, 0, -180),
+		Vector3(-280, 0, -215), Vector3(280, 0, 215), Vector3(-280, 0, 215), Vector3(280, 0, -215),
+		Vector3(-390, 0, 35), Vector3(390, 0, 35)
+	]
 	var creadas = 0
 	for p in candidatos:
 		var libre = true
@@ -7895,11 +7944,13 @@ func crear_paisajes_v39():
 			var fin_v66: Vector3 = tramo["fin"]
 			if distancia_a_segmento_2d(Vector2(p.x, p.z), Vector2(inicio_v66.x, inicio_v66.z), Vector2(fin_v66.x, fin_v66.z)) < 25.0 + float(tramo["ancho"]) + 2.0:
 				libre = false
-		if not libre or esta_en_lago_o_rio(p):
+		if not libre or esta_en_lago_o_rio(p) or esta_cerca_de_montana_v102(p, 18.0):
 			continue
-		crear_colina_v39(p, 25.0, 8.0 + float(creadas % 3) * 2.0, creadas % 2 == 0)
+		var radio_colina_v102 = 20.0 + float(creadas % 4) * 3.0
+		var alto_colina_v102 = 8.0 + float(creadas % 4) * 2.0
+		crear_colina_v39(p, radio_colina_v102, alto_colina_v102, creadas % 4 == 0)
 		creadas += 1
-		if creadas >= 6:
+		if creadas >= 10:
 			break
 
 func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool):
@@ -8028,7 +8079,8 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	if con_cascada:
 		crear_cascada_v39(raiz, radio, alto)
 	objetos_mapa.append(pos)
-	registrar_culling_visual(raiz, 220.0)
+	zonas_montana_v102.append({"centro": pos, "radio": radio + 4.0})
+	registrar_culling_visual(raiz, 240.0)
 
 func crear_material_cascada() -> ShaderMaterial:
 	var clave = "cascada_fluida_v1"
