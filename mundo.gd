@@ -467,7 +467,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 117 — FÍSICA DE FAUNA Y LAGOS"
+			version.text = "VERSIÓN 118 — FONDO FÍSICO Y FLOTACIÓN"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -3293,13 +3293,29 @@ func crear_lago(pos: Vector3, tamano: Vector2, profundidad: float = 2.0):
 				st_fondo_v113.set_uv(Vector2(radio_uv_fondo_v113, 0.5))
 				st_fondo_v113.add_vertex(punto_fondo_v113)
 	st_fondo_v113.generate_normals()
+	var malla_fondo_fisica_v118 = st_fondo_v113.commit()
 	var fondo_lago_v113 = MeshInstance3D.new()
 	fondo_lago_v113.name = "Fondo_Arena_Mojada_V113"
-	fondo_lago_v113.mesh = st_fondo_v113.commit()
+	fondo_lago_v113.mesh = malla_fondo_fisica_v118
 	fondo_lago_v113.material_override = crear_material_fondo_lago_v113()
 	fondo_lago_v113.position = Vector3(pos.x, 0.0, pos.z)
 	fondo_lago_v113.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(fondo_lago_v113)
+
+	# V118: el fondo que se ve también tiene colisión; nadie puede caer por debajo del lago.
+	var cuerpo_fondo_lago_v118 = StaticBody3D.new()
+	cuerpo_fondo_lago_v118.name = "Colision_Fondo_Lago_V118"
+	cuerpo_fondo_lago_v118.position = Vector3(pos.x, 0.0, pos.z)
+	cuerpo_fondo_lago_v118.collision_layer = 1
+	cuerpo_fondo_lago_v118.collision_mask = 1
+	add_child(cuerpo_fondo_lago_v118)
+	var forma_fondo_lago_v118 = malla_fondo_fisica_v118.create_trimesh_shape()
+	if forma_fondo_lago_v118 is ConcavePolygonShape3D:
+		forma_fondo_lago_v118.backface_collision = true
+	var colision_fondo_lago_v118 = CollisionShape3D.new()
+	colision_fondo_lago_v118.name = "Superficie_Caminable_Fondo_Lago_V118"
+	colision_fondo_lago_v118.shape = forma_fondo_lago_v118
+	cuerpo_fondo_lago_v118.add_child(colision_fondo_lago_v118)
 
 	# Franja de arena húmeda con contorno irregular para unir el agua con la tierra.
 	var st_orilla_v116 = SurfaceTool.new()
@@ -3522,7 +3538,7 @@ func nivel_agua_en(pos: Vector3) -> float:
 
 
 func restaurar_colision_terreno():
-	if jugador != null and colision_nado_desactivada:
+	if jugador != null:
 		jugador.set_collision_mask_value(1, true)
 		colision_nado_desactivada = false
 
@@ -3548,22 +3564,20 @@ func actualizar_estado_nado() -> bool:
 			tiempo_ahogo = 0.0
 			reloj_danio_ahogo = 0.0
 			aviso_ahogo_mostrado = false
-			jugador.set_collision_mask_value(1, false)
-			colision_nado_desactivada = true
 			mostrar_aviso("Entraste al lago: flotás automáticamente. CTRL para bucear.")
 			reproducir_sonido("sonido_agua", -10.0)
 		if not Input.is_key_pressed(KEY_CTRL):
 			jugador.global_position.y = superficie - 0.22
+			jugador.velocity.y = 0.0
 	elif agua and (nadando or pos.y <= superficie + 1.55):
 		if not nadando:
 			nadando = true
 			tiempo_ahogo = 0.0
 			reloj_danio_ahogo = 0.0
 			aviso_ahogo_mostrado = false
-			jugador.set_collision_mask_value(1, false)
-			colision_nado_desactivada = true
 			jugador.global_position.y = superficie - 0.22
-			mostrar_aviso("Entraste al agua: mantené ESPACIO para salir a la superficie.")
+			jugador.velocity.y = 0.0
+			mostrar_aviso("Entraste al agua: flotás automáticamente. CTRL para bucear.")
 			reproducir_sonido("sonido_agua", -10.0)
 	elif nadando and not agua:
 		nadando = false
@@ -3593,20 +3607,16 @@ func actualizar_superficie_nado(delta: float, moviendo: bool):
 		gasto *= 0.90
 	cansancio = maxf(0.0, cansancio - delta * gasto)
 
-	if esta_en_lago_v116:
-		var fondo_y_v116 = superficie - profundidad_lago_v116
-		var limite_fondo_v116 = fondo_y_v116 + 0.72
-		if quiere_bucear_v116 and not quiere_subir and cansancio > 0.0:
-			jugador.global_position.y = maxf(limite_fondo_v116, jugador.global_position.y - delta * 0.85)
-		else:
-			jugador.global_position.y = superficie - 0.22
+	if esta_en_lago_v116 and quiere_bucear_v116 and not quiere_subir and cansancio > 0.0:
+		# Solo los lagos tienen un fondo físico calculado para permitir bucear con seguridad.
+		var fondo_y_v118 = superficie - profundidad_lago_v116
+		var limite_fondo_v118 = fondo_y_v118 + 0.78
+		jugador.global_position.y = maxf(limite_fondo_v118, jugador.global_position.y - delta * 0.85)
+		jugador.velocity.y = -0.85 if jugador.global_position.y > limite_fondo_v118 + 0.02 else 0.0
 	else:
-		if quiere_subir and cansancio > 0.0:
-			var objetivo_y = superficie - 0.22
-			jugador.global_position.y = move_toward(jugador.global_position.y, objetivo_y, delta * 2.6)
-		else:
-			var velocidad_hundimiento = 0.48 if cansancio > 0.0 else 1.35
-			jugador.global_position.y -= delta * velocidad_hundimiento
+		# Lagos, ríos y océano mantienen al jugador en la superficie por defecto.
+		jugador.global_position.y = superficie - 0.22
+		jugador.velocity.y = 0.0
 
 	var cabeza_y = jugador.global_position.y + camara.position.y
 	if cabeza_y < superficie - 0.08:
@@ -8762,22 +8772,22 @@ func _physics_process(delta):
 			if not is_instance_valid(animal):
 				continue
 			if bool(animal.get_meta("hundiendo_v117", false)):
-				var tiempo_hundiendo_v117 = float(animal.get_meta("tiempo_hundiendo_v117", 0.0)) + delta_ia
-				animal.set_meta("tiempo_hundiendo_v117", tiempo_hundiendo_v117)
+				# El animal se hunde hasta tocar el fondo físico y queda allí; no desaparece bajo el mapa.
 				animal.velocity.x = move_toward(animal.velocity.x, 0.0, delta_ia * 7.0)
 				animal.velocity.z = move_toward(animal.velocity.z, 0.0, delta_ia * 7.0)
-				animal.velocity.y = maxf(animal.velocity.y - 9.8 * delta_ia, -2.0)
+				if animal.is_on_floor():
+					animal.velocity = Vector3.ZERO
+					animal.set_meta("hundido_en_fondo_v118", true)
+				else:
+					animal.velocity.y -= 9.8 * delta_ia
 				animal.move_and_slide()
-				if tiempo_hundiendo_v117 >= 1.9:
-					animal.queue_free()
-					animales.erase(animal)
 				continue
 			if esta_en_agua(animal.global_position):
 				animal.set_meta("hundiendo_v117", true)
 				animal.set_meta("tiempo_hundiendo_v117", 0.0)
-				animal.collision_mask = 0
-				animal.velocity.x = 0.0
-				animal.velocity.z = 0.0
+				animal.velocity.x *= 0.35
+				animal.velocity.z *= 0.35
+				animal.velocity.y = minf(animal.velocity.y, -0.6)
 				continue
 			var distancia = animal.global_position.distance_to(jugador.global_position)
 			if distancia > 210.0:
