@@ -2418,7 +2418,7 @@ func material_montana_v91() -> Material:
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	print("ECLIPSE MONTAÑAS V99: cara trasera natural")
+	print("ECLIPSE MONTAÑAS V100: sin duplicados visuales")
 	print("V99: creando montaña en ", pos)
 
 	# Diez modelos descargados distintos: acantilados, basalto y formaciones rocosas.
@@ -2493,34 +2493,6 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		push_error("V99 ERROR: no se pudo cargar ninguno de los modelos de montaña disponibles en assets.")
 		return
 
-	# Algunos GLB son piezas modulares con una cara trasera plana.
-	# Una segunda cara visual, girada 180 grados y sin colisión, continúa el relieve por detrás.
-	var modelos_con_respaldo_v99 = [
-		"granite-cliff-end-slope.glb",
-		"basalt-column-cliff.glb",
-		"sandstone-cliff-wall.glb",
-		"sea-cliff.glb",
-		"granite-cliff-inner-corner.glb",
-		"granite-cliff-outer-corner.glb",
-		"granite-cliff-overhang.glb"
-	]
-	if modelos_con_respaldo_v99.has(nombre_modelo):
-		var respaldo_visual = Node3D.new()
-		respaldo_visual.name = "Continuacion_Rocosa_Trasera_V99"
-		respaldo_visual.rotation.y = PI
-		respaldo_visual.position.y = -0.06
-		raiz.add_child(respaldo_visual)
-		var respaldo_ok = colocar_modelo_natural_v69(
-			respaldo_visual,
-			ruta_modelo,
-			Vector3(0.0, -0.8, 0.0),
-			tamano * 0.985,
-			false,
-			true,
-			true
-		)
-		if not respaldo_ok:
-			respaldo_visual.queue_free()
 
 	objetos_mapa.append(pos)
 	# Se mantienen las colisiones reales del modelo principal.
@@ -3224,7 +3196,7 @@ func crear_vegetacion_extendida_v99():
 				tono = Color("#a17a45")
 
 			var cobertura = MultiMeshInstance3D.new()
-			cobertura.name = "Hierba_Extendida_V99_%d_%d" % [sx, sz]
+			cobertura.name = "Hierba_Extendida_V100_%d_%d" % [sx, sz]
 			cobertura.multimesh = lote
 			cobertura.material_override = crear_material_cobertura_bioma(tono)
 			cobertura.position = Vector3(centro_x, 0.0, centro_z)
@@ -3277,7 +3249,7 @@ func crear_vegetacion_extendida_v99():
 				crear_arbusto(punto_arbusto)
 				arbustos_creados += 1
 
-	print("ECLIPSE VEGETACION V99: cobertura amplia, árboles y arbustos repartidos")
+	print("ECLIPSE VEGETACION V100: cobertura amplia, árboles y arbustos repartidos")
 
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
@@ -7918,7 +7890,7 @@ func crear_paisajes_v39():
 
 func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool):
 	var raiz = StaticBody3D.new()
-	raiz.name = "Montanita_Redondeada_V99"
+	raiz.name = "Montanita_Redondeada_V100"
 	raiz.position = pos
 	raiz.collision_layer = 1
 	raiz.collision_mask = 1
@@ -7994,7 +7966,7 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	if forma_colision is ConcavePolygonShape3D:
 		forma_colision.backface_collision = true
 	var col = CollisionShape3D.new()
-	col.name = "Colision_Radial_Redondeada_V99"
+	col.name = "Colision_Radial_Redondeada_V100"
 	col.shape = forma_colision
 	col.disabled = false
 	raiz.add_child(col)
