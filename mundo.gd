@@ -2520,7 +2520,8 @@ func preparar_piezas_hills_v104() -> bool:
 		var caja_malla_hills_v104: AABB = relativo_hills_v104 * malla_hills_v104.get_aabb()
 		var grupo_hills_v104: Dictionary = grupos_hills_v104[clave_hills_v104]
 		if bool(grupo_hills_v104["tiene_caja"]):
-			grupo_hills_v104["caja"] = (grupo_hills_v104["caja"] as AABB).merge(caja_malla_hills_v104)
+			var caja_acumulada_hills_v104: AABB = grupo_hills_v104["caja"]
+			grupo_hills_v104["caja"] = caja_acumulada_hills_v104.merge(caja_malla_hills_v104)
 		else:
 			grupo_hills_v104["caja"] = caja_malla_hills_v104
 			grupo_hills_v104["tiene_caja"] = true
