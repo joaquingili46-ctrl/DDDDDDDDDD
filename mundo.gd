@@ -1124,11 +1124,21 @@ var materiales_terreno_cache_v106: Dictionary = {}
 
 
 func buscar_archivo_textura_terreno_v106(tipo: String, mapa: String) -> String:
+	var nombre_tipo_mayus_v106 = tipo.to_upper()
 	var candidatas_carpeta_v106 = [
+		# Estructura que aparece en el proyecto del usuario: textures/terrenos/GRASS, DIRT y ROCK.
+		"res://assets/textures/terrenos/" + tipo,
+		"res://assets/textures/terrenos/" + nombre_tipo_mayus_v106,
 		"res://assets/textures/terreno/" + tipo,
+		"res://assets/textures/terreno/" + nombre_tipo_mayus_v106,
+		"res://assets/texture/terrenos/" + tipo,
+		"res://assets/texture/terrenos/" + nombre_tipo_mayus_v106,
 		"res://assets/texture/terreno/" + tipo,
+		"res://assets/texture/terreno/" + nombre_tipo_mayus_v106,
 		"res://assets/textures/terrain/" + tipo,
-		"res://assets/texture/terrain/" + tipo
+		"res://assets/textures/terrain/" + nombre_tipo_mayus_v106,
+		"res://assets/texture/terrain/" + tipo,
+		"res://assets/texture/terrain/" + nombre_tipo_mayus_v106
 	]
 	var carpeta_raiz_v106 = ""
 	for candidata_v106 in candidatas_carpeta_v106:
