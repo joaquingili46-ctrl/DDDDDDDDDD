@@ -2311,13 +2311,7 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	for pieza in piezas:
 		var centro: Vector3 = pieza[1]
 		var tam: Vector3 = pieza[2]
-		if colocar_modelo_natural_v69(montana, str(pieza[0]), centro, tam):
-			var col = CollisionShape3D.new()
-			var caja = BoxShape3D.new()
-			caja.size = Vector3(tam.x * 0.65, tam.y * 0.85, tam.z * 0.65)
-			col.shape = caja
-			col.position = centro + Vector3(0, caja.size.y * 0.5, 0)
-			montana.add_child(col)
+		colocar_modelo_natural_v69(montana, str(pieza[0]), centro, tam, true)
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
@@ -4558,6 +4552,8 @@ func actualizar_objetivo_hud():
 
 func crear_jugador():
 	jugador = CharacterBody3D.new()
+	jugador.floor_max_angle = deg_to_rad(48.0)
+	jugador.floor_snap_length = 0.35
 	jugador.position = Vector3(0, 2, 0)
 	add_child(jugador)
 
@@ -7919,7 +7915,7 @@ func agregar_mamposteria_v63(padre: Node3D, piedra: Color, ancho: float, fondo: 
 
 
 # V69: modelos de naturaleza importados. Si faltan, se conserva la montana anterior.
-func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3) -> bool:
+func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3, colision_real: bool = false) -> bool:
 	var ruta = "res://assets/models/Naturaleza/" + archivo
 	if not ResourceLoader.exists(ruta):
 		return false
@@ -7953,6 +7949,26 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 	var escala = Vector3(tamano.x / caja.size.x, tamano.y / caja.size.y, tamano.z / caja.size.z)
 	pivote.scale = escala
 	pivote.position = centro - Vector3(caja.get_center().x * escala.x, caja.position.y * escala.y, caja.get_center().z * escala.z)
+	# Colision sobre la geometria real, no una caja que tapa las rampas.
+	if colision_real:
+		var inversa: Transform3D = padre.global_transform.affine_inverse()
+		for nodo in mallas:
+			var malla = nodo as MeshInstance3D
+			if malla == null or malla.mesh == null:
+				continue
+			var caras = malla.mesh.get_faces()
+			if caras.size() < 3:
+				continue
+			var transformacion: Transform3D = inversa * malla.global_transform
+			var vertices = PackedVector3Array()
+			for vertice in caras:
+				vertices.append(transformacion * vertice)
+			var forma = ConcavePolygonShape3D.new()
+			forma.set_faces(vertices)
+			forma.backface_collision = true
+			var col = CollisionShape3D.new()
+			col.shape = forma
+			padre.add_child(col)
 	return true
 
 func crear_montana_natural_v69(pos: Vector3, ancho: float, alto: float) -> bool:
