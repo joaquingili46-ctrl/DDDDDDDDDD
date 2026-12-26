@@ -2326,6 +2326,8 @@ func _recopilar_modelos_montana_v78(ruta: String, archivos: Array[String]) -> vo
 # V96: encontrar modelos aunque el paquete tenga carpetas anidadas de forma distinta.
 var cache_modelos_montana_v96: Array[String] = []
 var modelos_montana_v96_busqueda_hecha: bool = false
+# V97: índice para alternar el aspecto de las montañas del mapa.
+var contador_montanas_v97: int = 0
 
 func modelos_montana_v75() -> Array[String]:
 	if not modelos_montana_v96_busqueda_hecha:
@@ -2333,6 +2335,12 @@ func modelos_montana_v75() -> Array[String]:
 		cache_modelos_montana_v96.sort()
 		modelos_montana_v96_busqueda_hecha = true
 	return cache_modelos_montana_v96
+
+func buscar_modelo_montana_v97(nombre: String) -> String:
+	for candidato in modelos_montana_v75():
+		if candidato.get_file().to_lower() == nombre.to_lower():
+			return candidato
+	return ""
 
 # V76: usar la textura del propio pack sobre el relieve, no solo como adornos.
 var material_montana_cache_v76: Material = null
@@ -2408,29 +2416,35 @@ func material_montana_v91() -> Material:
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	print("ECLIPSE MONTAÑAS V96: búsqueda automática del granito")
-	print("V96: crear_montana en posición ", pos)
-	# Buscar el GLB por nombre dentro de assets, sin asumir la profundidad de las carpetas.
-	var ruta_modelo = ""
-	var candidatos_montana = modelos_montana_v75()
-	for candidato in candidatos_montana:
-		if candidato.get_file().to_lower() == "granite-cliff-end-slope.glb":
-			ruta_modelo = candidato
-			break
+	print("ECLIPSE MONTAÑAS V97: variedad y pendientes mejoradas")
+	print("V97: crear_montana en posición ", pos)
 
+	# Alternar acantilados completos con siluetas y colores distintos.
+	var variantes_montana_v97 = [
+		"granite-cliff-end-slope.glb",
+		"basalt-column-cliff.glb",
+		"sandstone-cliff-wall.glb",
+		"sea-cliff.glb"
+	]
+	var indice_variante = contador_montanas_v97 % variantes_montana_v97.size()
+	var nombre_modelo = variantes_montana_v97[indice_variante]
+	contador_montanas_v97 += 1
+
+	var ruta_modelo = buscar_modelo_montana_v97(nombre_modelo)
 	if ruta_modelo == "":
-		push_error("V96 ERROR: no se encontró granite-cliff-end-slope.glb dentro de res://assets. Modelos de acantilado encontrados: " + str(candidatos_montana))
+		push_warning("V97: no se encontró " + nombre_modelo + "; se usará el acantilado de granito.")
+		ruta_modelo = buscar_modelo_montana_v97("granite-cliff-end-slope.glb")
+
+	if ruta_modelo == "" or not ResourceLoader.exists(ruta_modelo):
+		push_error("V97 ERROR: no se encontró un modelo de montaña válido. Modelo solicitado: " + nombre_modelo)
 		return
 
-	print("V96 RUTA ENCONTRADA: ", ruta_modelo, " | existe=", ResourceLoader.exists(ruta_modelo))
-	if not ResourceLoader.exists(ruta_modelo):
-		push_error("V96 ERROR: se encontró la ruta pero Godot todavía no reconoce el recurso: " + ruta_modelo)
-		return
+	print("V97 MODELO ELEGIDO: ", ruta_modelo)
 
 	var raiz = StaticBody3D.new()
-	raiz.name = "Montana_Granito_Completa_V92"
+	raiz.name = "Montana_V97_" + nombre_modelo.get_basename().replace("-", "_")
 	raiz.position = pos
-	raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
+	raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice_variante) * 0.61, TAU)
 	raiz.collision_layer = 1
 	raiz.collision_mask = 1
 	raiz.set_meta("ef_no_desactivar_colision", true)
@@ -2454,7 +2468,7 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 
 	objetos_mapa.append(pos)
 	# No ocultar montañas por distancia.
-	print("Montaña V96 cargada en ", pos, " tamaño ", tamano)
+	print("Montaña V97 cargada: ", nombre_modelo, " en ", pos, " tamaño ", tamano)
 
 
 
@@ -4694,8 +4708,9 @@ func actualizar_objetivo_hud():
 
 func crear_jugador():
 	jugador = CharacterBody3D.new()
-	jugador.floor_max_angle = deg_to_rad(58.0)
-	jugador.floor_snap_length = 0.65
+	# Pendientes algo más empinadas y mejor contacto con el suelo de los acantilados.
+	jugador.floor_max_angle = deg_to_rad(68.0)
+	jugador.floor_snap_length = 0.90
 	jugador.position = Vector3(0, 2, 0)
 	add_child(jugador)
 
