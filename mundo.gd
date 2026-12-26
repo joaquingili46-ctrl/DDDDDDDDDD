@@ -465,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 111 — CRESTAS Y RELIEVES DE MONTAÑA MEJORADOS"
+			version.text = "VERSIÓN 112 — LAGOS CON ORILLAS NATURALES"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -3047,35 +3047,98 @@ func crear_junco_orilla_v53(base: Vector3, color: Color):
 
 
 func crear_lago(pos: Vector3, tamano: Vector2):
+	# V112: contorno irregular compartido por el agua visible y la zona de natación.
+	var segmentos_v112 = 64
+	var anillos_v112 = 7
+	var rng_v112 = RandomNumberGenerator.new()
+	rng_v112.seed = int(absf(pos.x * 37.0 + pos.z * 61.0)) + 1120
+	var fase_v112 = rng_v112.randf_range(0.0, TAU)
+	var anillos_agua_v112: Array[PackedVector3Array] = []
+	var contorno_agua_v112 = PackedVector2Array()
+
+	for anillo_v112 in range(anillos_v112 + 1):
+		var proporcion_v112 = float(anillo_v112) / float(anillos_v112)
+		var puntos_anillo_v112 = PackedVector3Array()
+		for segmento_v112 in range(segmentos_v112):
+			var angulo_v112 = TAU * float(segmento_v112) / float(segmentos_v112)
+			var irregularidad_v112 = 1.0
+			irregularidad_v112 += 0.070 * sin(angulo_v112 * 3.0 + fase_v112)
+			irregularidad_v112 += 0.038 * cos(angulo_v112 * 5.0 - fase_v112 * 0.8)
+			irregularidad_v112 += 0.018 * sin(angulo_v112 * 7.0 + fase_v112 * 1.4)
+			var punto_v112 = Vector3(
+				cos(angulo_v112) * tamano.x * 0.90 * proporcion_v112 * irregularidad_v112,
+				0.0,
+				sin(angulo_v112) * tamano.y * 0.90 * proporcion_v112 * irregularidad_v112
+			)
+			puntos_anillo_v112.append(punto_v112)
+			if anillo_v112 == anillos_v112:
+				contorno_agua_v112.append(Vector2(pos.x + punto_v112.x, pos.z + punto_v112.z))
+		anillos_agua_v112.append(puntos_anillo_v112)
+
+	# Agua con varios anillos de vértices para que las ondas tengan una superficie detallada.
+	var st_agua_v112 = SurfaceTool.new()
+	st_agua_v112.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var centro_agua_v112 = Vector3.ZERO
+	for segmento_v112 in range(segmentos_v112):
+		var siguiente_v112 = (segmento_v112 + 1) % segmentos_v112
+		var p_a_v112 = anillos_agua_v112[1][segmento_v112]
+		var p_b_v112 = anillos_agua_v112[1][siguiente_v112]
+		st_agua_v112.set_uv(Vector2(0.5, 0.5))
+		st_agua_v112.add_vertex(centro_agua_v112)
+		st_agua_v112.set_uv(Vector2(0.5 + p_b_v112.x / (tamano.x * 1.8), 0.5 + p_b_v112.z / (tamano.y * 1.8)))
+		st_agua_v112.add_vertex(p_b_v112)
+		st_agua_v112.set_uv(Vector2(0.5 + p_a_v112.x / (tamano.x * 1.8), 0.5 + p_a_v112.z / (tamano.y * 1.8)))
+		st_agua_v112.add_vertex(p_a_v112)
+	for anillo_v112 in range(1, anillos_v112):
+		for segmento_v112 in range(segmentos_v112):
+			var siguiente_v112 = (segmento_v112 + 1) % segmentos_v112
+			var a_v112 = anillos_agua_v112[anillo_v112][segmento_v112]
+			var b_v112 = anillos_agua_v112[anillo_v112][siguiente_v112]
+			var c_v112 = anillos_agua_v112[anillo_v112 + 1][segmento_v112]
+			var d_v112 = anillos_agua_v112[anillo_v112 + 1][siguiente_v112]
+			for punto_v112 in [a_v112, b_v112, c_v112, c_v112, b_v112, d_v112]:
+				st_agua_v112.set_uv(Vector2(0.5 + punto_v112.x / (tamano.x * 1.8), 0.5 + punto_v112.z / (tamano.y * 1.8)))
+				st_agua_v112.add_vertex(punto_v112)
+	st_agua_v112.generate_normals()
 	var agua = MeshInstance3D.new()
-	# V66: superficie circular eliptica, igual a la zona de nado.
-	var plano = CylinderMesh.new()
-	plano.top_radius = 1.0
-	plano.bottom_radius = 1.0
-	plano.height = 0.006
-	plano.radial_segments = 64
-	plano.rings = 1
-	agua.mesh = plano
+	agua.name = "Agua_Lago_Organico_V112"
+	agua.mesh = st_agua_v112.commit()
 	if material_agua_lagos == null:
-		material_agua_lagos = crear_material_agua(Color("#10394d"), Color("#3f91a9"), 0.008)
+		material_agua_lagos = crear_material_agua(Color("#10394d"), Color("#3f91a9"), 0.018)
 	agua.material_override = material_agua_lagos
 	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	agua.position = Vector3(pos.x, 0.069, pos.z)
-	agua.scale = Vector3(tamano.x * 0.90, 1.0, tamano.y * 0.90)
 	add_child(agua)
-	zonas_lago.append({"centro": pos, "radio": tamano})
+
+	# La natación usa exactamente el mismo contorno irregular que el agua visible.
+	zonas_lago.append({"centro": pos, "radio": tamano, "contorno": contorno_agua_v112})
+
+	# Orilla de arena como una franja irregular, no como un segundo disco ovalado.
+	var st_orilla_v112 = SurfaceTool.new()
+	st_orilla_v112.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for segmento_v112 in range(segmentos_v112):
+		var siguiente_v112 = (segmento_v112 + 1) % segmentos_v112
+		var angulo_a_v112 = TAU * float(segmento_v112) / float(segmentos_v112)
+		var angulo_b_v112 = TAU * float(siguiente_v112) / float(segmentos_v112)
+		var factor_a_v112 = 1.0 + 0.070 * sin(angulo_a_v112 * 3.0 + fase_v112) + 0.038 * cos(angulo_a_v112 * 5.0 - fase_v112 * 0.8) + 0.018 * sin(angulo_a_v112 * 7.0 + fase_v112 * 1.4)
+		var factor_b_v112 = 1.0 + 0.070 * sin(angulo_b_v112 * 3.0 + fase_v112) + 0.038 * cos(angulo_b_v112 * 5.0 - fase_v112 * 0.8) + 0.018 * sin(angulo_b_v112 * 7.0 + fase_v112 * 1.4)
+		var interior_a_v112 = Vector3(cos(angulo_a_v112) * tamano.x * 0.86 * factor_a_v112, 0.0, sin(angulo_a_v112) * tamano.y * 0.86 * factor_a_v112)
+		var interior_b_v112 = Vector3(cos(angulo_b_v112) * tamano.x * 0.86 * factor_b_v112, 0.0, sin(angulo_b_v112) * tamano.y * 0.86 * factor_b_v112)
+		var exterior_a_v112 = Vector3(cos(angulo_a_v112) * (tamano.x + 1.4) * factor_a_v112, 0.0, sin(angulo_a_v112) * (tamano.y + 1.4) * factor_a_v112)
+		var exterior_b_v112 = Vector3(cos(angulo_b_v112) * (tamano.x + 1.4) * factor_b_v112, 0.0, sin(angulo_b_v112) * (tamano.y + 1.4) * factor_b_v112)
+		for punto_v112 in [interior_a_v112, exterior_a_v112, interior_b_v112, interior_b_v112, exterior_a_v112, exterior_b_v112]:
+			st_orilla_v112.set_uv(Vector2(punto_v112.x * 0.04, punto_v112.z * 0.04))
+			st_orilla_v112.add_vertex(punto_v112)
+	st_orilla_v112.generate_normals()
 	var orilla = MeshInstance3D.new()
-	var disco = CylinderMesh.new()
-	disco.top_radius = 1.0
-	disco.bottom_radius = 1.0
-	disco.height = 0.08
-	disco.radial_segments = 48
-	orilla.mesh = disco
+	orilla.name = "Orilla_Arena_Organica_V112"
+	orilla.mesh = st_orilla_v112.commit()
 	orilla.material_override = crear_material_arena()
 	orilla.position = Vector3(pos.x, 0.015, pos.z)
-	orilla.scale = Vector3(tamano.x + 1.3, 1.0, tamano.y + 1.3)
+	orilla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(orilla)
-	# Vegetación acuática y hojas flotantes para que la orilla se lea como un lago.
+
+	# Vegetación acuática y hojas flotantes para dar escala a la orilla.
 	for i in range(2):
 		var angulo = TAU * float(i) / 2.0 + 0.35
 		var hoja_pos = Vector3(pos.x + cos(angulo) * tamano.x * 0.52, 0.092, pos.z + sin(angulo) * tamano.y * 0.52)
@@ -3085,7 +3148,7 @@ func crear_lago(pos: Vector3, tamano: Vector2):
 			esfera(self, hoja_pos + Vector3(0, 0.035, 0), Vector3(0.10, 0.08, 0.10), Color("#e7d6a0"))
 	for i in range(3):
 		var angulo_junco = TAU * float(i) / 3.0
-		var base_junco = Vector3(pos.x + cos(angulo_junco) * tamano.x * 0.92, 0, pos.z + sin(angulo_junco) * tamano.y * 0.92)
+		var base_junco = Vector3(pos.x + cos(angulo_junco) * tamano.x * 0.94, 0, pos.z + sin(angulo_junco) * tamano.y * 0.94)
 		crear_junco_orilla_v53(base_junco, Color("#63834b"))
 	objetos_mapa.append(pos)
 
@@ -3114,12 +3177,17 @@ func distancia_a_segmento_2d(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 func esta_en_lago_o_rio(pos: Vector3) -> bool:
 	for zona in zonas_lago:
-		var centro: Vector3 = zona["centro"]
-		var radio: Vector2 = zona["radio"]
-		var dx = (pos.x - centro.x) / maxf(1.0, radio.x * 0.88)
-		var dz = (pos.z - centro.z) / maxf(1.0, radio.y * 0.88)
-		if dx * dx + dz * dz <= 1.0:
-			return true
+		if zona.has("contorno"):
+			var contorno_lago_v112: PackedVector2Array = zona["contorno"]
+			if Geometry2D.is_point_in_polygon(Vector2(pos.x, pos.z), contorno_lago_v112):
+				return true
+		else:
+			var centro: Vector3 = zona["centro"]
+			var radio: Vector2 = zona["radio"]
+			var dx = (pos.x - centro.x) / maxf(1.0, radio.x * 0.88)
+			var dz = (pos.z - centro.z) / maxf(1.0, radio.y * 0.88)
+			if dx * dx + dz * dz <= 1.0:
+				return true
 	for tramo in segmentos_rio:
 		var inicio: Vector3 = tramo["inicio"]
 		var fin: Vector3 = tramo["fin"]
