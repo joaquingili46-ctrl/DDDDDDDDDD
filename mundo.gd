@@ -1508,7 +1508,11 @@ func crear_mundo():
 	# Nuevos relieves y lagunas secundarias para que cada zona tenga puntos de referencia.
 	crear_montana(Vector3(390, 0, -390), 26.0, 18.0)
 	crear_montana(Vector3(-410, 0, -385), 23.0, 16.0)
-	crear_paso_montanoso_v101(Vector3(0, 0, 390))
+	# V104: reemplazamos la escena 200 x 200 con borde rectangular por relieve natural modular.
+	# El puente ahora se construye con la mesa nueva y no arrastra el bloque de terreno antiguo.
+	crear_montana(Vector3(-62, 0, 390), 25.0, 22.0)
+	crear_montana(Vector3(0, 0, 430), 29.0, 25.0)
+	crear_montana(Vector3(62, 0, 390), 24.0, 21.0)
 
 	# Fauna por hábitat: nuevos osos, alces, cabras, búhos, cocodrilos y nutrias.
 	for i in range(4):
