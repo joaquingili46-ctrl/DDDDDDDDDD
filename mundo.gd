@@ -452,11 +452,18 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 54 — SOPORTE PARA MODELOS GLB"
+			version.text = "VERSIÓN 101 — TERRENOS DE MONTAÑA COMPLETOS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
 			contenido_menu_principal.add_child(version)
+			var credito_modelos_v101 = Label.new()
+			credito_modelos_v101.text = '"Mountain Pass Trail" (incluye Trail Switchbacks y Scree Slope) por vinish.dev — https://vinish.dev/free-3d-models/ — CC BY 4.0'
+			credito_modelos_v101.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			credito_modelos_v101.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			credito_modelos_v101.add_theme_font_size_override("font_size", 9)
+			credito_modelos_v101.add_theme_color_override("font_color", Color("#84918a"))
+			contenido_menu_principal.add_child(credito_modelos_v101)
 
 		"opciones_inicio", "opciones_pausa":
 			agregar_titulo_menu("OPCIONES", 28)
@@ -1476,14 +1483,17 @@ func crear_mundo():
 	# Vegetación de borde y rocas en las regiones que antes estaban casi vacías.
 	for i in range(38):
 		var borde_pos = Vector3(rng.randf_range(-445, 445), 0, rng.randf_range(-445, 445))
-		if borde_pos.length() > 260.0 and not esta_en_lago_o_rio(borde_pos):
+		if borde_pos.length() > 260.0 and not esta_en_lago_o_rio(borde_pos) and not esta_dentro_paso_montanoso_v101(borde_pos):
 			crear_arbol(borde_pos)
 	for i in range(28):
-		crear_roca(Vector3(rng.randf_range(-440, 440), 0, rng.randf_range(-440, 440)))
+		var roca_pos_v101 = Vector3(rng.randf_range(-440, 440), 0, rng.randf_range(-440, 440))
+		if not esta_dentro_paso_montanoso_v101(roca_pos_v101):
+			crear_roca(roca_pos_v101)
 
 	# Nuevos relieves y lagunas secundarias para que cada zona tenga puntos de referencia.
 	crear_montana(Vector3(390, 0, -390), 26.0, 18.0)
 	crear_montana(Vector3(-410, 0, -385), 23.0, 16.0)
+	crear_paso_montanoso_v101(Vector3(0, 0, 390))
 
 	# Fauna por hábitat: nuevos osos, alces, cabras, búhos, cocodrilos y nutrias.
 	for i in range(4):
@@ -1510,7 +1520,7 @@ func crear_mundo():
 	# Ruinas antiguas del continente: pequeños objetivos de exploración con cofres.
 	crear_ruina_antigua(Vector3(-420, 0, 35), 0)
 	crear_ruina_antigua(Vector3(420, 0, 35), 1)
-	crear_ruina_antigua(Vector3(0, 0, 425), 2)
+	crear_ruina_antigua(Vector3(235, 0, 425), 2)
 
 	# Más lagos distribuidos por el continente.
 	crear_lago(Vector3(-48, 0, 104), Vector2(10, 7))
@@ -2319,7 +2329,7 @@ func _recopilar_modelos_montana_v78(ruta: String, archivos: Array[String]) -> vo
 				_recopilar_modelos_montana_v78(ruta.path_join(nombre), archivos)
 			else:
 				var minus = nombre.to_lower()
-				if (minus.ends_with(".glb") or minus.ends_with(".gltf")) and not ("ledge" in minus) and ("rock" in minus or "cliff" in minus or "mountain" in minus or "stone" in minus or "roca" in minus or "montana" in minus):
+				if (minus.ends_with(".glb") or minus.ends_with(".gltf")) and not ("ledge" in minus) and ("rock" in minus or "cliff" in minus or "mountain" in minus or "stone" in minus or "roca" in minus or "montana" in minus or "trail" in minus or "scree" in minus or "pass" in minus):
 					archivos.append(ruta.path_join(nombre))
 		nombre = carpeta.get_next()
 	carpeta.list_dir_end()
@@ -2417,87 +2427,91 @@ func material_montana_v91() -> Material:
 	return material_montana_cache_v91
 
 
+# V101: los GLB nuevos son bloques completos de terreno; solo Ground recibe colisión.
+func esta_dentro_paso_montanoso_v101(pos: Vector3) -> bool:
+	# El paso completo ocupa 200 x 200 m. Dejamos un pequeño margen libre
+	# para que la vegetación procedural no aparezca atravesando sus mallas.
+	return absf(pos.x) <= 112.0 and absf(pos.z - 390.0) <= 112.0
+
+
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	print("ECLIPSE MONTAÑAS V100: sin duplicados visuales")
-	print("V100: creando montaña sin copias visuales en ", pos)
-
-	# Diez modelos descargados distintos: acantilados, basalto y formaciones rocosas.
-	# Se recorren en orden para que las seis montañas del mapa no repitan el mismo modelo.
-	var variantes_montana_v98 = [
-		"granite-cliff-end-slope.glb",
-		"basalt-column-cliff.glb",
-		"sandstone-cliff-wall.glb",
-		"sea-cliff.glb",
-		"Rock_Cliff_A.glb",
-		"Rock_Cliff_Chunk_01.glb",
-		"Rock_Formation_Balanced_01.glb",
-		"granite-cliff-inner-corner.glb",
-		"granite-cliff-outer-corner.glb",
-		"granite-cliff-overhang.glb"
-	]
-
-	# No repetir una variante hasta haber agotado la lista.
-	if modelos_montana_usados_v98.size() >= variantes_montana_v98.size():
-		modelos_montana_usados_v98.clear()
-
-	var indice_inicio = contador_montanas_v97 % variantes_montana_v98.size()
+	var indice_montana_v101 = contador_montanas_v97
 	contador_montanas_v97 += 1
 
-	var tamano = Vector3(ancho * 2.0, alto * 1.95, ancho * 1.8)
-	var raiz: StaticBody3D = null
-	var nombre_modelo = ""
-	var ruta_modelo = ""
+	var archivo_v101 = "trail-switchbacks.glb"
+	var tamano_v101 = Vector3(31.2, 33.012, 31.2)
+	if indice_montana_v101 % 2 == 1:
+		archivo_v101 = "scree-slope.glb"
+		tamano_v101 = Vector3(35.7, 59.0625, 37.8105)
 
-	# Si un modelo no está importado o no tiene una malla utilizable,
-	# se prueba el siguiente de la lista en lugar de repetir siempre el granito.
-	for intento in range(variantes_montana_v98.size()):
-		var indice = (indice_inicio + intento) % variantes_montana_v98.size()
-		var nombre_candidato = variantes_montana_v98[indice]
-		if modelos_montana_usados_v98.has(nombre_candidato):
-			continue
-		var ruta_candidata = buscar_modelo_montana_v97(nombre_candidato)
-		if ruta_candidata == "" or not ResourceLoader.exists(ruta_candidata):
-			print("V99: modelo no disponible, se salta: ", nombre_candidato)
-			continue
-
-		var candidata = StaticBody3D.new()
-		candidata.name = "Montana_V99_" + nombre_candidato.get_basename().replace("-", "_")
-		candidata.position = pos
-		candidata.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice) * 0.61, TAU)
-		candidata.collision_layer = 1
-		candidata.collision_mask = 1
-		candidata.set_meta("ef_no_desactivar_colision", true)
-		add_child(candidata)
-
-		var se_cargo = colocar_modelo_natural_v69(
-			candidata,
-			ruta_candidata,
-			Vector3(0.0, -0.8, 0.0),
-			tamano,
-			true,
-			true,
-			true
-		)
-
-		if se_cargo:
-			raiz = candidata
-			nombre_modelo = nombre_candidato
-			ruta_modelo = ruta_candidata
-			modelos_montana_usados_v98.append(nombre_candidato)
-			break
-
-		push_warning("V99: el modelo no produjo una malla válida; se prueba otro: " + nombre_candidato)
-		candidata.queue_free()
-
-	if raiz == null:
-		push_error("V99 ERROR: no se pudo cargar ninguno de los modelos de montaña disponibles en assets.")
+	var ruta_v101 = buscar_modelo_montana_v97(archivo_v101)
+	if ruta_v101 == "":
+		push_error("V101: no se encontró " + archivo_v101 + " dentro de res://assets.")
 		return
 
+	var raiz_v101 = StaticBody3D.new()
+	raiz_v101.name = "Montana_V101_" + archivo_v101.get_basename().replace("-", "_")
+	raiz_v101.position = pos
+	raiz_v101.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice_montana_v101) * 0.61, TAU)
+	raiz_v101.collision_layer = 1
+	raiz_v101.collision_mask = 1
+	raiz_v101.set_meta("ef_no_desactivar_colision", true)
+	add_child(raiz_v101)
+
+	var cargado_v101 = colocar_modelo_natural_v69(
+		raiz_v101,
+		ruta_v101,
+		Vector3.ZERO,
+		tamano_v101,
+		true,
+		true,
+		true,
+		true
+	)
+	if not cargado_v101:
+		raiz_v101.queue_free()
+		push_error("V101: no se pudo instanciar el terreno " + archivo_v101)
+		return
 
 	objetos_mapa.append(pos)
-	# Se mantienen las colisiones reales del modelo principal.
-	print("ECLIPSE MONTAÑAS V99: cara trasera y relieve mejorados")
-	print("V99 MONTAÑA ELEGIDA: ", nombre_modelo, " | ruta=", ruta_modelo, " | posición=", pos, " | tamaño=", tamano)
+	registrar_culling_visual(raiz_v101, 300.0)
+	print("ECLIPSE MONTAÑAS V101: ", archivo_v101, " | colisión solo Ground | posición=", pos)
+
+
+func crear_paso_montanoso_v101(pos: Vector3):
+	var archivo_v101 = "mountain-pass-trail.glb"
+	var ruta_v101 = buscar_modelo_montana_v97(archivo_v101)
+	if ruta_v101 == "":
+		push_error("V101: no se encontró " + archivo_v101 + " dentro de res://assets.")
+		return
+
+	var raiz_v101 = StaticBody3D.new()
+	raiz_v101.name = "Paso_Montanoso_Completo_V101"
+	raiz_v101.position = pos
+	raiz_v101.collision_layer = 1
+	raiz_v101.collision_mask = 1
+	raiz_v101.set_meta("ef_no_desactivar_colision", true)
+	add_child(raiz_v101)
+
+	var cargado_v101 = colocar_modelo_natural_v69(
+		raiz_v101,
+		ruta_v101,
+		Vector3.ZERO,
+		Vector3(200.0, 93.98, 200.0),
+		true,
+		true,
+		true,
+		true
+	)
+	if not cargado_v101:
+		raiz_v101.queue_free()
+		push_error("V101: no se pudo instanciar Mountain Pass Trail.")
+		return
+
+	objetos_mapa.append(pos)
+	registrar_culling_visual(raiz_v101, 360.0)
+	print("ECLIPSE PASO MONTAÑOSO V101: Mountain Pass Trail | 200 x 200 m | colisión solo Ground | posición=", pos)
+
 
 func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
@@ -3172,7 +3186,7 @@ func crear_vegetacion_extendida_v99():
 				var local_x = rng_hierba.randf_range(-56.0, 56.0)
 				var local_z = rng_hierba.randf_range(-56.0, 56.0)
 				var mundo = Vector3(centro_x + local_x, 0.0, centro_z + local_z)
-				if Vector2(mundo.x, mundo.z).length() < 15.0 or esta_en_lago_o_rio(mundo):
+				if Vector2(mundo.x, mundo.z).length() < 15.0 or esta_en_lago_o_rio(mundo) or esta_dentro_paso_montanoso_v101(mundo):
 					continue
 				posiciones.append(Vector3(local_x, 0.025, local_z))
 
@@ -3220,7 +3234,7 @@ func crear_vegetacion_extendida_v99():
 			while arboles_creados < arboles_objetivo and intentos_arbol < arboles_objetivo * 12:
 				intentos_arbol += 1
 				var punto = Vector3(centro_x + rng_arboles.randf_range(-68.0, 68.0), 0.0, centro_z + rng_arboles.randf_range(-68.0, 68.0))
-				if Vector2(punto.x, punto.z).length() < 62.0 or esta_en_lago_o_rio(punto):
+				if Vector2(punto.x, punto.z).length() < 62.0 or esta_en_lago_o_rio(punto) or esta_dentro_paso_montanoso_v101(punto):
 					continue
 				var libre = true
 				for existente in objetos_mapa:
@@ -3237,7 +3251,7 @@ func crear_vegetacion_extendida_v99():
 			while arbustos_creados < 6 and intentos_arbusto < 80:
 				intentos_arbusto += 1
 				var punto_arbusto = Vector3(centro_x + rng_arboles.randf_range(-72.0, 72.0), 0.0, centro_z + rng_arboles.randf_range(-72.0, 72.0))
-				if Vector2(punto_arbusto.x, punto_arbusto.z).length() < 42.0 or esta_en_lago_o_rio(punto_arbusto):
+				if Vector2(punto_arbusto.x, punto_arbusto.z).length() < 42.0 or esta_en_lago_o_rio(punto_arbusto) or esta_dentro_paso_montanoso_v101(punto_arbusto):
 					continue
 				var libre_arbusto = true
 				for existente in objetos_mapa:
@@ -8207,7 +8221,7 @@ func agregar_mamposteria_v63(padre: Node3D, piedra: Color, ancho: float, fondo: 
 
 
 # V69: modelos de naturaleza importados. Si faltan, se conserva la montana anterior.
-func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3, colision_real: bool = false, mantener_proporcion: bool = false, mostrar_dos_caras: bool = false) -> bool:
+func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3, colision_real: bool = false, mantener_proporcion: bool = false, mostrar_dos_caras: bool = false, solo_colision_suelo_v101: bool = false) -> bool:
 	var ruta = archivo
 	if not ruta.begins_with("res://"):
 		ruta = "res://assets/models/Naturaleza/" + ruta
@@ -8288,13 +8302,26 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 					doble.cull_mode = BaseMaterial3D.CULL_DISABLED
 					malla.set_surface_override_material(superficie, doble)
 
-	# Colision sobre la geometria real, no una caja que tapa las rampas.
+	# Colisión de terreno. En V101 puede limitarse al nodo Ground para no
+	# bloquear el paso con árboles, rocas, hierba u otros adornos del GLB.
 	if colision_real:
 		var inversa: Transform3D = padre.global_transform.affine_inverse()
+		var colisiones_creadas_v101 = 0
 		for nodo in mallas:
 			var malla = nodo as MeshInstance3D
 			if malla == null or malla.mesh == null:
 				continue
+			if solo_colision_suelo_v101:
+				var actual_suelo_v101: Node = malla
+				var es_suelo_v101 = false
+				while actual_suelo_v101 != null and actual_suelo_v101 != pivote:
+					var nombre_suelo_v101 = actual_suelo_v101.name.to_lower()
+					if "ground" in nombre_suelo_v101 or "terrain" in nombre_suelo_v101 or "suelo" in nombre_suelo_v101:
+						es_suelo_v101 = true
+						break
+					actual_suelo_v101 = actual_suelo_v101.get_parent()
+				if not es_suelo_v101:
+					continue
 			var caras = malla.mesh.get_faces()
 			if caras.size() < 3:
 				continue
@@ -8308,6 +8335,9 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 			var col = CollisionShape3D.new()
 			col.shape = forma
 			padre.add_child(col)
+			colisiones_creadas_v101 += 1
+		if solo_colision_suelo_v101 and colisiones_creadas_v101 == 0:
+			push_warning("V101: no se encontró una malla Ground para la colisión en " + ruta)
 	return true
 
 func crear_montana_natural_v69(pos: Vector3, ancho: float, alto: float) -> bool:
