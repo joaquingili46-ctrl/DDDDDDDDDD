@@ -3309,8 +3309,8 @@ func crear_lago(pos: Vector3, tamano: Vector2, profundidad: float = 2.0):
 	cuerpo_fondo_lago_v118.collision_layer = 1
 	cuerpo_fondo_lago_v118.collision_mask = 1
 	add_child(cuerpo_fondo_lago_v118)
-	var forma_fondo_lago_v118 = malla_fondo_fisica_v118.create_trimesh_shape()
-	if forma_fondo_lago_v118 is ConcavePolygonShape3D:
+	var forma_fondo_lago_v118 = malla_fondo_fisica_v118.create_trimesh_shape() as ConcavePolygonShape3D
+	if forma_fondo_lago_v118 != null:
 		forma_fondo_lago_v118.backface_collision = true
 	var colision_fondo_lago_v118 = CollisionShape3D.new()
 	colision_fondo_lago_v118.name = "Superficie_Caminable_Fondo_Lago_V118"
