@@ -465,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 103 — PUENTES, ESCALERAS Y CONSTRUCCIÓN"
+			version.text = "VERSIÓN 104 — HILLS GLB Y MONTAÑAS MODULARES"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -2344,7 +2344,7 @@ func _recopilar_modelos_montana_v78(ruta: String, archivos: Array[String]) -> vo
 				_recopilar_modelos_montana_v78(ruta.path_join(nombre), archivos)
 			else:
 				var minus = nombre.to_lower()
-				if (minus.ends_with(".glb") or minus.ends_with(".gltf")) and not ("ledge" in minus) and ("rock" in minus or "cliff" in minus or "mountain" in minus or "stone" in minus or "roca" in minus or "montana" in minus or "trail" in minus or "scree" in minus or "pass" in minus):
+				if (minus.ends_with(".glb") or minus.ends_with(".gltf")) and not ("ledge" in minus) and ("rock" in minus or "cliff" in minus or "mountain" in minus or "stone" in minus or "roca" in minus or "montana" in minus or "trail" in minus or "scree" in minus or "pass" in minus or "hill" in minus):
 					archivos.append(ruta.path_join(nombre))
 		nombre = carpeta.get_next()
 	carpeta.list_dir_end()
@@ -2357,6 +2357,9 @@ var contador_montanas_v97: int = 0
 var modelos_montana_usados_v98: Array[String] = []
 # V102: zonas reservadas para que la vegetación no atraviese las montañas.
 var zonas_montana_v102: Array[Dictionary] = []
+# V104: piezas independientes de Hills.glb (cada una conserva sus materiales y colisión).
+var cache_piezas_hills_v104: Array[Dictionary] = []
+var cache_piezas_hills_v104_cargada: bool = false
 
 func modelos_montana_v75() -> Array[String]:
 	if not modelos_montana_v96_busqueda_hecha:
@@ -2462,49 +2465,232 @@ func esta_dentro_paso_montanoso_v101(pos: Vector3) -> bool:
 	return absf(pos.x) <= 112.0 and absf(pos.z - 390.0) <= 112.0
 
 
-func crear_montana(pos: Vector3, ancho: float, alto: float):
-	var indice_montana_v102 = contador_montanas_v97
-	contador_montanas_v97 += 1
+# V104: Hills.glb es una colección; extraemos cada pieza en lugar de instanciar el conjunto completo.
+func preparar_piezas_hills_v104() -> bool:
+	if cache_piezas_hills_v104_cargada:
+		return not cache_piezas_hills_v104.is_empty()
+	cache_piezas_hills_v104_cargada = true
 
-	# Alternar dos formas completas; las dimensiones varían según cada montaña.
-	var archivo_v102 = "trail-switchbacks.glb" if indice_montana_v102 % 2 == 0 else "scree-slope.glb"
-	var variacion_v102 = 1.0 + float(indice_montana_v102 % 3) * 0.10
-	var tamano_v102 = Vector3(ancho * 2.65, alto * 2.65, ancho * 2.65) * variacion_v102
+	var ruta_hills_v104 = "res://assets/models/Naturaleza/hills.glb"
+	if not ResourceLoader.exists(ruta_hills_v104):
+		# Compatibilidad con el nombre original del paquete en sistemas sensibles a mayúsculas.
+		ruta_hills_v104 = "res://assets/models/Naturaleza/Hills.glb"
+	if not ResourceLoader.exists(ruta_hills_v104):
+		push_warning("V104: no se encontró hills.glb en assets/models/Naturaleza.")
+		return false
 
-	var ruta_v102 = buscar_modelo_montana_v97(archivo_v102)
-	if ruta_v102 == "":
-		push_error("V102: no se encontró " + archivo_v102 + " dentro de res://assets.")
-		return
+	var escena_hills_v104 = load(ruta_hills_v104) as PackedScene
+	if escena_hills_v104 == null:
+		push_warning("V104: hills.glb no se pudo cargar como PackedScene.")
+		return false
 
-	var raiz_v102 = StaticBody3D.new()
-	raiz_v102.name = "Montana_V102_" + archivo_v102.get_basename().replace("-", "_")
-	raiz_v102.position = pos
-	raiz_v102.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice_montana_v102) * 0.61, TAU)
-	raiz_v102.collision_layer = 1
-	raiz_v102.collision_mask = 1
-	raiz_v102.set_meta("ef_no_desactivar_colision", true)
-	add_child(raiz_v102)
+	var temporal_hills_v104 = escena_hills_v104.instantiate() as Node3D
+	if temporal_hills_v104 == null:
+		push_warning("V104: la raíz de hills.glb no es Node3D.")
+		return false
+	add_child(temporal_hills_v104)
+	temporal_hills_v104.force_update_transform()
 
-	var cargado_v102 = colocar_modelo_natural_v69(
-		raiz_v102,
-		ruta_v102,
-		Vector3.ZERO,
-		tamano_v102,
-		true,
-		true,
-		true,
-		true
+	var mallas_hills_v104: Array[MeshInstance3D] = []
+	if temporal_hills_v104 is MeshInstance3D:
+		mallas_hills_v104.append(temporal_hills_v104 as MeshInstance3D)
+	for nodo_hills_v104 in temporal_hills_v104.find_children("*", "MeshInstance3D", true, false):
+		var malla_hills_v104 = nodo_hills_v104 as MeshInstance3D
+		if malla_hills_v104 != null and malla_hills_v104.mesh != null:
+			mallas_hills_v104.append(malla_hills_v104)
+
+	# Agrupar submallas que pertenecen al mismo objeto superior del GLB.
+	var grupos_hills_v104: Dictionary = {}
+	for malla_hills_v104 in mallas_hills_v104:
+		if malla_hills_v104.mesh == null:
+			continue
+		var superior_hills_v104: Node = malla_hills_v104
+		while superior_hills_v104.get_parent() != null and superior_hills_v104.get_parent() != temporal_hills_v104:
+			superior_hills_v104 = superior_hills_v104.get_parent()
+		var clave_hills_v104 = str(superior_hills_v104.get_instance_id())
+		if not grupos_hills_v104.has(clave_hills_v104):
+			grupos_hills_v104[clave_hills_v104] = {
+				"nombre": str(superior_hills_v104.name),
+				"mallas": [],
+				"caja": AABB(),
+				"tiene_caja": false
+			}
+
+		var relativo_hills_v104: Transform3D = temporal_hills_v104.global_transform.affine_inverse() * malla_hills_v104.global_transform
+		var caja_malla_hills_v104: AABB = relativo_hills_v104 * malla_hills_v104.get_aabb()
+		var grupo_hills_v104: Dictionary = grupos_hills_v104[clave_hills_v104]
+		if bool(grupo_hills_v104["tiene_caja"]):
+			grupo_hills_v104["caja"] = (grupo_hills_v104["caja"] as AABB).merge(caja_malla_hills_v104)
+		else:
+			grupo_hills_v104["caja"] = caja_malla_hills_v104
+			grupo_hills_v104["tiene_caja"] = true
+
+		var materiales_hills_v104: Array[Material] = []
+		for superficie_hills_v104 in range(malla_hills_v104.mesh.get_surface_count()):
+			materiales_hills_v104.append(malla_hills_v104.get_active_material(superficie_hills_v104))
+		var lista_mallas_hills_v104: Array = grupo_hills_v104["mallas"]
+		lista_mallas_hills_v104.append({
+			"mesh": malla_hills_v104.mesh,
+			"transform": relativo_hills_v104,
+			"material_override": malla_hills_v104.material_override,
+			"materials": materiales_hills_v104
+		})
+		grupo_hills_v104["mallas"] = lista_mallas_hills_v104
+		grupos_hills_v104[clave_hills_v104] = grupo_hills_v104
+
+	# Some GLBs flatten every object under one root. In that case each mesh is one terrain piece.
+	if grupos_hills_v104.size() == 1 and mallas_hills_v104.size() > 1:
+		grupos_hills_v104.clear()
+		for indice_hills_v104 in range(mallas_hills_v104.size()):
+			var malla_hills_v104 = mallas_hills_v104[indice_hills_v104]
+			if malla_hills_v104.mesh == null:
+				continue
+			var relativo_hills_v104: Transform3D = temporal_hills_v104.global_transform.affine_inverse() * malla_hills_v104.global_transform
+			var caja_hills_v104: AABB = relativo_hills_v104 * malla_hills_v104.get_aabb()
+			var materiales_hills_v104: Array[Material] = []
+			for superficie_hills_v104 in range(malla_hills_v104.mesh.get_surface_count()):
+				materiales_hills_v104.append(malla_hills_v104.get_active_material(superficie_hills_v104))
+			var clave_hills_v104 = "mesh_" + str(indice_hills_v104)
+			grupos_hills_v104[clave_hills_v104] = {
+				"nombre": str(malla_hills_v104.name),
+				"mallas": [{
+					"mesh": malla_hills_v104.mesh,
+					"transform": relativo_hills_v104,
+					"material_override": malla_hills_v104.material_override,
+					"materials": materiales_hills_v104
+				}],
+				"caja": caja_hills_v104,
+				"tiene_caja": true
+			}
+
+	for clave_hills_v104 in grupos_hills_v104.keys():
+		var grupo_hills_v104: Dictionary = grupos_hills_v104[clave_hills_v104]
+		var caja_grupo_hills_v104: AABB = grupo_hills_v104["caja"]
+		if not bool(grupo_hills_v104["tiene_caja"]) or caja_grupo_hills_v104.size.x < 1.0 or caja_grupo_hills_v104.size.y < 0.20 or caja_grupo_hills_v104.size.z < 1.0:
+			continue
+		cache_piezas_hills_v104.append({
+			"nombre": str(grupo_hills_v104["nombre"]),
+			"mallas": grupo_hills_v104["mallas"],
+			"caja": caja_grupo_hills_v104
+		})
+
+	temporal_hills_v104.queue_free()
+	print("ECLIPSE HILLS V104: archivo=", ruta_hills_v104, " | mallas=", mallas_hills_v104.size(), " | piezas detectadas=", cache_piezas_hills_v104.size())
+	for indice_dato_hills_v104 in range(cache_piezas_hills_v104.size()):
+		var dato_hills_v104: Dictionary = cache_piezas_hills_v104[indice_dato_hills_v104]
+		var caja_dato_hills_v104: AABB = dato_hills_v104["caja"]
+		print("HILLS V104 PIEZA ", indice_dato_hills_v104, ": ", dato_hills_v104["nombre"], " | medidas=", caja_dato_hills_v104.size)
+	return not cache_piezas_hills_v104.is_empty()
+
+
+func crear_montana_hills_v104(pos: Vector3, ancho: float, alto: float, indice: int) -> bool:
+	if not preparar_piezas_hills_v104():
+		return false
+
+	var indice_pieza_hills_v104 = posmod(indice, cache_piezas_hills_v104.size())
+	var dato_hills_v104: Dictionary = cache_piezas_hills_v104[indice_pieza_hills_v104]
+	var caja_hills_v104: AABB = dato_hills_v104["caja"]
+	var variacion_hills_v104 = 1.0 + float(indice % 3) * 0.08
+	var tamano_objetivo_hills_v104 = Vector3(ancho * 2.55, alto * 2.55, ancho * 2.55) * variacion_hills_v104
+	var escala_x_hills_v104 = tamano_objetivo_hills_v104.x / maxf(0.001, caja_hills_v104.size.x)
+	var escala_y_hills_v104 = tamano_objetivo_hills_v104.y / maxf(0.001, caja_hills_v104.size.y)
+	var escala_z_hills_v104 = tamano_objetivo_hills_v104.z / maxf(0.001, caja_hills_v104.size.z)
+	var escala_hills_v104 = minf(escala_x_hills_v104, minf(escala_y_hills_v104, escala_z_hills_v104))
+
+	var raiz_hills_v104 = StaticBody3D.new()
+	raiz_hills_v104.name = "Montana_Hills_V104_" + str(indice_pieza_hills_v104)
+	raiz_hills_v104.position = pos
+	raiz_hills_v104.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice) * 0.71, TAU)
+	raiz_hills_v104.collision_layer = 1
+	raiz_hills_v104.collision_mask = 1
+	raiz_hills_v104.set_meta("ef_no_desactivar_colision", true)
+	add_child(raiz_hills_v104)
+
+	var pivote_hills_v104 = Node3D.new()
+	raiz_hills_v104.add_child(pivote_hills_v104)
+	pivote_hills_v104.scale = Vector3.ONE * escala_hills_v104
+	pivote_hills_v104.position = Vector3(
+		-caja_hills_v104.get_center().x * escala_hills_v104,
+		-caja_hills_v104.position.y * escala_hills_v104,
+		-caja_hills_v104.get_center().z * escala_hills_v104
 	)
-	if not cargado_v102:
-		raiz_v102.queue_free()
-		push_error("V102: no se pudo instanciar el terreno " + archivo_v102)
-		return
+
+	var vertices_colision_hills_v104 = PackedVector3Array()
+	var piezas_malla_hills_v104: Array = dato_hills_v104["mallas"]
+	for entrada_malla_hills_v104 in piezas_malla_hills_v104:
+		var mesh_hills_v104 = entrada_malla_hills_v104["mesh"] as Mesh
+		var transform_mesh_hills_v104: Transform3D = entrada_malla_hills_v104["transform"]
+		var visual_hills_v104 = MeshInstance3D.new()
+		visual_hills_v104.mesh = mesh_hills_v104
+		visual_hills_v104.transform = transform_mesh_hills_v104
+		visual_hills_v104.material_override = entrada_malla_hills_v104["material_override"]
+		visual_hills_v104.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivote_hills_v104.add_child(visual_hills_v104)
+
+		var materiales_hills_v104: Array = entrada_malla_hills_v104["materials"]
+		for superficie_hills_v104 in range(mini(mesh_hills_v104.get_surface_count(), materiales_hills_v104.size())):
+			var original_hills_v104 = materiales_hills_v104[superficie_hills_v104] as Material
+			if original_hills_v104 is BaseMaterial3D:
+				var doble_hills_v104 = original_hills_v104.duplicate() as BaseMaterial3D
+				# Evita que una cara desaparezca según el lado desde el que se mire.
+				doble_hills_v104.cull_mode = BaseMaterial3D.CULL_DISABLED
+				visual_hills_v104.set_surface_override_material(superficie_hills_v104, doble_hills_v104)
+
+		var caras_hills_v104 = mesh_hills_v104.get_faces()
+		var transform_colision_hills_v104: Transform3D = pivote_hills_v104.transform * transform_mesh_hills_v104
+		for vertice_hills_v104 in caras_hills_v104:
+			vertices_colision_hills_v104.append(transform_colision_hills_v104 * vertice_hills_v104)
+
+	if vertices_colision_hills_v104.size() >= 3:
+		var forma_hills_v104 = ConcavePolygonShape3D.new()
+		forma_hills_v104.set_faces(vertices_colision_hills_v104)
+		forma_hills_v104.backface_collision = true
+		var colision_hills_v104 = CollisionShape3D.new()
+		colision_hills_v104.name = "Colision_Montana_Hills_V104"
+		colision_hills_v104.shape = forma_hills_v104
+		raiz_hills_v104.add_child(colision_hills_v104)
+	else:
+		raiz_hills_v104.queue_free()
+		push_warning("V104: la pieza " + str(dato_hills_v104["nombre"]) + " no generó geometría de colisión.")
+		return false
 
 	objetos_mapa.append(pos)
-	zonas_montana_v102.append({"centro": pos, "radio": ancho * 1.50 + 8.0})
-	registrar_culling_visual(raiz_v102, 360.0)
-	print("ECLIPSE MONTAÑAS V102: ", archivo_v102, " | tamaño objetivo=", tamano_v102, " | colisión solo Ground | posición=", pos)
+	zonas_montana_v102.append({"centro": pos, "radio": maxf(ancho * 1.55, caja_hills_v104.size.x * escala_hills_v104 * 0.60) + 5.0})
+	registrar_culling_visual(raiz_hills_v104, 380.0)
+	print("ECLIPSE HILLS V104: pieza=", dato_hills_v104["nombre"], " | índice=", indice_pieza_hills_v104, " | escala=", escala_hills_v104, " | colisión completa")
+	return true
 
+
+func crear_montana(pos: Vector3, ancho: float, alto: float):
+	var indice_montana_v104 = contador_montanas_v97
+	contador_montanas_v97 += 1
+	if crear_montana_hills_v104(pos, ancho, alto, indice_montana_v104):
+		return
+
+	# Respaldo: si Hills.glb no tiene piezas válidas, usar los modelos V101 anteriores.
+	var archivo_v101 = "trail-switchbacks.glb" if indice_montana_v104 % 2 == 0 else "scree-slope.glb"
+	var tamano_v101 = Vector3(ancho * 2.65, alto * 2.65, ancho * 2.65)
+	var ruta_v101 = buscar_modelo_montana_v97(archivo_v101)
+	if ruta_v101 == "":
+		push_error("V104: no hay pieza Hills ni modelo alternativo disponible.")
+		return
+
+	var raiz_v101 = StaticBody3D.new()
+	raiz_v101.name = "Montana_Respaldo_V104_" + archivo_v101.get_basename()
+	raiz_v101.position = pos
+	raiz_v101.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice_montana_v104) * 0.61, TAU)
+	raiz_v101.collision_layer = 1
+	raiz_v101.collision_mask = 1
+	raiz_v101.set_meta("ef_no_desactivar_colision", true)
+	add_child(raiz_v101)
+	var cargado_v101 = colocar_modelo_natural_v69(raiz_v101, ruta_v101, Vector3.ZERO, tamano_v101, true, true, true, true)
+	if not cargado_v101:
+		raiz_v101.queue_free()
+		return
+	objetos_mapa.append(pos)
+	zonas_montana_v102.append({"centro": pos, "radio": ancho * 1.50 + 8.0})
+	registrar_culling_visual(raiz_v101, 360.0)
+	print("ECLIPSE MONTAÑAS V104: respaldo ", archivo_v101, " | colisión Ground")
 
 func crear_montanas_extra_v102():
 	var posiciones_v102 = [
