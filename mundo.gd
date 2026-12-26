@@ -2311,7 +2311,7 @@ func altura_montana_v73(x: float, z: float, ancho: float, alto: float, fase: flo
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var montana = StaticBody3D.new()
-	montana.name = "Montana_360_V73"
+	montana.name = "Montana_Con_Acantilados_V74"
 	montana.position = pos
 	montana.set_meta("ef_no_desactivar_colision", true)
 	add_child(montana)
@@ -2344,6 +2344,20 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var col = CollisionShape3D.new()
 	col.shape = malla.create_trimesh_shape()
 	montana.add_child(col)
+	# Acantilados del pack sobre el relieve continuo; dejamos libre la subida.
+	# Las piezas se colocan en ambos lados y usan la misma geometria para colision.
+	for lado in [-1.0, 1.0]:
+		for i in range(3):
+			var x = (float(i) - 1.0) * ancho * 0.48
+			var z = lado * ancho * 0.65
+			var y = altura_montana_v73(x, z, ancho, alto, fase)
+			var soporte = Node3D.new()
+			soporte.position = Vector3(x, y - alto * 0.20, z)
+			soporte.rotation.y = 0.0 if lado > 0.0 else PI
+			montana.add_child(soporte)
+			var cuerpo = StaticBody3D.new()
+			soporte.add_child(cuerpo)
+			colocar_modelo_natural_v69(cuerpo, "granite-cliff-ledge.glb", Vector3.ZERO, Vector3(ancho * 0.48, alto * 0.48, ancho * 0.30), true)
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
