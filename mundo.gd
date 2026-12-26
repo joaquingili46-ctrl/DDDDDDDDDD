@@ -2295,23 +2295,55 @@ func desmontar_dragon():
 	mostrar_aviso("Te bajaste del dragon")
 
 
+# V73: montana continua, con pendiente y colision en los 360 grados.
+func altura_montana_v73(x: float, z: float, ancho: float, alto: float, fase: float) -> float:
+	var nx = x / (ancho * 1.45)
+	var nz = z / (ancho * 1.35)
+	var ang = atan2(nz, nx)
+	var radio = sqrt(nx * nx + nz * nz)
+	var borde = 1.0 + 0.09 * sin(ang * 3.0 + fase) + 0.045 * cos(ang * 5.0 - fase)
+	var d = clampf(radio / borde, 0.0, 1.0)
+	var perfil = 1.0 - d
+	# Pendiente suave al pie y cresta irregular, sin paredes rectangulares.
+	var base = perfil * perfil * (3.0 - 2.0 * perfil)
+	var detalle = 0.92 + 0.06 * sin(x * 0.23 + fase) * cos(z * 0.19) + 0.04 * sin(z * 0.31 + x * 0.13)
+	return alto * 1.35 * base * detalle - 0.10
+
 func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var montana = StaticBody3D.new()
-	montana.name = "Montana_Natural_V71"
+	montana.name = "Montana_360_V73"
 	montana.position = pos
 	montana.set_meta("ef_no_desactivar_colision", true)
 	add_child(montana)
-	# Piezas escalonadas: no usar la esfera ni los conos antiguos.
-	var piezas = [
-		["granite-cliff-wall.glb", Vector3(0, -0.6, 0), Vector3(ancho * 1.25, alto * 1.25, ancho * 0.85)],
-		["granite-cliff-tall.glb", Vector3(-ancho * 0.32, -0.6, -ancho * 0.18), Vector3(ancho * 0.85, alto * 1.65, ancho * 0.8)],
-		["granite-cliff-ledge.glb", Vector3(ancho * 0.42, -0.6, ancho * 0.18), Vector3(ancho * 0.8, alto * 0.75, ancho * 0.75)],
-		["granite-cliff-end-slope.glb", Vector3(-ancho * 0.55, -0.6, ancho * 0.22), Vector3(ancho * 0.75, alto * 0.8, ancho * 0.75)]
-	]
-	for pieza in piezas:
-		var centro: Vector3 = pieza[1]
-		var tam: Vector3 = pieza[2]
-		colocar_modelo_natural_v69(montana, str(pieza[0]), centro, tam, true)
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var pasos = 48
+	var rx = ancho * 1.7
+	var rz = ancho * 1.6
+	var dx = rx * 2.0 / float(pasos)
+	var dz = rz * 2.0 / float(pasos)
+	var fase = pos.x * 0.037 + pos.z * 0.021
+	for iz in range(pasos):
+		for ix in range(pasos):
+			var x = -rx + float(ix) * dx
+			var z = -rz + float(iz) * dz
+			var a = Vector3(x, altura_montana_v73(x, z, ancho, alto, fase), z)
+			var b = Vector3(x + dx, altura_montana_v73(x + dx, z, ancho, alto, fase), z)
+			var c = Vector3(x, altura_montana_v73(x, z + dz, ancho, alto, fase), z + dz)
+			var d = Vector3(x + dx, altura_montana_v73(x + dx, z + dz, ancho, alto, fase), z + dz)
+			for vertice in [a, b, c, b, d, c]:
+				st.add_vertex(vertice)
+	st.generate_normals()
+	var malla = st.commit()
+	var visual = MeshInstance3D.new()
+	visual.mesh = malla
+	visual.material_override = crear_material_roca(Color("#777e73"))
+	montana.add_child(visual)
+	# La misma malla define la superficie pisable: sin cajas invisibles.
+	var col = CollisionShape3D.new()
+	col.shape = malla.create_trimesh_shape()
+	montana.add_child(col)
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
