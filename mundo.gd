@@ -1126,6 +1126,9 @@ var materiales_terreno_cache_v106: Dictionary = {}
 func buscar_archivo_textura_terreno_v106(tipo: String, mapa: String) -> String:
 	var carpeta_raiz_v106 = "res://assets/textures/terreno/" + tipo
 	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(carpeta_raiz_v106)):
+		# Compatibilidad si la carpeta raíz se creó en singular: assets/texture/.
+		carpeta_raiz_v106 = "res://assets/texture/terreno/" + tipo
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(carpeta_raiz_v106)):
 		push_warning("V106: no existe la carpeta " + carpeta_raiz_v106)
 		return ""
 
