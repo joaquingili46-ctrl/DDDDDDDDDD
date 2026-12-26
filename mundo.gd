@@ -3126,7 +3126,7 @@ func crear_lago(pos: Vector3, tamano: Vector2):
 		var interior_b_v112 = Vector3(cos(angulo_b_v112) * tamano.x * 0.86 * factor_b_v112, 0.0, sin(angulo_b_v112) * tamano.y * 0.86 * factor_b_v112)
 		var exterior_a_v112 = Vector3(cos(angulo_a_v112) * (tamano.x + 1.4) * factor_a_v112, 0.0, sin(angulo_a_v112) * (tamano.y + 1.4) * factor_a_v112)
 		var exterior_b_v112 = Vector3(cos(angulo_b_v112) * (tamano.x + 1.4) * factor_b_v112, 0.0, sin(angulo_b_v112) * (tamano.y + 1.4) * factor_b_v112)
-		for punto_v112 in [interior_a_v112, exterior_a_v112, interior_b_v112, interior_b_v112, exterior_a_v112, exterior_b_v112]:
+		for punto_v112 in [interior_a_v112, interior_b_v112, exterior_a_v112, exterior_a_v112, interior_b_v112, exterior_b_v112]:
 			st_orilla_v112.set_uv(Vector2(punto_v112.x * 0.04, punto_v112.z * 0.04))
 			st_orilla_v112.add_vertex(punto_v112)
 	st_orilla_v112.generate_normals()
