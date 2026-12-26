@@ -465,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 110 — RÍOS ALINEADOS CON EL AGUA VISIBLE"
+			version.text = "VERSIÓN 111 — CRESTAS Y RELIEVES DE MONTAÑA MEJORADOS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -3573,7 +3573,7 @@ func crear_rio(puntos: Array):
 		agua.scale = Vector3(7.0, 1.0, tramo.length() * 1.02)
 		add_child(agua)
 		objetos_mapa.append(agua.position)
-	print("ECLIPSE V110: ancho de natación y longitud visual de ríos sincronizados.")
+	print("ECLIPSE V111: relieve de montaña con crestas múltiples; colisión generada desde la misma geometría.")
 
 
 func crear_barco(pos: Vector3) -> StaticBody3D:
@@ -8608,16 +8608,20 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 		var proporcion = float(anillo) / float(anillos)
 		for segmento in range(segmentos):
 			var angulo = TAU * float(segmento) / float(segmentos)
-			var irregularidad = 1.0 + 0.095 * sin(angulo * 3.0 + fase) + 0.052 * cos(angulo * 5.0 - fase) + 0.025 * sin(angulo * 7.0 + fase * 0.6)
+			var irregularidad = 1.0 + 0.095 * sin(angulo * 3.0 + fase) + 0.052 * cos(angulo * 5.0 - fase) + 0.025 * sin(angulo * 7.0 + fase * 0.6) + 0.018 * sin(angulo * 11.0 + fase * 1.4)
 			var distancia = radio * proporcion * irregularidad
 			var normalizado = clampf(distancia / radio, 0.0, 1.0)
 			var perfil = pow(maxf(0.0, 1.0 - normalizado), 1.38)
-			var crestas = 0.82 + 0.12 * sin(angulo * 3.0 + fase) + 0.075 * cos(angulo * 5.0 - fase) + 0.035 * sin(angulo * 8.0 + fase * 0.4)
+			var crestas = 0.82 + 0.12 * sin(angulo * 3.0 + fase) + 0.075 * cos(angulo * 5.0 - fase) + 0.035 * sin(angulo * 8.0 + fase * 0.4) + 0.045 * cos(angulo * 7.0 + fase * 1.2) + 0.022 * sin(angulo * 11.0 - fase)
 			var angulo_pico = fase + float(variante_v105 % 4) * 1.08
 			var diferencia_pico = absf(wrapf(angulo - angulo_pico, -PI, PI))
 			var pico_secundario = exp(-pow(diferencia_pico / 0.38, 2.0)) * exp(-pow((normalizado - 0.28) / 0.19, 2.0)) * 0.24
+			var angulo_pico_terciario = angulo_pico + PI * 0.78
+			var diferencia_pico_terciario = absf(wrapf(angulo - angulo_pico_terciario, -PI, PI))
+			var pico_terciario = exp(-pow(diferencia_pico_terciario / 0.31, 2.0)) * exp(-pow((normalizado - 0.54) / 0.17, 2.0)) * 0.20
+			var rugosidad_angular = (0.022 * sin(angulo * 11.0 + fase * 1.6) + 0.014 * cos(angulo * 13.0 - fase * 0.8)) * proporcion
 			var detalle = 0.97 + 0.035 * sin(angulo * 4.0 + fase) * proporcion
-			var altura_local = alto * (perfil * crestas * detalle + pico_secundario * perfil)
+			var altura_local = alto * (perfil * crestas * detalle + pico_secundario * perfil + pico_terciario * perfil + rugosidad_angular * perfil)
 			puntos.append(Vector3(cos(angulo) * distancia, altura_local + 0.035, sin(angulo) * distancia))
 		puntos_anillos.append(puntos)
 
