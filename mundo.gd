@@ -465,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 109 — TRANSICIÓN NATURAL ENTRE PASTO Y ROCA"
+			version.text = "VERSIÓN 110 — RÍOS ALINEADOS CON EL AGUA VISIBLE"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -3556,12 +3556,13 @@ func crear_naufragio(pos: Vector3, giro: float, indice: int):
 
 
 func crear_rio(puntos: Array):
+	# V110: la zona que activa natación coincide con el ancho del agua visible.
 	var material_rio = crear_material_agua(Color("#10394d"), Color("#3f91a9"), 0.008)
 	for i in range(puntos.size() - 1):
 		var inicio = puntos[i]
 		var fin = puntos[i + 1]
 		var tramo = fin - inicio
-		segmentos_rio.append({"inicio": inicio, "fin": fin, "ancho": 4.2})
+		segmentos_rio.append({"inicio": inicio, "fin": fin, "ancho": 3.45})
 		var agua = MeshInstance3D.new()
 		var plano = PlaneMesh.new()
 		plano.size = Vector2(1, 1)
@@ -3569,9 +3570,10 @@ func crear_rio(puntos: Array):
 		agua.material_override = material_rio
 		agua.position = (inicio + fin) * 0.5 + Vector3(0, 0.072, 0)
 		agua.rotation.y = atan2(tramo.x, tramo.z)
-		agua.scale = Vector3(7.0, 1.0, tramo.length() * 0.62)
+		agua.scale = Vector3(7.0, 1.0, tramo.length() * 1.02)
 		add_child(agua)
 		objetos_mapa.append(agua.position)
+	print("ECLIPSE V110: ancho de natación y longitud visual de ríos sincronizados.")
 
 
 func crear_barco(pos: Vector3) -> StaticBody3D:
