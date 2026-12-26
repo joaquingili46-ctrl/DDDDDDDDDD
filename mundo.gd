@@ -2369,8 +2369,47 @@ func material_montana_v76() -> Material:
 	return material_montana_cache_v76
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
+	# V80: si los modelos importados están disponibles, usar uno como montaña completa.
+	# No dibujar la montaña procedural debajo ni colocar 12 rocas encima.
+	var modelos = modelos_montana_v75()
+	var nombre_principal = "Rock_Cliff_Chunk_01.glb"
+	if pos.x < 0.0:
+		nombre_principal = "Rock_Formation_Balanced_01.glb"
+	var ruta_principal = ""
+	for ruta in modelos:
+		if ruta.get_file().to_lower() == nombre_principal.to_lower():
+			ruta_principal = ruta
+			break
+	# Alternativas por si falta el modelo principal del pack.
+	if ruta_principal == "":
+		for ruta in modelos:
+			var nombre = ruta.get_file().to_lower()
+			if ("cliff" in nombre or "formation" in nombre) and not ("ledge" in nombre or "corner" in nombre or "overhang" in nombre):
+				ruta_principal = ruta
+				break
+
+	if ruta_principal != "":
+		var montana_modelo = StaticBody3D.new()
+		montana_modelo.name = "Montana_Modelo_Importado_V80"
+		montana_modelo.position = pos
+		montana_modelo.set_meta("ef_no_desactivar_colision", true)
+		add_child(montana_modelo)
+		var cargada = colocar_modelo_natural_v69(
+			montana_modelo,
+			ruta_principal,
+			Vector3(0.0, -0.8, 0.0),
+			Vector3(ancho * 2.0, alto * 1.95, ancho * 1.8),
+			true
+		)
+		if cargada:
+			objetos_mapa.append(pos)
+			registrar_culling_visual(montana_modelo, 300.0)
+			return
+		montana_modelo.queue_free()
+
+	# Respaldo: conservar el relieve anterior solamente si no se pudo cargar ningún modelo.
 	var montana = StaticBody3D.new()
-	montana.name = "Montana_Natural_V75"
+	montana.name = "Montana_Procedural_Respaldo_V80"
 	montana.position = pos
 	montana.set_meta("ef_no_desactivar_colision", true)
 	add_child(montana)
@@ -2387,7 +2426,6 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		for ix in range(pasos):
 			var x = -rx + float(ix) * dx
 			var z = -rz + float(iz) * dz
-			# Recortar el borde exterior en forma ovalada e irregular: evita la plataforma rectangular.
 			var cx = x + dx * 0.5
 			var cz = z + dz * 0.5
 			var nx = cx / rx
@@ -2407,9 +2445,7 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var malla = st.commit()
 	var visual = MeshInstance3D.new()
 	visual.mesh = malla
-	# V78: la superficie visible y su colision usan exactamente la misma malla.
 	visual.material_override = crear_material_roca(Color("#777e73"))
-	visual.visible = true
 	montana.add_child(visual)
 	var col = CollisionShape3D.new()
 	var forma = malla.create_trimesh_shape()
@@ -2417,31 +2453,8 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		forma.backface_collision = true
 	col.shape = forma
 	montana.add_child(col)
-	# Las piezas importadas conservan sus materiales y usan colision de malla.
-	var modelos = modelos_montana_v75()
 	if modelos.is_empty():
-		push_warning("No se encontraron rocas en assets/models/Naturaleza")
-	else:
-		var rng = RandomNumberGenerator.new()
-		rng.seed = int(absf(pos.x * 173.0 + pos.z * 97.0)) + 75
-		var inicio = rng.randi_range(0, modelos.size() - 1)
-		# Distribucion irregular alrededor de la montana; dejamos pasos libres.
-		for i in range(12):
-			var angulo = TAU * float(i) / 12.0 + rng.randf_range(-0.12, 0.12)
-			var distancia = rng.randf_range(0.72, 0.95)
-			var x = cos(angulo) * ancho * distancia
-			var z = sin(angulo) * ancho * distancia
-			var y = altura_montana_v73(x, z, ancho, alto, fase)
-			var soporte = Node3D.new()
-			montana.add_child(soporte)
-			soporte.position = Vector3(x, y - alto * 0.32, z)
-			soporte.rotation.y = rng.randf_range(0.0, TAU)
-			var cuerpo = StaticBody3D.new()
-			cuerpo.set_meta("ef_no_desactivar_colision", true)
-			soporte.add_child(cuerpo)
-			var archivo = modelos[(inicio + i) % modelos.size()]
-			var medida = Vector3(ancho * rng.randf_range(0.32, 0.56), alto * rng.randf_range(0.30, 0.43), ancho * rng.randf_range(0.26, 0.43))
-			colocar_modelo_natural_v69(cuerpo, archivo, Vector3.ZERO, medida, true)
+		push_warning("No se encontraron modelos de roca o acantilado en assets/models/Naturaleza")
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
