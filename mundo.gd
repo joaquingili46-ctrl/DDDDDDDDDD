@@ -465,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 108 — SUELO RESTAURADO, CUMBRES ROCOSAS Y FAUNA"
+			version.text = "VERSIÓN 109 — TRANSICIÓN NATURAL ENTRE PASTO Y ROCA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -8568,6 +8568,13 @@ func crear_paisajes_v39():
 		if creadas >= 10:
 			break
 
+func umbral_roca_montana_v109(punto: Vector3, alto: float, fase: float) -> float:
+	# Ondulación determinista: rompe el borde circular sin alterar la geometría ni la colisión.
+	var onda_larga = sin(punto.x * 0.075 + fase) * 0.48 + cos(punto.z * 0.092 - fase * 0.7) * 0.34
+	var onda_corta = sin((punto.x + punto.z) * 0.14 + fase * 1.7) * 0.18
+	return alto * (0.54 + (onda_larga + onda_corta) * 0.055)
+
+
 func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool, con_vegetacion: bool = true, variante_v105: int = 0):
 	var raiz = StaticBody3D.new()
 	raiz.name = "Montana_Redondeada_Cerrada_V105"
@@ -8621,7 +8628,9 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 			puntos_anillos[0][segmento]
 		]
 		var altura_media_centro_v108 = (triangulo_centro_v108[0].y + triangulo_centro_v108[1].y + triangulo_centro_v108[2].y) / 3.0
-		var destino_centro_v108 = superficie_roca_v108 if usar_cumbre_roca_v108 and altura_media_centro_v108 > alto * 0.54 else superficie
+		var centro_tri_centro_v109 = (triangulo_centro_v108[0] + triangulo_centro_v108[1] + triangulo_centro_v108[2]) / 3.0
+		var limite_roca_centro_v109 = umbral_roca_montana_v109(centro_tri_centro_v109, alto, fase)
+		var destino_centro_v108 = superficie_roca_v108 if usar_cumbre_roca_v108 and altura_media_centro_v108 > limite_roca_centro_v109 else superficie
 		for vertice in triangulo_centro_v108:
 			destino_centro_v108.add_vertex(vertice)
 			colision_st.add_vertex(vertice)
@@ -8636,7 +8645,9 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 			var triangulos_v108: Array = [[a, b, c], [c, b, d]]
 			for triangulo_v108 in triangulos_v108:
 				var altura_media_v108 = (triangulo_v108[0].y + triangulo_v108[1].y + triangulo_v108[2].y) / 3.0
-				var destino_v108 = superficie_roca_v108 if usar_cumbre_roca_v108 and altura_media_v108 > alto * 0.54 else superficie
+				var centro_tri_v109 = (triangulo_v108[0] + triangulo_v108[1] + triangulo_v108[2]) / 3.0
+				var limite_roca_v109 = umbral_roca_montana_v109(centro_tri_v109, alto, fase)
+				var destino_v108 = superficie_roca_v108 if usar_cumbre_roca_v108 and altura_media_v108 > limite_roca_v109 else superficie
 				for vertice in triangulo_v108:
 					destino_v108.add_vertex(vertice)
 					colision_st.add_vertex(vertice)
@@ -8662,7 +8673,7 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	visual.name = "Superficie_Montana_V105"
 	visual.mesh = malla
 	visual.material_override = crear_material_suelo_montana_doble_v105()
-	print("ECLIPSE V107: superficie de montaña con transición a roca por altura.")
+	print("ECLIPSE V109: límite de roca orgánico; forma y colisión de montañas conservadas.")
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(visual)
 
