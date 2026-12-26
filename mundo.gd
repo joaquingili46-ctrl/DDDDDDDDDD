@@ -465,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 107 — TEXTURAS NATURALES MEJORADAS"
+			version.text = "VERSIÓN 108 — SUELO RESTAURADO, CUMBRES ROCOSAS Y FAUNA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -1223,8 +1223,8 @@ func cargar_textura_terreno_v106(tipo: String, mapa: String) -> Texture2D:
 	return textura_v106
 
 
-func crear_material_suelo_texturizado_v106(doble_cara: bool = false, es_montana_v107: bool = false) -> ShaderMaterial:
-	var clave_material_v106 = ("suelo_texturizado_v106_montana" if es_montana_v107 else "suelo_texturizado_v106") + ("_doble" if doble_cara else "")
+func crear_material_suelo_texturizado_v106(doble_cara: bool = false) -> ShaderMaterial:
+	var clave_material_v106 = "suelo_texturizado_v106_doble" if doble_cara else "suelo_texturizado_v106"
 	if materiales_terreno_cache_v106.has(clave_material_v106):
 		return materiales_terreno_cache_v106[clave_material_v106] as ShaderMaterial
 
@@ -1234,19 +1234,14 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D cesped_color : source_color, repeat_enable;
 uniform sampler2D tierra_color : source_color, repeat_enable;
-uniform sampler2D roca_color : source_color, repeat_enable;
 uniform sampler2D cesped_normal : hint_normal, repeat_enable;
 uniform sampler2D tierra_normal : hint_normal, repeat_enable;
-uniform sampler2D roca_normal : hint_normal, repeat_enable;
 uniform sampler2D cesped_roughness : repeat_enable;
 uniform sampler2D tierra_roughness : repeat_enable;
 uniform sampler2D cesped_ao : repeat_enable;
 uniform sampler2D tierra_ao : repeat_enable;
 uniform bool tiene_cesped_normal = false;
 uniform bool tiene_tierra_normal = false;
-uniform bool tiene_roca_color = false;
-uniform bool tiene_roca_normal = false;
-uniform bool usar_roca_montana = false;
 uniform bool tiene_cesped_roughness = false;
 uniform bool tiene_tierra_roughness = false;
 uniform bool tiene_cesped_ao = false;
@@ -1269,37 +1264,14 @@ void vertex() {
 	posicion_mundo_v106 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	// Dos escalas combinadas: reducen el patrón repetido sin borrar el detalle de la textura.
-	vec2 uv_macro = posicion_mundo_v106.xz * 0.102;
-	vec2 uv_detalle = posicion_mundo_v106.xz * 0.174 + vec2(13.7, 29.3);
-	float variacion_macro = smoothstep(0.18, 0.82, ruido_v106(posicion_mundo_v106.xz * 0.012 + vec2(7.3, 18.1)));
-	float mezcla_uv = 0.18 + variacion_macro * 0.30;
-	vec2 uv = mix(uv_macro, uv_detalle, mezcla_uv);
-	vec3 cesped_macro = texture(cesped_color, uv_macro).rgb;
-	vec3 cesped_detalle = texture(cesped_color, uv_detalle).rgb;
-	vec3 cesped = mix(cesped_macro, cesped_detalle, mezcla_uv);
-	vec3 tierra_macro = texture(tierra_color, uv_macro * 0.90).rgb;
-	vec3 tierra_detalle = texture(tierra_color, uv_detalle * 0.90).rgb;
-	vec3 tierra = mix(tierra_macro, tierra_detalle, mezcla_uv * 0.80);
-
-	// Manchas de tierra más amplias e irregulares, no una cuadrícula uniforme.
-	float manchas_lentas = ruido_v106(posicion_mundo_v106.xz * 0.010 + vec2(31.0, 9.0));
-	float manchas_medias = ruido_v106(posicion_mundo_v106.xz * 0.034 + vec2(4.0, 22.0));
-	float manchas = manchas_lentas * 0.68 + manchas_medias * 0.32;
-	float parches_tierra = smoothstep(0.48, 0.72, manchas) * 0.34;
-	float grano = ruido_v106(posicion_mundo_v106.xz * 0.31);
+	vec2 uv = posicion_mundo_v106.xz * 0.16;
+	vec3 cesped = texture(cesped_color, uv).rgb;
+	vec3 tierra = texture(tierra_color, uv * 0.92).rgb;
+	float manchas = ruido_v106(posicion_mundo_v106.xz * 0.021 + vec2(18.4, 72.1));
+	float parches_tierra = smoothstep(0.56, 0.80, manchas) * 0.38;
+	float grano = ruido_v106(posicion_mundo_v106.xz * 0.44);
 	vec3 color = mix(cesped, tierra, parches_tierra);
-	color *= 0.92 + grano * 0.11;
-
-	// En las montañas, las zonas altas pasan gradualmente de césped a roca.
-	float mascara_roca = 0.0;
-	if (usar_roca_montana) {
-		float variacion_altura = (ruido_v106(posicion_mundo_v106.xz * 0.038) - 0.5) * 7.0;
-		mascara_roca = smoothstep(13.0, 29.0, posicion_mundo_v106.y + variacion_altura) * 0.88;
-		vec3 roca_procedural = vec3(0.34, 0.35, 0.34) + vec3(grano * 0.035);
-		vec3 roca = tiene_roca_color ? texture(roca_color, uv_macro * 0.78).rgb : roca_procedural;
-		color = mix(color, roca, mascara_roca);
-	}
+	color *= 0.94 + grano * 0.12;
 	ALBEDO = color;
 	ROUGHNESS = 0.94;
 	if (tiene_cesped_roughness) {
@@ -1307,16 +1279,11 @@ void fragment() {
 		float rugosidad_tierra = tiene_tierra_roughness ? texture(tierra_roughness, uv * 0.92).r : rugosidad_cesped;
 		ROUGHNESS = mix(rugosidad_cesped, rugosidad_tierra, parches_tierra);
 	}
-	if (tiene_cesped_normal or (usar_roca_montana and tiene_roca_normal)) {
-		vec3 normal_cesped = tiene_cesped_normal ? texture(cesped_normal, uv).rgb : vec3(0.5, 0.5, 1.0);
-		vec3 normal_tierra = tiene_tierra_normal ? texture(tierra_normal, uv * 0.90).rgb : normal_cesped;
-		vec3 normal_base = mix(normal_cesped, normal_tierra, parches_tierra);
-		if (usar_roca_montana and tiene_roca_normal) {
-			vec3 normal_roca = texture(roca_normal, uv_macro * 0.78).rgb;
-			normal_base = mix(normal_base, normal_roca, mascara_roca);
-		}
-		NORMAL_MAP = normal_base;
-		NORMAL_MAP_DEPTH = 0.58;
+	if (tiene_cesped_normal) {
+		vec3 normal_cesped = texture(cesped_normal, uv).rgb;
+		vec3 normal_tierra = tiene_tierra_normal ? texture(tierra_normal, uv * 0.92).rgb : normal_cesped;
+		NORMAL_MAP = mix(normal_cesped, normal_tierra, parches_tierra);
+		NORMAL_MAP_DEPTH = 0.48;
 	}
 	if (tiene_cesped_ao) {
 		float ao_cesped = texture(cesped_ao, uv).r;
@@ -1358,8 +1325,6 @@ void fragment() {
 		print("V106: dirt albedo faltante; usando Grass como respaldo.")
 	var cesped_normal_v106 = cargar_textura_terreno_v106("grass", "normal")
 	var tierra_normal_v106 = cargar_textura_terreno_v106("dirt", "normal")
-	var roca_color_v107: Texture2D = cargar_textura_terreno_v106("rock", "albedo") if es_montana_v107 else null
-	var roca_normal_v107: Texture2D = cargar_textura_terreno_v106("rock", "normal") if es_montana_v107 else null
 	var cesped_rough_v106 = cargar_textura_terreno_v106("grass", "roughness")
 	var tierra_rough_v106 = cargar_textura_terreno_v106("dirt", "roughness")
 	var cesped_ao_v106 = cargar_textura_terreno_v106("grass", "ao")
@@ -1373,10 +1338,6 @@ void fragment() {
 		material_v106.set_shader_parameter("cesped_normal", cesped_normal_v106)
 	if tierra_normal_v106 != null:
 		material_v106.set_shader_parameter("tierra_normal", tierra_normal_v106)
-	if roca_color_v107 != null:
-		material_v106.set_shader_parameter("roca_color", roca_color_v107)
-	if roca_normal_v107 != null:
-		material_v106.set_shader_parameter("roca_normal", roca_normal_v107)
 	if cesped_rough_v106 != null:
 		material_v106.set_shader_parameter("cesped_roughness", cesped_rough_v106)
 	if tierra_rough_v106 != null:
@@ -1388,9 +1349,6 @@ void fragment() {
 
 	material_v106.set_shader_parameter("tiene_cesped_normal", cesped_normal_v106 != null)
 	material_v106.set_shader_parameter("tiene_tierra_normal", tierra_normal_v106 != null)
-	material_v106.set_shader_parameter("tiene_roca_color", roca_color_v107 != null)
-	material_v106.set_shader_parameter("tiene_roca_normal", roca_normal_v107 != null)
-	material_v106.set_shader_parameter("usar_roca_montana", es_montana_v107)
 	material_v106.set_shader_parameter("tiene_cesped_roughness", cesped_rough_v106 != null)
 	material_v106.set_shader_parameter("tiene_tierra_roughness", tierra_rough_v106 != null)
 	material_v106.set_shader_parameter("tiene_cesped_ao", cesped_ao_v106 != null)
@@ -1428,7 +1386,7 @@ func crear_material_roca_texturizado_v106(doble_cara: bool = true) -> StandardMa
 var material_suelo_montana_v105: ShaderMaterial = null
 
 func crear_material_suelo_montana_doble_v105() -> ShaderMaterial:
-	return crear_material_suelo_texturizado_v106(true, true)
+	return crear_material_suelo_texturizado_v106(true)
 
 
 func crear_material_roca_doble_v105(color: Color) -> Material:
@@ -7410,14 +7368,27 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		esfera(animal, Vector3(0, 0.72, -0.38), Vector3(0.38, 0.38, 0.40), color_cuerpo)
 		for x in [-0.14, 0.14]:
 			esfera(animal, Vector3(x, 1.0, -0.42), Vector3(0.12, 0.48, 0.12), Color("#b88e8b"))
+	elif tipo == "Jabali":
+		# Cuerpo bajo y ancho, cabeza grande y hocico corto, con colmillos pequeños.
+		esfera(animal, Vector3(0, 0.68, 0.10), Vector3(0.86, 0.66, 1.18), color_cuerpo)
+		esfera(animal, Vector3(0, 0.80, -0.62), Vector3(0.55, 0.48, 0.62), color_cuerpo.lightened(0.08))
+		esfera(animal, Vector3(0, 0.63, -0.98), Vector3(0.42, 0.27, 0.34), Color("#74513c"))
+		esfera(animal, Vector3(0, 0.65, -1.15), Vector3(0.25, 0.17, 0.12), Color("#332620"))
+		for lado in [-1.0, 1.0]:
+			# Orejas cortas a los lados de la cabeza.
+			esfera(animal, Vector3(lado * 0.38, 1.05, -0.54), Vector3(0.17, 0.23, 0.12), color_cuerpo.darkened(0.05))
+			# Colmillos pequeños; evitan la apariencia de cuernos gigantes.
+			crear_rama_visual(animal, Vector3(lado * 0.30, 0.55, -0.89), Vector3(lado * 0.37, 0.70, -1.00), 0.028, Color("#e3d6b9"))
+		# Cerdas discretas, sin púas grandes en el lomo.
+		for i in range(5):
+			var z_cerdas_v108 = -0.28 + float(i) * 0.22
+			crear_cono_visual(animal, Vector3(0, 1.22, z_cerdas_v108), 0.045, 0.10, Color("#302521"))
 	else:
 		var altura = 0.62
 		var largo = 0.95
 		esfera(animal, Vector3(0, altura, 0), Vector3(0.58, 0.52, largo), color_cuerpo)
 		esfera(animal, Vector3(0, altura + 0.18, -0.38), Vector3(0.38, 0.38, 0.4), color_cuerpo)
-		if tipo == "Jabali":
-			esfera(animal, Vector3(0, 0.58, -0.82), Vector3(0.28, 0.22, 0.3), Color("#d0b99a"))
-		elif tipo == "Ave":
+		if tipo == "Ave":
 			esfera(animal, Vector3(0, 0.92, -0.62), Vector3(0.13, 0.13, 0.2), Color("#d5b15e"))
 			esfera(animal, Vector3(-0.32, 0.62, 0), Vector3(0.42, 0.12, 0.42), Color("#747d84"))
 			esfera(animal, Vector3(0.32, 0.62, 0), Vector3(0.42, 0.12, 0.42), Color("#747d84"))
@@ -7427,10 +7398,12 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		else:
 			esfera(animal, Vector3(0, 0.35, 0.48), Vector3(0.22, 0.2, 0.25), Color("#eee8dc"))
 
-	var altura_ojos = 1.58 if tipo == "Vaca" else (1.2 if tipo in ["Ciervo", "Alce", "Oso"] else (0.95 if tipo in ["Cocodrilo", "Nutria"] else 0.75))
+	var altura_ojos = 1.58 if tipo == "Vaca" else (1.2 if tipo in ["Ciervo", "Alce", "Oso"] else (0.95 if tipo in ["Cocodrilo", "Nutria"] else (0.98 if tipo == "Jabali" else 0.75)))
 	if tipo != "Vaca":
-		for x in [-0.13, 0.13]:
-			esfera(animal, Vector3(x, altura_ojos, -0.62 if tipo != "Cocodrilo" else -1.38), Vector3(0.07, 0.07, 0.07), Color("#171717"))
+		var separacion_ojos_v108 = 0.25 if tipo == "Jabali" else 0.13
+		var profundidad_ojos_v108 = -0.76 if tipo == "Jabali" else (-1.38 if tipo == "Cocodrilo" else -0.62)
+		for x in [-separacion_ojos_v108, separacion_ojos_v108]:
+			esfera(animal, Vector3(x, altura_ojos, profundidad_ojos_v108), Vector3(0.065, 0.065, 0.06), Color("#171717"))
 
 	# Patas y cola con silueta más definida para las especies terrestres.
 	if tipo not in ["Cocodrilo", "Nutria", "Ave", "Buho", "Vaca"]:
@@ -7525,10 +7498,7 @@ func detallar_animal_v49(a: Node3D, tipo: String, c: Color):
 		cola.rotation.x = -0.25
 		esfera(a, Vector3(0, 0.48, 1.10), Vector3(0.22, 0.23, 0.25), blanco)
 	elif tipo == "Jabali":
-		for lado in [-1.0, 1.0]:
-			crear_rama_visual(a, Vector3(lado * 0.18, 0.54, -0.83), Vector3(lado * 0.22, 0.72, -0.96), 0.055, Color("#e4d5ae"))
-		for j in range(4):
-			crear_cono_visual(a, Vector3(0, 0.95, -0.28 + j * 0.18), 0.09, 0.22, oscuro)
+		pass
 	elif tipo == "Conejo":
 		esfera(a, Vector3(0, 0.48, 0.40), Vector3(0.22, 0.22, 0.22), Color("#e8dfce"))
 		for lado in [-1.0, 1.0]:
@@ -7578,9 +7548,7 @@ func detallar_animal_v53(a: Node3D, tipo: String, c: Color):
 				esfera(a, Vector3(lado * 0.19, 0.23, -0.26), Vector3(0.16, 0.10, 0.23), c.lightened(0.12))
 				crear_rama_visual(a, Vector3(lado * 0.07, 0.72, -0.73), Vector3(lado * 0.26, 0.75, -0.76), 0.009, Color("#d8cfc0"))
 		"Jabali":
-			for lado in [-1.0, 1.0]:
-				crear_rama_visual(a, Vector3(lado * 0.20, 0.49, -0.77), Vector3(lado * 0.30, 0.70, -0.86), 0.045, Color("#e7d9b9"))
-				esfera(a, Vector3(lado * 0.15, 0.83, -0.54), Vector3(0.045, 0.05, 0.035), Color("#d8bd72"))
+			pass
 		"Ciervo", "Alce":
 			esfera(a, Vector3(0, 0.98, -0.94), Vector3(0.16, 0.12, 0.16), Color("#33251d"))
 			esfera(a, Vector3(0, 0.62, -0.26), Vector3(0.30, 0.30, 0.38), Color("#d7c5a5"))
@@ -8615,6 +8583,9 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	superficie.set_smooth_group(0)
 	var superficie_lateral_v105 = SurfaceTool.new()
 	superficie_lateral_v105.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var superficie_roca_v108 = SurfaceTool.new()
+	superficie_roca_v108.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var usar_cumbre_roca_v108 = not con_vegetacion
 	var colision_st = SurfaceTool.new()
 	colision_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -8644,8 +8615,15 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	var centro_superficie = Vector3(0.0, alto * 0.82 + 0.035, 0.0)
 	for segmento in range(segmentos):
 		var siguiente = (segmento + 1) % segmentos
-		for vertice in [centro_superficie, puntos_anillos[0][siguiente], puntos_anillos[0][segmento]]:
-			superficie.add_vertex(vertice)
+		var triangulo_centro_v108: Array[Vector3] = [
+			centro_superficie,
+			puntos_anillos[0][siguiente],
+			puntos_anillos[0][segmento]
+		]
+		var altura_media_centro_v108 = (triangulo_centro_v108[0].y + triangulo_centro_v108[1].y + triangulo_centro_v108[2].y) / 3.0
+		var destino_centro_v108 = superficie_roca_v108 if usar_cumbre_roca_v108 and altura_media_centro_v108 > alto * 0.54 else superficie
+		for vertice in triangulo_centro_v108:
+			destino_centro_v108.add_vertex(vertice)
 			colision_st.add_vertex(vertice)
 
 	for anillo in range(anillos - 1):
@@ -8655,9 +8633,13 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 			var b = puntos_anillos[anillo][siguiente]
 			var c = puntos_anillos[anillo + 1][segmento]
 			var d = puntos_anillos[anillo + 1][siguiente]
-			for vertice in [a, b, c, c, b, d]:
-				superficie.add_vertex(vertice)
-				colision_st.add_vertex(vertice)
+			var triangulos_v108: Array = [[a, b, c], [c, b, d]]
+			for triangulo_v108 in triangulos_v108:
+				var altura_media_v108 = (triangulo_v108[0].y + triangulo_v108[1].y + triangulo_v108[2].y) / 3.0
+				var destino_v108 = superficie_roca_v108 if usar_cumbre_roca_v108 and altura_media_v108 > alto * 0.54 else superficie
+				for vertice in triangulo_v108:
+					destino_v108.add_vertex(vertice)
+					colision_st.add_vertex(vertice)
 
 	# Cerramos los laterales en la parte inferior del terreno.
 	var base_y = -3.0
@@ -8683,6 +8665,18 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 	print("ECLIPSE V107: superficie de montaña con transición a roca por altura.")
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(visual)
+
+	# Cumbre rocosa separada por altura, con el material Rock PBR; las laderas inferiores mantienen Grass.
+	if usar_cumbre_roca_v108:
+		superficie_roca_v108.generate_normals()
+		var malla_cumbre_v108 = superficie_roca_v108.commit()
+		if malla_cumbre_v108 != null and malla_cumbre_v108.get_surface_count() > 0:
+			var visual_cumbre_v108 = MeshInstance3D.new()
+			visual_cumbre_v108.name = "Cumbre_Rocosa_V108"
+			visual_cumbre_v108.mesh = malla_cumbre_v108
+			visual_cumbre_v108.material_override = crear_material_roca_texturizado_v106(true)
+			visual_cumbre_v108.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			raiz.add_child(visual_cumbre_v108)
 
 	superficie_lateral_v105.generate_normals()
 	var malla_lateral_v105 = superficie_lateral_v105.commit()
