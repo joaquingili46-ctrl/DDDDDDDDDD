@@ -466,7 +466,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 115 — FONDOS DE LAGOS SIN CAPAS DE BIOMA"
+			version.text = "VERSIÓN 116 — LAGOS IRREGULARES Y ANIMACIÓN DE FAUNA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -1274,7 +1274,7 @@ void fragment() {
 			vec2 relativo = (posicion_mundo_v106.xz - area_lago.xy) / max(area_lago.zw, vec2(0.001));
 			float angulo_lago = atan(relativo.y, relativo.x);
 			float fase_lago = mod(abs(area_lago.x * 0.17 + area_lago.y * 0.11) + 12.0, 6.2831853);
-			float borde_lago = 1.0 + 0.070 * sin(angulo_lago * 3.0 + fase_lago) + 0.038 * cos(angulo_lago * 5.0 - fase_lago * 0.8) + 0.018 * sin(angulo_lago * 7.0 + fase_lago * 1.4);
+			float borde_lago = 1.0 + 0.105 * sin(angulo_lago * 2.0 + fase_lago) + 0.060 * cos(angulo_lago * 3.0 - fase_lago * 0.8) + 0.034 * sin(angulo_lago * 5.0 + fase_lago * 1.4) + 0.018 * cos(angulo_lago * 9.0 - fase_lago * 0.6);
 			if (length(relativo) < borde_lago) {
 				discard;
 			}
@@ -2085,7 +2085,7 @@ void fragment() {
 			vec2 relativo = (posicion_bioma.xz - area_lago.xy) / max(area_lago.zw, vec2(0.001));
 			float angulo_lago = atan(relativo.y, relativo.x);
 			float fase_lago = mod(abs(area_lago.x * 0.17 + area_lago.y * 0.11) + 12.0, 6.2831853);
-			float borde_lago = 1.0 + 0.070 * sin(angulo_lago * 3.0 + fase_lago) + 0.038 * cos(angulo_lago * 5.0 - fase_lago * 0.8) + 0.018 * sin(angulo_lago * 7.0 + fase_lago * 1.4);
+			float borde_lago = 1.0 + 0.105 * sin(angulo_lago * 2.0 + fase_lago) + 0.060 * cos(angulo_lago * 3.0 - fase_lago * 0.8) + 0.034 * sin(angulo_lago * 5.0 + fase_lago * 1.4) + 0.018 * cos(angulo_lago * 9.0 - fase_lago * 0.6);
 			if (length(relativo) < borde_lago) {
 				discard;
 			}
@@ -3102,6 +3102,10 @@ func crear_junco_orilla_v53(base: Vector3, color: Color):
 	return grupo
 
 
+func irregularidad_lago_v116(angulo: float, fase: float) -> float:
+	return 1.0 + 0.105 * sin(angulo * 2.0 + fase) + 0.060 * cos(angulo * 3.0 - fase * 0.8) + 0.034 * sin(angulo * 5.0 + fase * 1.4) + 0.018 * cos(angulo * 9.0 - fase * 0.6)
+
+
 func crear_material_agua_lago_v113(profundidad: float) -> ShaderMaterial:
 	var shader = Shader.new()
 	shader.code = """
@@ -3113,7 +3117,7 @@ void vertex() {
 	posicion_mundo_agua_v113 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float ola_larga = sin(posicion_mundo_agua_v113.x * 0.24 + TIME * 0.72) * cos(posicion_mundo_agua_v113.z * 0.21 - TIME * 0.58);
 	float ola_corta = sin((posicion_mundo_agua_v113.x + posicion_mundo_agua_v113.z) * 0.48 + TIME * 0.95);
-	VERTEX.y += ola_larga * 0.010 + ola_corta * 0.003;
+	VERTEX.y += ola_larga * 0.022 + ola_corta * 0.008;
 }
 void fragment() {
 	float onda_larga_a = sin(posicion_mundo_agua_v113.x * 0.22 + TIME * 0.62);
@@ -3185,7 +3189,7 @@ func crear_lago(pos: Vector3, tamano: Vector2, profundidad: float = 2.0):
 	# V113: profundidad real distinta en cada lago y una cuenca visible bajo el agua.
 	var profundidad_lago_v113 = clampf(profundidad, 0.75, 4.8)
 	var segmentos_v113 = 64
-	var anillos_agua_v113 = 8
+	var anillos_agua_v113 = 14
 	var fase_v113 = fposmod(absf(pos.x * 0.17 + pos.z * 0.11) + 12.0, TAU)
 	var contorno_agua_v113 = PackedVector2Array()
 	var puntos_agua_v113: Array[PackedVector3Array] = []
@@ -3195,7 +3199,7 @@ func crear_lago(pos: Vector3, tamano: Vector2, profundidad: float = 2.0):
 		var puntos_anillo_v113 = PackedVector3Array()
 		for segmento_v113 in range(segmentos_v113):
 			var angulo_v113 = TAU * float(segmento_v113) / float(segmentos_v113)
-			var irregularidad_v113 = 1.0 + 0.070 * sin(angulo_v113 * 3.0 + fase_v113) + 0.038 * cos(angulo_v113 * 5.0 - fase_v113 * 0.8) + 0.018 * sin(angulo_v113 * 7.0 + fase_v113 * 1.4)
+			var irregularidad_v113 = irregularidad_lago_v116(angulo_v113, fase_v113)
 			var punto_v113 = Vector3(
 				cos(angulo_v113) * (tamano.x + 0.25) * proporcion_v113 * irregularidad_v113,
 				0.0,
@@ -3206,22 +3210,31 @@ func crear_lago(pos: Vector3, tamano: Vector2, profundidad: float = 2.0):
 				contorno_agua_v113.append(Vector2(pos.x + punto_v113.x, pos.z + punto_v113.z))
 		puntos_agua_v113.append(puntos_anillo_v113)
 
-	# V114: una sola superficie continua en abanico, evitando anillos con triángulos sueltos.
-	var st_agua_v114 = SurfaceTool.new()
-	st_agua_v114.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var centro_agua_v114 = Vector3.ZERO
-	var borde_agua_v114: PackedVector3Array = puntos_agua_v113[anillos_agua_v113]
-	for segmento_v114 in range(segmentos_v113):
-		var siguiente_v114 = (segmento_v114 + 1) % segmentos_v113
-		var a_agua_v114 = borde_agua_v114[segmento_v114]
-		var b_agua_v114 = borde_agua_v114[siguiente_v114]
-		for punto_v114 in [centro_agua_v114, b_agua_v114, a_agua_v114]:
-			st_agua_v114.set_uv(Vector2(0.5 + punto_v114.x / ((tamano.x + 0.5) * 2.0), 0.5 + punto_v114.z / ((tamano.y + 0.5) * 2.0)))
-			st_agua_v114.add_vertex(punto_v114)
-	st_agua_v114.generate_normals()
+	# V116: anillos de geometría en toda la superficie para deformar las ondas, no solo el borde.
+	var st_agua_v116 = SurfaceTool.new()
+	st_agua_v116.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for segmento_v116 in range(segmentos_v113):
+		var siguiente_v116 = (segmento_v116 + 1) % segmentos_v113
+		var centro_v116 = Vector3.ZERO
+		var a_centro_v116 = puntos_agua_v113[1][segmento_v116]
+		var b_centro_v116 = puntos_agua_v113[1][siguiente_v116]
+		for punto_v116 in [centro_v116, b_centro_v116, a_centro_v116]:
+			st_agua_v116.set_uv(Vector2(0.5 + punto_v116.x / ((tamano.x + 0.5) * 2.0), 0.5 + punto_v116.z / ((tamano.y + 0.5) * 2.0)))
+			st_agua_v116.add_vertex(punto_v116)
+	for anillo_v116 in range(1, anillos_agua_v113):
+		for segmento_v116 in range(segmentos_v113):
+			var siguiente_v116 = (segmento_v116 + 1) % segmentos_v113
+			var a_v116 = puntos_agua_v113[anillo_v116][segmento_v116]
+			var b_v116 = puntos_agua_v113[anillo_v116][siguiente_v116]
+			var c_v116 = puntos_agua_v113[anillo_v116 + 1][segmento_v116]
+			var d_v116 = puntos_agua_v113[anillo_v116 + 1][siguiente_v116]
+			for punto_v116 in [a_v116, b_v116, c_v116, c_v116, b_v116, d_v116]:
+				st_agua_v116.set_uv(Vector2(0.5 + punto_v116.x / ((tamano.x + 0.5) * 2.0), 0.5 + punto_v116.z / ((tamano.y + 0.5) * 2.0)))
+				st_agua_v116.add_vertex(punto_v116)
+	st_agua_v116.generate_normals()
 	var agua = MeshInstance3D.new()
-	agua.name = "Agua_Lago_Continua_V114"
-	agua.mesh = st_agua_v114.commit()
+	agua.name = "Agua_Lago_Con_Ondas_V116"
+	agua.mesh = st_agua_v116.commit()
 	agua.material_override = crear_material_agua_lago_v113(profundidad_lago_v113)
 	agua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	agua.position = Vector3(pos.x, 0.069, pos.z)
@@ -3238,15 +3251,15 @@ func crear_lago(pos: Vector3, tamano: Vector2, profundidad: float = 2.0):
 
 	# Cuenca completa bajo el lago: limo oscuro al centro y arena húmeda en las orillas.
 	var anillos_fondo_v113 = 12
-	var radio_fondo_x_v113 = tamano.x + 1.5
-	var radio_fondo_z_v113 = tamano.y + 1.5
+	var radio_fondo_x_v113 = tamano.x + 3.2
+	var radio_fondo_z_v113 = tamano.y + 3.2
 	var puntos_fondo_v113: Array[PackedVector3Array] = []
 	for anillo_fondo_v113 in range(anillos_fondo_v113 + 1):
 		var proporcion_fondo_v113 = float(anillo_fondo_v113) / float(anillos_fondo_v113)
 		var puntos_anillo_fondo_v113 = PackedVector3Array()
 		for segmento_fondo_v113 in range(segmentos_v113):
 			var angulo_fondo_v113 = TAU * float(segmento_fondo_v113) / float(segmentos_v113)
-			var irregularidad_fondo_v113 = 1.0 + 0.070 * sin(angulo_fondo_v113 * 3.0 + fase_v113) + 0.038 * cos(angulo_fondo_v113 * 5.0 - fase_v113 * 0.8) + 0.018 * sin(angulo_fondo_v113 * 7.0 + fase_v113 * 1.4)
+			var irregularidad_fondo_v113 = irregularidad_lago_v116(angulo_fondo_v113, fase_v113)
 			var altura_fondo_v113 = 0.018 - profundidad_lago_v113 * pow(maxf(0.0, 1.0 - proporcion_fondo_v113), 1.35)
 			var punto_fondo_v113 = Vector3(
 				cos(angulo_fondo_v113) * radio_fondo_x_v113 * proporcion_fondo_v113 * irregularidad_fondo_v113,
@@ -3286,6 +3299,31 @@ func crear_lago(pos: Vector3, tamano: Vector2, profundidad: float = 2.0):
 	fondo_lago_v113.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(fondo_lago_v113)
 
+	# Franja de arena húmeda con contorno irregular para unir el agua con la tierra.
+	var st_orilla_v116 = SurfaceTool.new()
+	st_orilla_v116.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for segmento_orilla_v116 in range(segmentos_v113):
+		var siguiente_orilla_v116 = (segmento_orilla_v116 + 1) % segmentos_v113
+		var angulo_a_v116 = TAU * float(segmento_orilla_v116) / float(segmentos_v113)
+		var angulo_b_v116 = TAU * float(siguiente_orilla_v116) / float(segmentos_v113)
+		var forma_a_v116 = irregularidad_lago_v116(angulo_a_v116, fase_v113)
+		var forma_b_v116 = irregularidad_lago_v116(angulo_b_v116, fase_v113)
+		var interior_a_v116 = Vector3(cos(angulo_a_v116) * (tamano.x + 0.65) * forma_a_v116, 0.0, sin(angulo_a_v116) * (tamano.y + 0.65) * forma_a_v116)
+		var interior_b_v116 = Vector3(cos(angulo_b_v116) * (tamano.x + 0.65) * forma_b_v116, 0.0, sin(angulo_b_v116) * (tamano.y + 0.65) * forma_b_v116)
+		var exterior_a_v116 = Vector3(cos(angulo_a_v116) * (tamano.x + 3.15) * forma_a_v116, 0.0, sin(angulo_a_v116) * (tamano.y + 3.15) * forma_a_v116)
+		var exterior_b_v116 = Vector3(cos(angulo_b_v116) * (tamano.x + 3.15) * forma_b_v116, 0.0, sin(angulo_b_v116) * (tamano.y + 3.15) * forma_b_v116)
+		for punto_orilla_v116 in [interior_a_v116, interior_b_v116, exterior_a_v116, exterior_a_v116, interior_b_v116, exterior_b_v116]:
+			st_orilla_v116.set_uv(Vector2(punto_orilla_v116.x * 0.05, punto_orilla_v116.z * 0.05))
+			st_orilla_v116.add_vertex(punto_orilla_v116)
+	st_orilla_v116.generate_normals()
+	var playa_v116 = MeshInstance3D.new()
+	playa_v116.name = "Orilla_Arena_Mojada_V116"
+	playa_v116.mesh = st_orilla_v116.commit()
+	playa_v116.material_override = crear_material_arena()
+	playa_v116.position = Vector3(pos.x, 0.025, pos.z)
+	playa_v116.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(playa_v116)
+
 	# Hojas y juncos ayudan a leer la escala de la orilla.
 	for i in range(2):
 		var angulo = TAU * float(i) / 2.0 + 0.35
@@ -3310,7 +3348,7 @@ func actualizar_mascara_lagos_suelo_v113():
 		var zona_v113: Dictionary = zonas_lago[i]
 		var centro_v113: Vector3 = zona_v113["centro"]
 		var radio_v113: Vector2 = zona_v113["radio"]
-		datos_mascara_v113.append(Vector4(centro_v113.x, centro_v113.z, radio_v113.x + 1.5, radio_v113.y + 1.5))
+		datos_mascara_v113.append(Vector4(centro_v113.x, centro_v113.z, radio_v113.x + 3.2, radio_v113.y + 3.2))
 	while datos_mascara_v113.size() < 16:
 		datos_mascara_v113.append(Vector4.ZERO)
 	material_suelo_continente_v113.set_shader_parameter("cantidad_lagos_mascara_v113", cantidad_v113)
@@ -3355,7 +3393,7 @@ func profundidad_lago_v114_en(pos: Vector3) -> float:
 		)
 		var angulo_v114 = atan2(relativo_v114.y, relativo_v114.x)
 		var fase_v114 = fposmod(absf(centro_v114.x * 0.17 + centro_v114.z * 0.11) + 12.0, TAU)
-		var borde_v114 = 1.0 + 0.070 * sin(angulo_v114 * 3.0 + fase_v114) + 0.038 * cos(angulo_v114 * 5.0 - fase_v114 * 0.8) + 0.018 * sin(angulo_v114 * 7.0 + fase_v114 * 1.4)
+		var borde_v114 = irregularidad_lago_v116(angulo_v114, fase_v114)
 		if relativo_v114.length() <= borde_v114 + 0.045:
 			return float(zona_v114.get("profundidad", 1.5))
 	return 0.0
@@ -3410,9 +3448,23 @@ func actualizar_estado_nado() -> bool:
 		restaurar_colision_terreno()
 		return false
 	var pos = jugador.global_position
+	var profundidad_lago_v116 = profundidad_lago_v114_en(pos)
+	var dentro_lago_v116 = profundidad_lago_v116 > 0.0
 	var agua = esta_en_agua(pos)
 	var superficie = nivel_agua_en(pos)
-	if agua and (nadando or pos.y <= superficie + 1.55):
+	if dentro_lago_v116:
+		if not nadando:
+			nadando = true
+			tiempo_ahogo = 0.0
+			reloj_danio_ahogo = 0.0
+			aviso_ahogo_mostrado = false
+			jugador.set_collision_mask_value(1, false)
+			colision_nado_desactivada = true
+			mostrar_aviso("Entraste al lago: flotás automáticamente. CTRL para bucear.")
+			reproducir_sonido("sonido_agua", -10.0)
+		if not Input.is_key_pressed(KEY_CTRL):
+			jugador.global_position.y = superficie - 0.22
+	elif agua and (nadando or pos.y <= superficie + 1.55):
 		if not nadando:
 			nadando = true
 			tiempo_ahogo = 0.0
@@ -3421,7 +3473,7 @@ func actualizar_estado_nado() -> bool:
 			jugador.set_collision_mask_value(1, false)
 			colision_nado_desactivada = true
 			jugador.global_position.y = superficie - 0.22
-			mostrar_aviso("Entraste al lago: flotás automáticamente. CTRL para bucear y ESPACIO para subir.")
+			mostrar_aviso("Entraste al agua: mantené ESPACIO para salir a la superficie.")
 			reproducir_sonido("sonido_agua", -10.0)
 	elif nadando and not agua:
 		nadando = false
@@ -3435,34 +3487,30 @@ func actualizar_estado_nado() -> bool:
 		reproducir_sonido("sonido_agua", -12.0)
 	return nadando
 
-
 func actualizar_superficie_nado(delta: float, moviendo: bool):
 	if not nadando or jugador == null:
 		return
 	var superficie = nivel_agua_en(jugador.global_position)
-	var profundidad_lago_v114 = profundidad_lago_v114_en(jugador.global_position)
-	var esta_en_lago_v114 = profundidad_lago_v114 > 0.0
+	var profundidad_lago_v116 = profundidad_lago_v114_en(jugador.global_position)
+	var esta_en_lago_v116 = profundidad_lago_v116 > 0.0
 	var quiere_subir = Input.is_key_pressed(KEY_SPACE)
-	var quiere_bucear_v114 = Input.is_key_pressed(KEY_CTRL)
+	var quiere_bucear_v116 = Input.is_key_pressed(KEY_CTRL)
 	var corre = Input.is_key_pressed(KEY_SHIFT) and moviendo
-	var gasto = 0.35 + (0.55 if moviendo else 0.10) + (0.9 if quiere_subir else 0.0) + (0.7 if corre else 0.0) + (0.5 if quiere_bucear_v114 else 0.0)
+	var gasto = 0.35 + (0.55 if moviendo else 0.10) + (0.9 if quiere_subir else 0.0) + (0.7 if corre else 0.0) + (0.5 if quiere_bucear_v116 else 0.0)
 	if chaleco_salvavidas:
 		gasto *= 0.78
 	if aletas_nado:
 		gasto *= 0.90
 	cansancio = maxf(0.0, cansancio - delta * gasto)
 
-	if esta_en_lago_v114:
-		# En lagos no hay hundimiento automático: solo CTRL permite bajar.
-		var fondo_y_v114 = superficie - profundidad_lago_v114
-		var limite_fondo_v114 = fondo_y_v114 + 0.72
-		var objetivo_superficie_v114 = superficie - 0.22
-		if quiere_bucear_v114 and not quiere_subir and cansancio > 0.0:
-			jugador.global_position.y = maxf(limite_fondo_v114, jugador.global_position.y - delta * 0.85)
+	if esta_en_lago_v116:
+		var fondo_y_v116 = superficie - profundidad_lago_v116
+		var limite_fondo_v116 = fondo_y_v116 + 0.72
+		if quiere_bucear_v116 and not quiere_subir and cansancio > 0.0:
+			jugador.global_position.y = maxf(limite_fondo_v116, jugador.global_position.y - delta * 0.85)
 		else:
-			jugador.global_position.y = move_toward(jugador.global_position.y, objetivo_superficie_v114, delta * 7.0)
+			jugador.global_position.y = superficie - 0.22
 	else:
-		# En ríos y océano se conserva el comportamiento de natación tradicional.
 		if quiere_subir and cansancio > 0.0:
 			var objetivo_y = superficie - 0.22
 			jugador.global_position.y = move_toward(jugador.global_position.y, objetivo_y, delta * 2.6)
@@ -3473,8 +3521,8 @@ func actualizar_superficie_nado(delta: float, moviendo: bool):
 	var cabeza_y = jugador.global_position.y + camara.position.y
 	if cabeza_y < superficie - 0.08:
 		tiempo_ahogo += delta
-		var espera_ahogo_v114 = 12.0 if esta_en_lago_v114 else 1.5
-		if tiempo_ahogo >= espera_ahogo_v114:
+		var espera_ahogo_v116 = 12.0 if esta_en_lago_v116 else 1.5
+		if tiempo_ahogo >= espera_ahogo_v116:
 			reloj_danio_ahogo += delta
 			if reloj_danio_ahogo >= 0.75:
 				reloj_danio_ahogo = 0.0
@@ -3483,8 +3531,8 @@ func actualizar_superficie_nado(delta: float, moviendo: bool):
 				if vida <= 0.0:
 					iniciar_muerte()
 		if not aviso_ahogo_mostrado:
-			if esta_en_lago_v114:
-				mostrar_aviso("Estás buceando. Soltá CTRL o mantené ESPACIO para volver a la superficie.")
+			if esta_en_lago_v116:
+				mostrar_aviso("Estás buceando. Soltá CTRL para volver a la superficie.")
 			else:
 				mostrar_aviso("¡Te estás hundiendo! Mantené ESPACIO para salir a la superficie.")
 			aviso_ahogo_mostrado = true
@@ -7732,6 +7780,7 @@ func crear_lobo_modelo_externo_v54(animal: StaticBody3D) -> bool:
 
 	# El lobo conserva su IA y una colisión aproximada que cubre el cuerpo.
 	animal.set_meta("modelo_externo_v54", pivote_modelo)
+	animal.set_meta("tipo_animal", "Lobo")
 	var colision = CollisionShape3D.new()
 	var forma = BoxShape3D.new()
 	forma.size = Vector3(0.68, 0.96, 1.62)
@@ -9135,8 +9184,7 @@ func crear_cascada_v39(padre: Node3D, radio: float, alto: float):
 
 # Selección de animaciones importadas. Los modelos sin clips conservan su movimiento anterior.
 func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
-	# Prueba de diagnóstico: la vaca no reproduce clips importados hasta confirmar
-	# que la animación del GLB no está imponiendo una orientación propia.
+	# La vaca conserva desactivados los clips por la prueba anterior.
 	if str(animal.get_meta("tipo_animal", "")) == "Vaca":
 		if not animal.has_meta("animacion_vaca_desactivada_v58"):
 			var pivote_vaca = animal.get_node_or_null("ModeloExternoV55")
@@ -9145,37 +9193,51 @@ func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
 					(nodo_vaca as AnimationPlayer).stop()
 			animal.set_meta("animacion_vaca_desactivada_v58", true)
 		return
-	if not animal.has_meta("clips_fauna_v57"):
-		var datos: Array = []
-		var pivote = animal.get_node_or_null("ModeloExternoV55")
-		if pivote == null:
-			pivote = animal.get_node_or_null("Lobo_GLb_Externo")
-		if pivote != null:
-			for nodo in pivote.find_children("*", "AnimationPlayer", true, false):
-				var reproductor = nodo as AnimationPlayer
-				var reposo = ""
-				var marcha = ""
-				for clip in reproductor.get_animation_list():
-					var nombre_clip = str(clip).to_lower()
-					if "idle" in nombre_clip or "rest" in nombre_clip:
-						reposo = str(clip)
-					if "walk" in nombre_clip or "run" in nombre_clip or "fly" in nombre_clip or "flap" in nombre_clip:
-						if marcha == "":
-							marcha = str(clip)
-				datos.append([reproductor, reposo, marcha])
-		animal.set_meta("clips_fauna_v57", datos)
-	for dato in animal.get_meta("clips_fauna_v57", []):
-		var reproductor = dato[0] as AnimationPlayer
-		if not is_instance_valid(reproductor):
+
+	if not animal.has_meta("clips_fauna_v116"):
+		var datos_v116: Array = []
+		var pivote_v116 = animal.get_node_or_null("ModeloExternoV55")
+		if pivote_v116 == null:
+			pivote_v116 = animal.get_node_or_null("Lobo_GLb_Externo")
+		if pivote_v116 != null:
+			var reproductores_v116 = pivote_v116.find_children("*", "AnimationPlayer", true, false)
+			for nodo_v116 in reproductores_v116:
+				var reproductor_v116 = nodo_v116 as AnimationPlayer
+				var reposo_v116 = ""
+				var caminar_v116 = ""
+				var correr_v116 = ""
+				for clip_v116 in reproductor_v116.get_animation_list():
+					var nombre_v116 = str(clip_v116).to_lower()
+					if ("idle" in nombre_v116 or "rest" in nombre_v116) and not ("hitreact" in nombre_v116 or "headlow" in nombre_v116):
+						if reposo_v116 == "" or nombre_v116 == "idle" or nombre_v116.ends_with("|idle"):
+							reposo_v116 = str(clip_v116)
+					if "gallop" in nombre_v116 or "run" in nombre_v116 or "sprint" in nombre_v116:
+						if correr_v116 == "":
+							correr_v116 = str(clip_v116)
+					if "walk" in nombre_v116 or "trot" in nombre_v116:
+						if caminar_v116 == "":
+							caminar_v116 = str(clip_v116)
+				datos_v116.append([reproductor_v116, reposo_v116, caminar_v116, correr_v116])
+		animal.set_meta("clips_fauna_v116", datos_v116)
+
+	for dato_v116 in animal.get_meta("clips_fauna_v116", []):
+		var reproductor_v116 = dato_v116[0] as AnimationPlayer
+		if not is_instance_valid(reproductor_v116):
 			continue
-		var elegido = str(dato[2]) if velocidad > 0.65 else str(dato[1])
-		if elegido == "":
-			elegido = str(dato[1]) if str(dato[1]) != "" else str(dato[2])
-		if elegido != "" and reproductor.current_animation != elegido:
-			var clip_fauna = reproductor.get_animation(elegido)
-			if clip_fauna != null:
-				clip_fauna.loop_mode = Animation.LOOP_LINEAR
-			reproductor.play(elegido, 0.25)
+		var reposo_v116 = str(dato_v116[1])
+		var caminar_v116 = str(dato_v116[2])
+		var correr_v116 = str(dato_v116[3])
+		var elegido_v116 = reposo_v116
+		if velocidad > 2.5 and correr_v116 != "":
+			elegido_v116 = correr_v116
+		elif velocidad > 0.65:
+			elegido_v116 = caminar_v116 if caminar_v116 != "" else correr_v116
+		if elegido_v116 != "" and (reproductor_v116.current_animation != elegido_v116 or not reproductor_v116.is_playing()):
+			var clip_anim_v116 = reproductor_v116.get_animation(elegido_v116)
+			if clip_anim_v116 != null:
+				clip_anim_v116.loop_mode = Animation.LOOP_LINEAR
+			reproductor_v116.play(elegido_v116, 0.18)
+
 
 # V63: detalles de piedra agrupados en una sola MultiMesh por fortaleza.
 func agregar_mamposteria_v63(padre: Node3D, piedra: Color, ancho: float, fondo: float):
