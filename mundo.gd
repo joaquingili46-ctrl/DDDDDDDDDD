@@ -2323,12 +2323,16 @@ func _recopilar_modelos_montana_v78(ruta: String, archivos: Array[String]) -> vo
 		nombre = carpeta.get_next()
 	carpeta.list_dir_end()
 
-# Devuelve rutas res:// completas para que funcionen aunque haya carpetas repetidas.
+# V96: encontrar modelos aunque el paquete tenga carpetas anidadas de forma distinta.
+var cache_modelos_montana_v96: Array[String] = []
+var modelos_montana_v96_busqueda_hecha: bool = false
+
 func modelos_montana_v75() -> Array[String]:
-	var archivos: Array[String] = []
-	_recopilar_modelos_montana_v78("res://assets/models/Naturaleza", archivos)
-	archivos.sort()
-	return archivos
+	if not modelos_montana_v96_busqueda_hecha:
+		_recopilar_modelos_montana_v78("res://assets", cache_modelos_montana_v96)
+		cache_modelos_montana_v96.sort()
+		modelos_montana_v96_busqueda_hecha = true
+	return cache_modelos_montana_v96
 
 # V76: usar la textura del propio pack sobre el relieve, no solo como adornos.
 var material_montana_cache_v76: Material = null
@@ -2404,14 +2408,23 @@ func material_montana_v91() -> Material:
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	print("ECLIPSE MONTAÑAS V95: diagnóstico de GLB")
-	print("V95: crear_montana en posición ", pos)
-	# V92: una sola malla de acantilado de alta densidad, sin piedras separadas.
-	var ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/granite-cliff-end-slope.glb"
-	var existe_modelo_v95 = ResourceLoader.exists(ruta_modelo)
-	print("V95 RUTA: ", ruta_modelo, " | existe=", existe_modelo_v95)
-	if not existe_modelo_v95:
-		push_error("V95 ERROR: Godot no encuentra el archivo de montaña: " + ruta_modelo)
+	print("ECLIPSE MONTAÑAS V96: búsqueda automática del granito")
+	print("V96: crear_montana en posición ", pos)
+	# Buscar el GLB por nombre dentro de assets, sin asumir la profundidad de las carpetas.
+	var ruta_modelo = ""
+	var candidatos_montana = modelos_montana_v75()
+	for candidato in candidatos_montana:
+		if candidato.get_file().to_lower() == "granite-cliff-end-slope.glb":
+			ruta_modelo = candidato
+			break
+
+	if ruta_modelo == "":
+		push_error("V96 ERROR: no se encontró granite-cliff-end-slope.glb dentro de res://assets. Modelos de acantilado encontrados: " + str(candidatos_montana))
+		return
+
+	print("V96 RUTA ENCONTRADA: ", ruta_modelo, " | existe=", ResourceLoader.exists(ruta_modelo))
+	if not ResourceLoader.exists(ruta_modelo):
+		push_error("V96 ERROR: se encontró la ruta pero Godot todavía no reconoce el recurso: " + ruta_modelo)
 		return
 
 	var raiz = StaticBody3D.new()
@@ -2433,15 +2446,15 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		true,
 		true
 	)
-	print("V95 RESULTADO: colocar_modelo_natural_v69 = ", cargada)
+	print("V96 RESULTADO: colocar_modelo_natural_v69 = ", cargada)
 	if not cargada:
-		push_error("V95 ERROR: Godot encontró el GLB pero no pudo extraer una malla válida: " + ruta_modelo)
+		push_error("V96 ERROR: Godot encontró el GLB pero no pudo extraer una malla válida: " + ruta_modelo)
 		raiz.queue_free()
 		return
 
 	objetos_mapa.append(pos)
-	# Prueba: no ocultar montañas por distancia.
-	print("Montaña V94 cargada en ", pos, " tamaño ", tamano)
+	# No ocultar montañas por distancia.
+	print("Montaña V96 cargada en ", pos, " tamaño ", tamano)
 
 
 
