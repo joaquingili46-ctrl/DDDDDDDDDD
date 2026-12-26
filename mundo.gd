@@ -1391,20 +1391,6 @@ func crear_mundo():
 	for i in range(8):
 		crear_animal(Vector3(rng.randf_range(-92, 88), 0, rng.randf_range(-82, 86)), "Vaca")
 
-	# Nuevos grupos regionales: fauna de montaña, bosque y humedales.
-	crear_animal(Vector3(-190, 0, 110), "Alce")
-	crear_animal(Vector3(190, 0, 110), "Alce")
-	crear_animal(Vector3(-155, 0, -195), "Cabra montes")
-	crear_animal(Vector3(160, 0, -195), "Cabra montes")
-	crear_animal(Vector3(-210, 0, -210), "Buho")
-	crear_animal(Vector3(210, 0, -210), "Buho")
-	crear_animal(Vector3(-215, 0, 45), "Oso")
-	crear_animal(Vector3(215, 0, 45), "Oso")
-	crear_animal(Vector3(-45, 0, 200), "Nutria")
-	crear_animal(Vector3(45, 0, 200), "Nutria")
-	crear_animal(Vector3(-120, 0, 210), "Cocodrilo")
-	crear_animal(Vector3(120, 0, 210), "Cocodrilo")
-
 	# Dragones raros: se encuentran explorando, no aparecen cerca del refugio inicial.
 	crear_dragon(Vector3(-88, 0, -118), "Dragon de bosque", Color("#4d9b68"), 1.0)
 	crear_dragon(Vector3(-235, 0, 175), "Dragon de bosque", Color("#4d9b68"), 1.0)
@@ -4819,7 +4805,9 @@ func actualizar_flash_danio(delta: float):
 		reloj_flash_danio = maxf(0.0, reloj_flash_danio - delta)
 	else:
 		intensidad_flash_danio = move_toward(intensidad_flash_danio, 0.0, delta * 1.9)
-	flash_danio.color.a = intensidad_flash_danio
+	var color_actual = flash_danio.color
+	color_actual.a = intensidad_flash_danio
+	flash_danio.color = color_actual
 
 func crear_pantalla_muerte():
 	# Pantalla de muerte superpuesta al HUD, con fondo gradual y botón de reaparición.
@@ -6939,9 +6927,9 @@ func actualizar_dragones(delta: float):
 		var audio_vuelo = dragon.get_meta("audio_vuelo_dragon_v68", null) as AudioStreamPlayer3D
 		if is_instance_valid(audio_vuelo):
 			var debe_sonar = sonido_habilitado and distancia_jugador < 72.0 and (not bool(dragon.get_meta("domesticado", false)) or dragon_montado)
-			if debe_sonar and not audio_vuelo.playing:
+			if debe_sonar and not audio_vuelo.is_playing():
 				audio_vuelo.play()
-			elif not debe_sonar and audio_vuelo.playing:
+			elif not debe_sonar and audio_vuelo.is_playing():
 				audio_vuelo.stop()
 
 		# V67: detectar los clips reales del GLB y alternar vuelo/ataque/reposo.
