@@ -8500,7 +8500,6 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 				if original is BaseMaterial3D:
 					var doble = original.duplicate() as BaseMaterial3D
 					doble.cull_mode = BaseMaterial3D.CULL_DISABLED
-					doble.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if doble.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else doble.transparency
 					malla.set_surface_override_material(superficie, doble)
 
 	# Colisión de terreno. En V101 puede limitarse al nodo Ground para no
@@ -8508,6 +8507,8 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 	if colision_real:
 		var inversa: Transform3D = padre.global_transform.affine_inverse()
 		var colisiones_creadas_v101 = 0
+		var colisiones_suelo_v103 = 0
+		var colisiones_puente_v103 = 0
 		for nodo in mallas:
 			var malla = nodo as MeshInstance3D
 			if malla == null or malla.mesh == null:
@@ -8539,6 +8540,14 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 			col.shape = forma
 			padre.add_child(col)
 			colisiones_creadas_v101 += 1
+			if es_puente_v103:
+				colisiones_puente_v103 += 1
+			elif es_suelo_v101:
+				colisiones_suelo_v103 += 1
+		if incluir_puentes_v103:
+			print("V103 COLISIONES PASO: Ground=", colisiones_suelo_v103, " | Rope_Bridge=", colisiones_puente_v103, " | archivo=", ruta)
+			if colisiones_puente_v103 == 0:
+				push_warning("V103: no se detectó Rope_Bridge. Revisar nombres de nodos importados en " + ruta)
 		if solo_colision_suelo_v101 and colisiones_creadas_v101 == 0:
 			push_warning("V101: no se encontró una malla Ground para la colisión en " + ruta)
 	return true
