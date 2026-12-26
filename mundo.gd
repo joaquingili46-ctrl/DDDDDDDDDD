@@ -2365,7 +2365,9 @@ func material_montana_v76() -> Material:
 	return material_montana_cache_v76
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	# V82: acantilado de granito del paquete importado, sin montana procedural.
+	# V83: conserva los materiales PBR originales del GLB.
+	# No aplicar material_override ni proyección triplanar: el modelo ya trae
+	# sus superficies UV, roca, hierba y mapas normales preparados.
 	var carpeta = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/"
 	var ruta = carpeta + "granite-cliff-end-slope.glb"
 	if not ResourceLoader.exists(ruta):
@@ -2378,18 +2380,22 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var modelo = escena.instantiate() as Node3D
 	if modelo == null:
 		return
+
 	var raiz = StaticBody3D.new()
-	raiz.name = "Montana_Granito_V82"
+	raiz.name = "Montana_Granito_V83"
 	raiz.position = pos
 	raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
 	raiz.set_meta("ef_no_desactivar_colision", true)
 	add_child(raiz)
+
 	var pivote = Node3D.new()
 	raiz.add_child(pivote)
 	pivote.add_child(modelo)
+
 	var mallas = modelo.find_children("*", "MeshInstance3D", true, false)
 	if modelo is MeshInstance3D:
 		mallas.append(modelo)
+
 	var caja = AABB()
 	var hay_caja = false
 	for nodo in mallas:
@@ -2399,50 +2405,25 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		var local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
 		caja = caja.merge(local) if hay_caja else local
 		hay_caja = true
+
 	if not hay_caja or caja.size.y < 0.001:
 		raiz.queue_free()
 		return
-	# Texturas externas del pack: roca y pasto segun la inclinacion.
-	var roca = load(carpeta + "granite-cliff-end-slope_granite.jpg") as Texture2D
-	var pasto = load(carpeta + "granite-cliff-end-slope_grass.jpg") as Texture2D
-	var material = ShaderMaterial.new()
-	var shader = Shader.new()
-	shader.code = """
-shader_type spatial;
-uniform sampler2D roca : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D pasto : source_color, repeat_enable, filter_linear_mipmap;
-varying vec3 posicion;
-varying vec3 normal_mundo;
-void vertex() {
-	posicion = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	normal_mundo = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-}
-void fragment() {
-	vec3 n = normalize(normal_mundo);
-	vec3 w = pow(abs(n), vec3(4.0));
-	w /= max(w.x + w.y + w.z, 0.0001);
-	vec3 p = posicion * 0.20;
-	vec3 r = texture(roca, p.yz).rgb*w.x + texture(roca, p.xz).rgb*w.y + texture(roca, p.xy).rgb*w.z;
-	vec3 g = texture(pasto, p.xz).rgb;
-	float verde = smoothstep(0.65, 0.88, n.y);
-	ALBEDO = mix(r, g, verde);
-	ROUGHNESS = 0.92;
-}
-"""
-	material.shader = shader
-	if roca != null:
-		material.set_shader_parameter("roca", roca)
-	if pasto != null:
-		material.set_shader_parameter("pasto", pasto)
+
+	# Escala uniforme para mantener las proporciones y el UV original del modelo.
 	var escala = (alto * 1.95) / caja.size.y
 	pivote.scale = Vector3.ONE * escala
-	pivote.position = Vector3(-caja.get_center().x * escala, -0.8 - caja.position.y * escala, -caja.get_center().z * escala)
+	pivote.position = Vector3(
+		-caja.get_center().x * escala,
+		-0.8 - caja.position.y * escala,
+		-caja.get_center().z * escala
+	)
+
+	# Colisión basada en la geometría real, con la misma transformación visual.
 	for nodo in mallas:
 		var malla = nodo as MeshInstance3D
 		if malla == null or malla.mesh == null:
 			continue
-		if roca != null and pasto != null:
-			malla.material_override = material
 		var caras = malla.mesh.get_faces()
 		if caras.size() < 3:
 			continue
@@ -2456,9 +2437,9 @@ void fragment() {
 		var colision = CollisionShape3D.new()
 		colision.shape = forma
 		raiz.add_child(colision)
+
 	objetos_mapa.append(pos)
 	registrar_culling_visual(raiz, 300.0)
-
 
 func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
