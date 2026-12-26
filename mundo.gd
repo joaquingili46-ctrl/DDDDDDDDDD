@@ -6646,7 +6646,12 @@ func colocar(nombre: String):
 
 	inventario[nombre] -= 1
 	cerrar_menu()
-	mostrar_aviso(nombre + " colocado")
+	if nombre in ["Escalera de madera", "Escalera de cuerda"]:
+		mostrar_aviso(nombre + " colocada. W para subir, S para bajar y A/D para salir lateralmente.")
+	elif nombre in ["Puente de madera", "Puente colgante"]:
+		mostrar_aviso(nombre + " colocado. Cada tramo cubre unos 5 metros; podés unir varios.")
+	else:
+		mostrar_aviso(nombre + " colocado")
 
 
 
@@ -7670,6 +7675,10 @@ func _physics_process(delta):
 				jugador.velocity.y = 4.5
 			else:
 				jugador.velocity.y = 0.0
+			# A/D permite salir lateralmente de la escalera al llegar a una cornisa.
+			if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_D):
+				jugador.velocity.x = mov.x * 1.8
+				jugador.velocity.z = mov.z * 1.8
 		elif nadando:
 			# La altura ya no queda fija: SPACE es necesario para volver a sacar la cabeza.
 			jugador.velocity.y = 0.0
