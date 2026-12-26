@@ -2365,99 +2365,99 @@ func material_montana_v76() -> Material:
 	return material_montana_cache_v76
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	# V87: conservar las piezas GLB sin deformarlas ni ocultar sus caras.
-	var montana = StaticBody3D.new()
-	montana.name = "Montana_GLB_V87"
-	montana.position = pos
-	montana.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
-	montana.collision_layer = 1
-	montana.collision_mask = 1
-	montana.set_meta("ef_no_desactivar_colision", true)
-	add_child(montana)
+	# V88: usar una sola montaña GLB completa con sus materiales originales.
+	# No combinarla con rocas aleatorias ni con una montaña procedural visible.
+	var ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff.glb"
+	if not ResourceLoader.exists(ruta_modelo):
+		push_error("No se encuentra sea-cliff.glb en: " + ruta_modelo)
+		return
 
-	# Esta malla queda solo como soporte de colision y no se dibuja.
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(0)
-	var anillos = 28
-	var segmentos = 64
-	var fase = pos.x * 0.037 + pos.z * 0.021
+	var escena = load(ruta_modelo) as PackedScene
+	if escena == null:
+		push_error("Godot no pudo cargar sea-cliff.glb como PackedScene.")
+		return
 
-	for anillo in range(anillos):
-		var radio_interior = float(anillo) / float(anillos)
-		var radio_exterior = float(anillo + 1) / float(anillos)
-		for segmento in range(segmentos):
-			var angulo_a = TAU * float(segmento) / float(segmentos)
-			var angulo_b = TAU * float(segmento + 1) / float(segmentos)
-			var borde_a = 1.0 + 0.09 * sin(angulo_a * 3.0 + fase) + 0.045 * cos(angulo_a * 5.0 - fase)
-			var borde_b = 1.0 + 0.09 * sin(angulo_b * 3.0 + fase) + 0.045 * cos(angulo_b * 5.0 - fase)
-			var x00 = cos(angulo_a) * ancho * 1.45 * radio_interior * borde_a
-			var z00 = sin(angulo_a) * ancho * 1.35 * radio_interior * borde_a
-			var x01 = cos(angulo_b) * ancho * 1.45 * radio_interior * borde_b
-			var z01 = sin(angulo_b) * ancho * 1.35 * radio_interior * borde_b
-			var x10 = cos(angulo_a) * ancho * 1.45 * radio_exterior * borde_a
-			var z10 = sin(angulo_a) * ancho * 1.35 * radio_exterior * borde_a
-			var x11 = cos(angulo_b) * ancho * 1.45 * radio_exterior * borde_b
-			var z11 = sin(angulo_b) * ancho * 1.35 * radio_exterior * borde_b
-			var p00 = Vector3(x00, altura_montana_v73(x00, z00, ancho, alto, fase), z00)
-			var p01 = Vector3(x01, altura_montana_v73(x01, z01, ancho, alto, fase), z01)
-			var p10 = Vector3(x10, altura_montana_v73(x10, z10, ancho, alto, fase), z10)
-			var p11 = Vector3(x11, altura_montana_v73(x11, z11, ancho, alto, fase), z11)
-			st.add_vertex(p00)
-			st.add_vertex(p01)
-			st.add_vertex(p11)
-			st.add_vertex(p00)
-			st.add_vertex(p11)
-			st.add_vertex(p10)
+	var modelo = escena.instantiate() as Node3D
+	if modelo == null:
+		push_error("sea-cliff.glb no contiene un nodo 3D.")
+		return
 
-	st.generate_normals()
-	var malla = st.commit()
-	if malla != null:
-		var visual = MeshInstance3D.new()
-		visual.mesh = malla
-		visual.visible = false
-		montana.add_child(visual)
-		var col = CollisionShape3D.new()
-		var forma = malla.create_trimesh_shape()
-		if forma != null:
-			if forma is ConcavePolygonShape3D:
-				forma.backface_collision = true
-			col.shape = forma
-			montana.add_child(col)
+	var raiz = StaticBody3D.new()
+	raiz.name = "Montana_SeaCliff_V88"
+	raiz.position = pos
+	raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
+	raiz.collision_layer = 1
+	raiz.collision_mask = 1
+	raiz.set_meta("ef_no_desactivar_colision", true)
+	add_child(raiz)
 
-	# Usar piezas del pack; se excluyen modelos que son solo bordes/aleros.
-	var modelos = modelos_montana_v75()
-	var modelos_validos: Array[String] = []
-	for archivo in modelos:
-		if not ("ledge" in archivo.to_lower()):
-			modelos_validos.append(archivo)
+	var pivote = Node3D.new()
+	raiz.add_child(pivote)
+	pivote.add_child(modelo)
+	pivote.force_update_transform()
+	modelo.force_update_transform()
 
-	if modelos_validos.is_empty():
-		push_warning("No se encontraron modelos GLB de roca/acantilado para las montanas.")
-	else:
-		var rng = RandomNumberGenerator.new()
-		rng.seed = int(absf(pos.x * 173.0 + pos.z * 97.0)) + 87
-		var inicio = rng.randi_range(0, modelos_validos.size() - 1)
-		# Piezas mas cercanas y parcialmente solapadas para formar una silueta continua.
-		for i in range(12):
-			var angulo = TAU * float(i) / 12.0 + rng.randf_range(-0.08, 0.08)
-			var distancia = rng.randf_range(0.62, 0.84)
-			var x = cos(angulo) * ancho * distancia
-			var z = sin(angulo) * ancho * distancia
-			var y = altura_montana_v73(x, z, ancho, alto, fase)
-			var soporte = Node3D.new()
-			montana.add_child(soporte)
-			soporte.position = Vector3(x, y - alto * 0.28, z)
-			soporte.rotation.y = rng.randf_range(0.0, TAU)
-			var cuerpo = StaticBody3D.new()
-			cuerpo.set_meta("ef_no_desactivar_colision", true)
-			soporte.add_child(cuerpo)
-			var archivo = modelos_validos[(inicio + i) % modelos_validos.size()]
-			var medida = Vector3(ancho * 0.58, alto * 0.44, ancho * 0.54)
-			colocar_modelo_natural_v69(cuerpo, archivo, Vector3.ZERO, medida, true, true, true)
+	var mallas: Array[Node] = modelo.find_children("*", "MeshInstance3D", true, false)
+	if modelo is MeshInstance3D:
+		mallas.append(modelo)
+
+	var caja = AABB()
+	var tiene_caja = false
+	for nodo in mallas:
+		var malla = nodo as MeshInstance3D
+		if malla == null or malla.mesh == null:
+			continue
+		malla.visible = true
+		var caja_local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
+		if tiene_caja:
+			caja = caja.merge(caja_local)
+		else:
+			caja = caja_local
+			tiene_caja = true
+
+	if not tiene_caja or caja.size.y < 0.001:
+		push_error("sea-cliff.glb se cargo, pero no contiene mallas visibles validas.")
+		raiz.queue_free()
+		return
+
+	# Escala uniforme para no aplastar ni estirar la montaña.
+	var escala_uniforme = (alto * 1.95) / caja.size.y
+	pivote.scale = Vector3.ONE * escala_uniforme
+	pivote.position = Vector3(
+		-caja.get_center().x * escala_uniforme,
+		-0.8 - caja.position.y * escala_uniforme,
+		-caja.get_center().z * escala_uniforme
+	)
+	pivote.force_update_transform()
+	modelo.force_update_transform()
+
+	# Colision de malla real sobre todas las partes del modelo.
+	var total_caras = 0
+	var inversa_raiz: Transform3D = raiz.global_transform.affine_inverse()
+	for nodo in mallas:
+		var malla = nodo as MeshInstance3D
+		if malla == null or malla.mesh == null:
+			continue
+		var caras = malla.mesh.get_faces()
+		if caras.size() < 3:
+			continue
+		var transformacion: Transform3D = inversa_raiz * malla.global_transform
+		var vertices = PackedVector3Array()
+		for vertice in caras:
+			vertices.append(transformacion * vertice)
+		var forma = ConcavePolygonShape3D.new()
+		forma.set_faces(vertices)
+		forma.backface_collision = true
+		var colision = CollisionShape3D.new()
+		colision.shape = forma
+		raiz.add_child(colision)
+		total_caras += caras.size()
+
+	if total_caras == 0:
+		push_warning("sea-cliff.glb se ve, pero no se pudieron crear colisiones de malla.")
 
 	objetos_mapa.append(pos)
-	registrar_culling_visual(montana, 300.0)
+	registrar_culling_visual(raiz, 300.0)
 
 func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
