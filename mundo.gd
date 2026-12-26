@@ -465,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 104 — HILLS GLB Y MONTAÑAS MODULARES"
+			version.text = "VERSIÓN 105 — MONTAÑAS CERRADAS Y VISIBLES"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -1116,6 +1116,35 @@ void fragment() {
 	material.set_shader_parameter("tono_base", color)
 	materiales_compartidos[clave] = material
 	return material
+
+
+var material_suelo_montana_v105: ShaderMaterial = null
+
+func crear_material_suelo_montana_doble_v105() -> ShaderMaterial:
+	if material_suelo_montana_v105 != null:
+		return material_suelo_montana_v105
+	var base_suelo_v105 = crear_material_suelo()
+	var shader_suelo_v105 = Shader.new()
+	shader_suelo_v105.code = base_suelo_v105.shader.code.replace(
+		"render_mode diffuse_burley, specular_schlick_ggx;",
+		"render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;"
+	)
+	material_suelo_montana_v105 = ShaderMaterial.new()
+	material_suelo_montana_v105.shader = shader_suelo_v105
+	return material_suelo_montana_v105
+
+
+func crear_material_roca_doble_v105(color: Color) -> ShaderMaterial:
+	var base_roca_v105 = crear_material_roca(color)
+	var shader_roca_v105 = Shader.new()
+	shader_roca_v105.code = base_roca_v105.shader.code.replace(
+		"shader_type spatial;",
+		"shader_type spatial;\nrender_mode cull_disabled;"
+	)
+	var material_roca_v105 = ShaderMaterial.new()
+	material_roca_v105.shader = shader_roca_v105
+	material_roca_v105.set_shader_parameter("tono_base", color)
+	return material_roca_v105
 
 
 func crear_material_suelo() -> ShaderMaterial:
@@ -2667,35 +2696,16 @@ func crear_montana_hills_v104(pos: Vector3, ancho: float, alto: float, indice: i
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	var indice_montana_v104 = contador_montanas_v97
+	var indice_montana_v105 = contador_montanas_v97
 	contador_montanas_v97 += 1
-	if crear_montana_hills_v104(pos, ancho, alto, indice_montana_v104):
-		return
 
-	# Respaldo: si Hills.glb no tiene piezas válidas, usar los modelos V101 anteriores.
-	var archivo_v101 = "trail-switchbacks.glb" if indice_montana_v104 % 2 == 0 else "scree-slope.glb"
-	var tamano_v101 = Vector3(ancho * 2.65, alto * 2.65, ancho * 2.65)
-	var ruta_v101 = buscar_modelo_montana_v97(archivo_v101)
-	if ruta_v101 == "":
-		push_error("V104: no hay pieza Hills ni modelo alternativo disponible.")
-		return
-
-	var raiz_v101 = StaticBody3D.new()
-	raiz_v101.name = "Montana_Respaldo_V104_" + archivo_v101.get_basename()
-	raiz_v101.position = pos
-	raiz_v101.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009) + float(indice_montana_v104) * 0.61, TAU)
-	raiz_v101.collision_layer = 1
-	raiz_v101.collision_mask = 1
-	raiz_v101.set_meta("ef_no_desactivar_colision", true)
-	add_child(raiz_v101)
-	var cargado_v101 = colocar_modelo_natural_v69(raiz_v101, ruta_v101, Vector3.ZERO, tamano_v101, true, true, true, true)
-	if not cargado_v101:
-		raiz_v101.queue_free()
-		return
-	objetos_mapa.append(pos)
-	zonas_montana_v102.append({"centro": pos, "radio": ancho * 1.50 + 8.0})
-	registrar_culling_visual(raiz_v101, 360.0)
-	print("ECLIPSE MONTAÑAS V104: respaldo ", archivo_v101, " | colisión Ground")
+	# Montañas procedurales cerradas: no se separan arbitrariamente las mallas de Hills.glb.
+	var variacion_radio_v105 = 1.0 + float(indice_montana_v105 % 4) * 0.08
+	var variacion_alto_v105 = 1.0 + float((indice_montana_v105 + 1) % 3) * 0.12
+	var radio_v105 = ancho * 1.42 * variacion_radio_v105
+	var altura_v105 = alto * 1.55 * variacion_alto_v105
+	crear_colina_v39(pos, radio_v105, altura_v105, false, false, indice_montana_v105)
+	print("ECLIPSE MONTAÑAS V105: montaña procedural cerrada | radio=", radio_v105, " | altura=", altura_v105, " | posición=", pos)
 
 func crear_montanas_extra_v102():
 	var posiciones_v102 = [
@@ -2717,7 +2727,7 @@ func crear_montanas_extra_v102():
 	for dato_v102 in posiciones_v102:
 		var punto_v102 = Vector3(float(dato_v102["x"]), 0.0, float(dato_v102["z"]))
 		crear_montana(punto_v102, float(dato_v102["ancho"]), float(dato_v102["alto"]))
-	print("ECLIPSE MONTAÑAS V102: 14 montañas añadidas y repartidas por el continente")
+	print("ECLIPSE MONTAÑAS V105: 14 montañas procedurales cerradas repartidas por el continente")
 
 
 func crear_paso_montanoso_v101(pos: Vector3):
@@ -8301,25 +8311,27 @@ func crear_paisajes_v39():
 		if creadas >= 10:
 			break
 
-func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool):
+func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool, con_vegetacion: bool = true, variante_v105: int = 0):
 	var raiz = StaticBody3D.new()
-	raiz.name = "Montanita_Redondeada_V100"
+	raiz.name = "Montana_Redondeada_Cerrada_V105"
 	raiz.position = pos
 	raiz.collision_layer = 1
 	raiz.collision_mask = 1
 	raiz.set_meta("ef_no_desactivar_colision", true)
 	add_child(raiz)
 
-	# Superficie radial irregular: elimina el contorno rectangular de la antigua cuadrícula.
+	# Tapa superior, laterales y base: la malla visual tendrá volumen completo.
 	var superficie = SurfaceTool.new()
 	superficie.begin(Mesh.PRIMITIVE_TRIANGLES)
 	superficie.set_smooth_group(0)
+	var superficie_lateral_v105 = SurfaceTool.new()
+	superficie_lateral_v105.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var colision_st = SurfaceTool.new()
 	colision_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var segmentos = 48
-	var anillos = 18
-	var fase = fposmod(absf(pos.x * 0.17 + pos.z * 0.11), TAU)
+	var anillos = 20
+	var fase = fposmod(absf(pos.x * 0.17 + pos.z * 0.11) + float(variante_v105) * 1.37, TAU)
 	var puntos_anillos: Array[PackedVector3Array] = []
 
 	for anillo in range(1, anillos + 1):
@@ -8327,15 +8339,20 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 		var proporcion = float(anillo) / float(anillos)
 		for segmento in range(segmentos):
 			var angulo = TAU * float(segmento) / float(segmentos)
-			var irregularidad = 1.0 + 0.055 * sin(angulo * 3.0 + fase) + 0.028 * cos(angulo * 5.0 - fase)
+			var irregularidad = 1.0 + 0.095 * sin(angulo * 3.0 + fase) + 0.052 * cos(angulo * 5.0 - fase) + 0.025 * sin(angulo * 7.0 + fase * 0.6)
 			var distancia = radio * proporcion * irregularidad
 			var normalizado = clampf(distancia / radio, 0.0, 1.0)
-			var perfil = pow(maxf(0.0, 1.0 - normalizado * normalizado), 2.0)
-			var detalle = 0.96 + 0.035 * sin(angulo * 4.0 + fase) * proporcion
-			puntos.append(Vector3(cos(angulo) * distancia, alto * perfil * detalle + 0.035, sin(angulo) * distancia))
+			var perfil = pow(maxf(0.0, 1.0 - normalizado), 1.38)
+			var crestas = 0.82 + 0.12 * sin(angulo * 3.0 + fase) + 0.075 * cos(angulo * 5.0 - fase) + 0.035 * sin(angulo * 8.0 + fase * 0.4)
+			var angulo_pico = fase + float(variante_v105 % 4) * 1.08
+			var diferencia_pico = absf(wrapf(angulo - angulo_pico, -PI, PI))
+			var pico_secundario = exp(-pow(diferencia_pico / 0.38, 2.0)) * exp(-pow((normalizado - 0.28) / 0.19, 2.0)) * 0.24
+			var detalle = 0.97 + 0.035 * sin(angulo * 4.0 + fase) * proporcion
+			var altura_local = alto * (perfil * crestas * detalle + pico_secundario * perfil)
+			puntos.append(Vector3(cos(angulo) * distancia, altura_local + 0.035, sin(angulo) * distancia))
 		puntos_anillos.append(puntos)
 
-	var centro_superficie = Vector3(0.0, alto + 0.035, 0.0)
+	var centro_superficie = Vector3(0.0, alto * 0.82 + 0.035, 0.0)
 	for segmento in range(segmentos):
 		var siguiente = (segmento + 1) % segmentos
 		for vertice in [centro_superficie, puntos_anillos[0][siguiente], puntos_anillos[0][segmento]]:
@@ -8353,8 +8370,8 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 				superficie.add_vertex(vertice)
 				colision_st.add_vertex(vertice)
 
-	# Cerramiento circular para la colisión, sin paredes cuadradas en la parte trasera.
-	var base_y = -2.0
+	# Cerramos los laterales en la parte inferior del terreno.
+	var base_y = -3.0
 	for segmento in range(segmentos):
 		var siguiente = (segmento + 1) % segmentos
 		var cima_a = puntos_anillos[anillos - 1][segmento]
@@ -8362,73 +8379,89 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 		var base_a = Vector3(cima_a.x, base_y, cima_a.z)
 		var base_b = Vector3(cima_b.x, base_y, cima_b.z)
 		for vertice in [cima_a, base_a, cima_b, cima_b, base_a, base_b]:
+			superficie_lateral_v105.add_vertex(vertice)
 			colision_st.add_vertex(vertice)
 		for vertice in [Vector3(0.0, base_y, 0.0), base_b, base_a]:
+			superficie_lateral_v105.add_vertex(vertice)
 			colision_st.add_vertex(vertice)
 
 	superficie.generate_normals()
 	var malla = superficie.commit()
 	var visual = MeshInstance3D.new()
+	visual.name = "Superficie_Montana_V105"
 	visual.mesh = malla
-	visual.material_override = crear_material_suelo()
+	visual.material_override = crear_material_suelo_montana_doble_v105()
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	raiz.add_child(visual)
+
+	superficie_lateral_v105.generate_normals()
+	var malla_lateral_v105 = superficie_lateral_v105.commit()
+	var visual_lateral_v105 = MeshInstance3D.new()
+	visual_lateral_v105.name = "Laterales_Rocosos_V105"
+	visual_lateral_v105.mesh = malla_lateral_v105
+	visual_lateral_v105.material_override = crear_material_roca_doble_v105(Color("#77766f"))
+	visual_lateral_v105.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raiz.add_child(visual_lateral_v105)
 
 	var malla_cerrada = colision_st.commit()
 	var forma_colision = malla_cerrada.create_trimesh_shape()
 	if forma_colision is ConcavePolygonShape3D:
 		forma_colision.backface_collision = true
 	var col = CollisionShape3D.new()
-	col.name = "Colision_Radial_Redondeada_V100"
+	col.name = "Colision_Montana_Cerrada_V105"
 	col.shape = forma_colision
 	col.disabled = false
 	raiz.add_child(col)
 
-	# Vegetación ligera sobre la pendiente, con instancias agrupadas.
-	var rng = RandomNumberGenerator.new()
-	rng.seed = int(absf(pos.x * 13.0 + pos.z * 31.0))
-	var tronco = CylinderMesh.new()
-	tronco.top_radius = 0.15
-	tronco.bottom_radius = 0.22
-	tronco.height = 2.6
-	var copa = SphereMesh.new()
-	copa.radius = 1.35
-	copa.height = 2.5
-	copa.radial_segments = 8
-	copa.rings = 4
-	var arboles = 12
-	var troncos = MultiMesh.new()
-	troncos.transform_format = MultiMesh.TRANSFORM_3D
-	troncos.mesh = tronco
-	troncos.instance_count = arboles
-	var copas = MultiMesh.new()
-	copas.transform_format = MultiMesh.TRANSFORM_3D
-	copas.mesh = copa
-	copas.instance_count = arboles
-	for i in range(arboles):
-		var angulo = TAU * float(i) / float(arboles)
-		var r = rng.randf_range(7.0, 17.0)
-		var x = cos(angulo) * r
-		var z = sin(angulo) * r
-		if con_cascada and z > 0.0 and absf(x) < 5.0:
-			x += 7.0
-		var distancia_relativa = Vector2(x, z).length() / radio
-		var y = alto * pow(maxf(0.0, 1.0 - pow(distancia_relativa, 2.0)), 2.0) + 0.04
-		troncos.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 1.3, z)))
-		copas.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 3.1, z)))
-	var vt = MultiMeshInstance3D.new()
-	vt.multimesh = troncos
-	vt.material_override = obtener_material_visual(Color("#72513b"))
-	raiz.add_child(vt)
-	var vc = MultiMeshInstance3D.new()
-	vc.multimesh = copas
-	vc.material_override = crear_material_hojas(Color("#477d45"))
-	raiz.add_child(vc)
-	if con_cascada:
-		crear_cascada_v39(raiz, radio, alto)
+	if con_vegetacion:
+		# Vegetación ligera sobre colinas menores; las montañas principales quedan despejadas.
+		var rng = RandomNumberGenerator.new()
+		rng.seed = int(absf(pos.x * 13.0 + pos.z * 31.0))
+		var tronco = CylinderMesh.new()
+		tronco.top_radius = 0.15
+		tronco.bottom_radius = 0.22
+		tronco.height = 2.6
+		var copa = SphereMesh.new()
+		copa.radius = 1.35
+		copa.height = 2.5
+		copa.radial_segments = 8
+		copa.rings = 4
+		var arboles = 12
+		var troncos = MultiMesh.new()
+		troncos.transform_format = MultiMesh.TRANSFORM_3D
+		troncos.mesh = tronco
+		troncos.instance_count = arboles
+		var copas = MultiMesh.new()
+		copas.transform_format = MultiMesh.TRANSFORM_3D
+		copas.mesh = copa
+		copas.instance_count = arboles
+		for i in range(arboles):
+			var angulo = TAU * float(i) / float(arboles)
+			var r = rng.randf_range(7.0, radio * 0.68)
+			var x = cos(angulo) * r
+			var z = sin(angulo) * r
+			if con_cascada and z > 0.0 and absf(x) < 5.0:
+				x += 7.0
+			var distancia_relativa = Vector2(x, z).length() / radio
+			var y = alto * pow(maxf(0.0, 1.0 - distancia_relativa), 1.38) + 0.04
+			troncos.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 1.3, z)))
+			copas.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 3.1, z)))
+		var vt = MultiMeshInstance3D.new()
+		vt.multimesh = troncos
+		vt.material_override = obtener_material_visual(Color("#72513b"))
+		raiz.add_child(vt)
+		var vc = MultiMeshInstance3D.new()
+		vc.multimesh = copas
+		vc.material_override = crear_material_hojas(Color("#477d45"))
+		raiz.add_child(vc)
+		if con_cascada:
+			crear_cascada_v39(raiz, radio, alto)
+
 	objetos_mapa.append(pos)
 	zonas_montana_v102.append({"centro": pos, "radio": radio + 4.0})
-	registrar_culling_visual(raiz, 240.0)
+	registrar_culling_visual(raiz, 360.0)
+
+
 
 func crear_material_cascada() -> ShaderMaterial:
 	var clave = "cascada_fluida_v1"
