@@ -6332,14 +6332,14 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 
 	# V55: fauna externa; las colisiones y la IA siguen siendo las originales.
 	var modelos = {
-		"Vaca":"Cow.glb", "Ciervo":"Deer.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb",
+		"Vaca":"Cow.glb", "Ciervo":"Stag.glb", "Zorro":"Fox.glb", "Conejo":"Bunny.glb",
 		"Alce":"Stag.glb", "Ave":"Pigeon.glb", "Alpaca":"Alpaca.glb",
 		"Caballo":"Horse.glb", "Burro":"Donkey.glb", "Gallina":"Chicken.glb",
 		"Gato":"Cat.glb", "Perro":"Husky.glb", "Toro":"Bull.glb",
 		"Rana":"Frog.glb", "Yeti":"Yeti.glb", "Dinosaurio":"Dino.glb"
 	}
 	var medidas = {
-		"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.3,2.0,2.2),
+		"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.65,2.35,2.5),
 		"Zorro":Vector3(0.8,1.0,1.8), "Conejo":Vector3(0.65,0.75,0.9),
 		"Alce":Vector3(1.8,2.6,2.7), "Ave":Vector3(0.65,0.7,0.9),
 		"Alpaca":Vector3(1.15,1.55,1.75), "Caballo":Vector3(1.55,2.1,2.7),
