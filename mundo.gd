@@ -2054,7 +2054,7 @@ func aplicar_mascara_lagos_material_v115(material: ShaderMaterial):
 		var zona_v115: Dictionary = zonas_lago[i]
 		var centro_v115: Vector3 = zona_v115["centro"]
 		var radio_v115: Vector2 = zona_v115["radio"]
-		datos_mascara_v115.append(Vector4(centro_v115.x, centro_v115.z, radio_v115.x + 1.5, radio_v115.y + 1.5))
+		datos_mascara_v115.append(Vector4(centro_v115.x, centro_v115.z, radio_v115.x + 3.2, radio_v115.y + 3.2))
 	while datos_mascara_v115.size() < 16:
 		datos_mascara_v115.append(Vector4.ZERO)
 	material.set_shader_parameter("cantidad_lagos_mascara_v115", cantidad_v115)
