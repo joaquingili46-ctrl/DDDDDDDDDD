@@ -6829,6 +6829,7 @@ func actualizar_dragones(delta: float):
 					var anim = nodo as AnimationPlayer
 					var elegido = ""
 					var prioridad = -1
+					print("Dragon - animaciones disponibles: ", anim.get_animation_list())
 					for clip in anim.get_animation_list():
 						var nombre = str(clip).to_lower()
 						if nombre == "reset":
