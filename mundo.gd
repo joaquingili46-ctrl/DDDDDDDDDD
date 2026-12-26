@@ -2404,6 +2404,7 @@ func material_montana_v91() -> Material:
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
+	print("ECLIPSE MONTAÑAS V93: granito activo")
 	# V92: una sola malla de acantilado de alta densidad, sin piedras separadas.
 	var ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/granite-cliff-end-slope.glb"
 	if not ResourceLoader.exists(ruta_modelo):
