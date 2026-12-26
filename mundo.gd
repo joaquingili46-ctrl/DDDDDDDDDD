@@ -1124,13 +1124,21 @@ var materiales_terreno_cache_v106: Dictionary = {}
 
 
 func buscar_archivo_textura_terreno_v106(tipo: String, mapa: String) -> String:
-	var carpeta_raiz_v106 = "res://assets/textures/terreno/" + tipo
-	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(carpeta_raiz_v106)):
-		# Compatibilidad si la carpeta raíz se creó en singular: assets/texture/.
-		carpeta_raiz_v106 = "res://assets/texture/terreno/" + tipo
-	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(carpeta_raiz_v106)):
-		push_warning("V106: no existe la carpeta " + carpeta_raiz_v106)
+	var candidatas_carpeta_v106 = [
+		"res://assets/textures/terreno/" + tipo,
+		"res://assets/texture/terreno/" + tipo,
+		"res://assets/textures/terrain/" + tipo,
+		"res://assets/texture/terrain/" + tipo
+	]
+	var carpeta_raiz_v106 = ""
+	for candidata_v106 in candidatas_carpeta_v106:
+		if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(candidata_v106)):
+			carpeta_raiz_v106 = candidata_v106
+			break
+	if carpeta_raiz_v106 == "":
+		push_warning("V106: no existe carpeta para " + tipo + ". Revisá assets/textures/terreno/" + tipo)
 		return ""
+	print("V106 BUSCANDO: ", tipo, " en ", carpeta_raiz_v106)
 
 	var pendientes_v106: Array[String] = [carpeta_raiz_v106]
 	var archivos_v106: Array[String] = []
@@ -1172,6 +1180,7 @@ func buscar_archivo_textura_terreno_v106(tipo: String, mapa: String) -> String:
 			if prioridad_v106 in nombre_lower_v106:
 				if mapa == "normal" and "normaldx" in nombre_lower_v106:
 					continue
+				print("V106 MAPA ENCONTRADO: ", archivo_v106)
 				return archivo_v106
 
 	# Si no existe NormalGL pero sí NormalDX, lo usamos como último recurso.
@@ -1179,7 +1188,9 @@ func buscar_archivo_textura_terreno_v106(tipo: String, mapa: String) -> String:
 		for archivo_v106 in archivos_v106:
 			var nombre_lower_v106 = archivo_v106.get_file().to_lower()
 			if "normal" in nombre_lower_v106:
+				print("V106 MAPA NORMAL ALTERNATIVO: ", archivo_v106)
 				return archivo_v106
+	push_warning("V106: no encontré " + mapa + " en " + carpeta_raiz_v106 + ". Archivos detectados: " + str(archivos_v106))
 	return ""
 
 
@@ -1281,8 +1292,27 @@ void fragment() {
 
 	var material_v106 = ShaderMaterial.new()
 	material_v106.shader = shader_v106
+	print("ECLIPSE V106: iniciando carga de materiales PBR para el terreno.")
 	var cesped_color_v106 = cargar_textura_terreno_v106("grass", "albedo")
 	var tierra_color_v106 = cargar_textura_terreno_v106("dirt", "albedo")
+	if cesped_color_v106 == null and tierra_color_v106 == null:
+		push_warning("V106: no hay mapas de color válidos. Se conserva el suelo procedural anterior para evitar el blanco.")
+		var material_respaldo_v106 = crear_material_suelo()
+		if doble_cara:
+			var shader_respaldo_v106 = Shader.new()
+			shader_respaldo_v106.code = material_respaldo_v106.shader.code.replace(
+				"render_mode diffuse_burley, specular_schlick_ggx;",
+				"render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;"
+			)
+			material_respaldo_v106.shader = shader_respaldo_v106
+		materiales_terreno_cache_v106[clave_material_v106] = material_respaldo_v106
+		return material_respaldo_v106
+	if cesped_color_v106 == null:
+		cesped_color_v106 = tierra_color_v106
+		print("V106: grass albedo faltante; usando Dirt como respaldo.")
+	if tierra_color_v106 == null:
+		tierra_color_v106 = cesped_color_v106
+		print("V106: dirt albedo faltante; usando Grass como respaldo.")
 	var cesped_normal_v106 = cargar_textura_terreno_v106("grass", "normal")
 	var tierra_normal_v106 = cargar_textura_terreno_v106("dirt", "normal")
 	var cesped_rough_v106 = cargar_textura_terreno_v106("grass", "roughness")
@@ -1323,8 +1353,11 @@ func crear_material_roca_texturizado_v106(doble_cara: bool = true) -> StandardMa
 		return materiales_terreno_cache_v106[clave_material_v106] as StandardMaterial3D
 
 	var material_v106 = StandardMaterial3D.new()
-	material_v106.albedo_color = Color.WHITE
-	material_v106.albedo_texture = cargar_textura_terreno_v106("rock", "albedo")
+	var color_roca_v106 = cargar_textura_terreno_v106("rock", "albedo")
+	material_v106.albedo_color = Color.WHITE if color_roca_v106 != null else Color("#77766f")
+	material_v106.albedo_texture = color_roca_v106
+	if color_roca_v106 == null:
+		push_warning("V106: no se encontró color de Rock; se usa un gris piedra de respaldo.")
 	material_v106.normal_texture = cargar_textura_terreno_v106("rock", "normal")
 	material_v106.normal_enabled = material_v106.normal_texture != null
 	material_v106.normal_scale = 0.58
@@ -1600,6 +1633,7 @@ func crear_mundo():
 	add_child(suelo)
 	var malla_suelo = caja(suelo, Vector3(960, 0.2, 960),
 		Vector3(0, -0.1, 0), Color("#527b40"), true)
+	print("ECLIPSE V106: aplicando material PBR al suelo principal.")
 	malla_suelo.material_override = crear_material_suelo_texturizado_v106(false)
 
 	var rng = RandomNumberGenerator.new()
