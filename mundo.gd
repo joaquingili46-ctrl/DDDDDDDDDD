@@ -165,6 +165,7 @@ var posicion_exterior_cueva = Vector3.ZERO
 var mina_interior_creada = false
 var nivel_mina_actual = 0
 var estacion_fabricacion = ""
+var en_escalera_v103 = false
 var nadando = false
 var tiempo_ahogo = 0.0
 var aviso_ahogo_mostrado = false
@@ -270,8 +271,14 @@ var inventario = {
 	"Hierbas medicinales": 0,
 	"Flores lunares": 0,
 	"Resina": 0,
+	"Cuerda": 0,
 	"Mesa de carpintería": 0,
-	"Yunque": 0
+	"Yunque": 0,
+	"Mesa de construcción": 0,
+	"Escalera de madera": 0,
+	"Escalera de cuerda": 0,
+	"Puente de madera": 0,
+	"Puente colgante": 0
 }
 
 var herramientas = ["Manos"]
@@ -300,7 +307,13 @@ var recetas = {
 	"Amuleto de protección": {"Cuero": 5, "Cristal lunar": 2, "Esencia arcana": 3},
 	"Poción curativa": {"Hierbas medicinales": 3, "Hongos": 2, "Agua": 1},
 	"Mesa de carpintería": {"Madera": 16, "Fibra": 4, "Piedra": 6},
-	"Yunque": {"Madera": 8, "Piedra": 18, "Hierro": 8}
+	"Yunque": {"Madera": 8, "Piedra": 18, "Hierro": 8},
+	"Mesa de construcción": {"Madera": 18, "Piedra": 10, "Fibra": 8},
+	"Cuerda x2": {"Fibra": 3},
+	"Escalera de madera": {"Madera": 8},
+	"Escalera de cuerda": {"Madera": 6, "Cuerda": 4},
+	"Puente de madera": {"Madera": 14, "Cuerda": 2},
+	"Puente colgante": {"Madera": 18, "Cuerda": 8}
 }
 
 var desbloqueados = {}
@@ -452,7 +465,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 102 — CORDILLERAS Y ESCALADA MEJORADA"
+			version.text = "VERSIÓN 103 — PUENTES, ESCALERAS Y CONSTRUCCIÓN"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -2536,6 +2549,7 @@ func crear_paso_montanoso_v101(pos: Vector3):
 		ruta_v101,
 		Vector3.ZERO,
 		Vector3(200.0, 93.98, 200.0),
+		true,
 		true,
 		true,
 		true,
@@ -5300,8 +5314,10 @@ func desbloquear():
 
 func estacion_requerida(nombre: String) -> String:
 	# Fabricación por estaciones: madera en carpintería, armas y metal en yunque.
-	if nombre in ["Barco", "Hacha madera", "Pico madera", "Pala", "Arco", "Flechas x5", "Puerta", "Pared", "Suelo", "Fogata", "Yunque"]:
+	if nombre in ["Barco", "Hacha madera", "Pico madera", "Pala", "Arco", "Flechas x5", "Puerta", "Pared", "Suelo", "Fogata", "Yunque", "Mesa de construcción"]:
 		return "Carpintería"
+	if nombre in ["Cuerda x2", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
+		return "Construcción"
 	if nombre in ["Hacha piedra", "Hacha hierro", "Pico piedra", "Pico hierro", "Espada de piedra", "Espada de hierro", "Báculo arcano"]:
 		return "Yunque"
 	return ""
@@ -5363,6 +5379,8 @@ func fabricar(nombre: String):
 
 	if nombre == "Flechas x5":
 		inventario["Flechas"] = int(inventario.get("Flechas", 0)) + 5
+	elif nombre == "Cuerda x2":
+		inventario["Cuerda"] = int(inventario.get("Cuerda", 0)) + 2
 	elif nombre == "Chaleco salvavidas":
 		chaleco_salvavidas = true
 	elif nombre == "Aletas":
@@ -5775,6 +5793,8 @@ func interactuar():
 		abrir_secreto_mina(obj)
 	elif obj.has_meta("mesa_carpinteria"):
 		abrir_menu("Carpintería")
+	elif obj.has_meta("mesa_construccion"):
+		abrir_menu("Construcción")
 	elif obj.has_meta("yunque"):
 		abrir_menu("Yunque")
 	elif obj.has_meta("piedrita"):
@@ -6165,7 +6185,7 @@ func abrir_menu(nombre: String):
 		cerrar_menu()
 		return
 
-	estacion_fabricacion = "Carpintería" if nombre == "Carpintería" else ("Yunque" if nombre == "Yunque" else "")
+	estacion_fabricacion = "Carpintería" if nombre == "Carpintería" else ("Yunque" if nombre == "Yunque" else ("Construcción" if nombre == "Construcción" else ""))
 	menu = nombre
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	panel.show()
@@ -6255,19 +6275,21 @@ func abrir_menu(nombre: String):
 		lista.add_child(usar_pocion)
 		usar_pocion.pressed.connect(usar_consumible.bind("Poción curativa"))
 
-		for objeto in ["Mesa de carpintería", "Yunque", "Puerta", "Pared", "Suelo", "Fogata"]:
+		for objeto in ["Mesa de carpintería", "Mesa de construcción", "Yunque", "Puerta", "Pared", "Suelo", "Fogata", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
 			if inventario.get(objeto, 0) > 0:
 				var boton = Button.new()
 				boton.text = "Colocar " + objeto
 				lista.add_child(boton)
 				boton.pressed.connect(colocar.bind(objeto))
 
-	elif nombre == "Fabricación" or nombre == "Carpintería" or nombre == "Yunque":
+	elif nombre == "Fabricación" or nombre == "Carpintería" or nombre == "Yunque" or nombre == "Construcción":
 		var explicacion = Label.new()
 		if nombre == "Carpintería":
 			explicacion.text = "MESA DE CARPINTERÍA\nConstruí barcos, herramientas de madera y piezas de refugio."
 		elif nombre == "Yunque":
 			explicacion.text = "YUNQUE\nForjá herramientas de piedra, hierro y armas especiales."
+		elif nombre == "Construcción":
+			explicacion.text = "MESA DE CONSTRUCCIÓN\nFabricá escaleras de madera, escaleras de cuerda y puentes resistentes."
 		else:
 			explicacion.text = "Fabricación básica. Las recetas avanzadas requieren una estación adecuada."
 		explicacion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -6279,6 +6301,8 @@ func abrir_menu(nombre: String):
 			if nombre == "Carpintería" and requerida != "Carpintería":
 				continue
 			if nombre == "Yunque" and requerida != "Yunque":
+				continue
+			if nombre == "Construcción" and requerida != "Construcción":
 				continue
 			if nombre == "Fabricación" and requerida != "":
 				# Se muestran bloqueadas para que el jugador sepa dónde se fabrican.
@@ -6292,6 +6316,8 @@ func abrir_menu(nombre: String):
 				sufijo = "  [Mesa de carpintería]"
 			elif requerida == "Yunque":
 				sufijo = "  [Yunque]"
+			elif requerida == "Construcción":
+				sufijo = "  [Mesa de construcción]"
 			boton.text = receta + " - " + ", ".join(partes) + sufijo
 			boton.disabled = not puede_fabricar(receta)
 			lista.add_child(boton)
@@ -6421,6 +6447,32 @@ func crear_modelo_mesa_carpinteria(pieza: Node3D):
 	pieza.add_child(cartel)
 
 
+func crear_modelo_mesa_construccion_v103(pieza: Node3D):
+	pieza.set_meta("mesa_construccion", true)
+	# Mesa robusta de armado, con travesaños, soga enrollada y tablones.
+	caja(pieza, Vector3(2.65, 0.24, 1.72), Vector3(0, 1.12, 0), Color("#795033"), true)
+	caja(pieza, Vector3(2.48, 0.10, 1.55), Vector3(0, 1.29, 0), Color("#a87545"))
+	for x_local in [-1.10, 1.10]:
+		for z_local in [-0.62, 0.62]:
+			caja(pieza, Vector3(0.18, 1.06, 0.18), Vector3(x_local, 0.55, z_local), Color("#573b2a"), true)
+		caja(pieza, Vector3(0.12, 0.18, 1.18), Vector3(x_local, 0.42, 0), Color("#67452e"))
+	# Tablones y una escuadra de medición.
+	for i in range(3):
+		caja(pieza, Vector3(0.68, 0.12, 0.22), Vector3(-0.55 + float(i) * 0.56, 1.43, -0.23), Color("#c18b53"))
+	caja(pieza, Vector3(0.12, 0.08, 0.92), Vector3(0.88, 1.42, 0.28), Color("#b8bfc0"))
+	# Bobina visual de cuerda.
+	for i in range(5):
+		var aro = crear_cilindro_visual(pieza, Vector3(-0.78, 1.48 + float(i) * 0.055, -0.45), 0.25, 0.25, 0.045, Color("#c2a16b"), 12)
+		aro.rotation.x = PI * 0.5
+	var cartel = Label3D.new()
+	cartel.text = "CONSTRUCCIÓN  [E]"
+	cartel.position = Vector3(0, 2.05, 0)
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel.font_size = 22
+	cartel.modulate = Color("#e9d2a8")
+	pieza.add_child(cartel)
+
+
 func crear_modelo_yunque(pieza: Node3D):
 	pieza.set_meta("yunque", true)
 	# Pedestal pesado, bloque de hierro, mesa superior y cuerno de forja.
@@ -6454,6 +6506,77 @@ func crear_modelo_yunque(pieza: Node3D):
 	pieza.add_child(cartel)
 
 
+func _on_escalera_body_entered_v103(cuerpo: Node3D):
+	if cuerpo == jugador:
+		en_escalera_v103 = true
+
+
+func _on_escalera_body_exited_v103(cuerpo: Node3D):
+	if cuerpo == jugador:
+		en_escalera_v103 = false
+
+
+func crear_escalera_colocable_v103(pieza: StaticBody3D, de_cuerda: bool):
+	var madera = Color("#84552f")
+	var cuerda = Color("#c4a06a") if de_cuerda else madera
+	var radio = 0.055 if de_cuerda else 0.075
+	var alto = 4.2
+	# Dos largueros inclinados ligeramente hacia la pared.
+	crear_rama_visual(pieza, Vector3(-0.52, 0.0, 0.18), Vector3(-0.52, alto, -0.18), radio, cuerda)
+	crear_rama_visual(pieza, Vector3(0.52, 0.0, 0.18), Vector3(0.52, alto, -0.18), radio, cuerda)
+	for i in range(13):
+		var y = 0.25 + float(i) * 0.31
+		if de_cuerda:
+			crear_rama_visual(pieza, Vector3(-0.50, y, 0.0), Vector3(0.50, y, 0.0), 0.045, Color("#b99560"))
+		else:
+			caja(pieza, Vector3(1.02, 0.09, 0.12), Vector3(0, y, 0), Color("#a57443"))
+	# Trigger de escalada: no es un bloque sólido, el personaje sube con W y baja con S.
+	var zona = Area3D.new()
+	zona.name = "ZonaEscalada_V103"
+	zona.collision_layer = 0
+	zona.collision_mask = 1
+	zona.monitoring = true
+	zona.monitorable = false
+	var forma_zona = CollisionShape3D.new()
+	var caja_zona = BoxShape3D.new()
+	caja_zona.size = Vector3(1.55, 4.35, 1.55)
+	forma_zona.shape = caja_zona
+	zona.add_child(forma_zona)
+	zona.position = Vector3(0, 2.1, 0.25)
+	pieza.add_child(zona)
+	zona.body_entered.connect(_on_escalera_body_entered_v103)
+	zona.body_exited.connect(_on_escalera_body_exited_v103)
+
+
+func crear_puente_colocable_v103(pieza: StaticBody3D, colgante: bool):
+	var ancho = 3.2
+	var largo = 5.2
+	# La losa de tablones tiene colisión continua: no se cae entre las tablas.
+	caja(pieza, Vector3(ancho, 0.22, largo), Vector3(0, 0.17, 0), Color("#765033"), true)
+	for i in range(15):
+		var z = -2.42 + float(i) * 0.345
+		var tono = Color("#a87849") if i % 2 == 0 else Color("#8c603b")
+		caja(pieza, Vector3(ancho - 0.12, 0.075, 0.29), Vector3(0, 0.315, z), tono)
+	if colgante:
+		# Postes y cuerdas laterales, con ligera caída entre apoyos.
+		for x in [-1.42, 1.42]:
+			for z in [-2.42, 2.42]:
+				crear_rama_visual(pieza, Vector3(x, 0.28, z), Vector3(x, 1.38, z), 0.11, Color("#795237"))
+			for i in range(10):
+				var t0 = float(i) / 10.0
+				var t1 = float(i + 1) / 10.0
+				var z0 = lerpf(-2.42, 2.42, t0)
+				var z1 = lerpf(-2.42, 2.42, t1)
+				var y0 = 1.18 - 0.38 * sin(PI * t0)
+				var y1 = 1.18 - 0.38 * sin(PI * t1)
+				crear_rama_visual(pieza, Vector3(x, y0, z0), Vector3(x, y1, z1), 0.045, Color("#c7a574"))
+	else:
+		for x in [-1.42, 1.42]:
+			for z in [-2.35, 2.35]:
+				crear_rama_visual(pieza, Vector3(x, 0.26, z), Vector3(x, 0.92, z), 0.085, Color("#805535"))
+			crear_rama_visual(pieza, Vector3(x, 0.90, -2.35), Vector3(x, 0.90, 2.35), 0.065, Color("#94643e"))
+
+
 func colocar(nombre: String):
 	if inventario.get(nombre, 0) <= 0:
 		return
@@ -6466,15 +6589,20 @@ func colocar(nombre: String):
 
 	var pieza = StaticBody3D.new()
 	pieza.position = pos
+	pieza.rotation.y = atan2(-direccion.x, -direccion.z)
+	if nombre in ["Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
+		pieza.position.y = jugador.global_position.y - 0.9
 	add_child(pieza)
 
-	if nombre in ["Mesa de carpintería", "Yunque"]:
+	if nombre in ["Mesa de carpintería", "Mesa de construcción", "Yunque"]:
 		if en_cueva or esta_en_agua(pos):
 			pieza.queue_free()
 			mostrar_aviso("Las estaciones necesitan suelo firme y seco.")
 			return
 		if nombre == "Mesa de carpintería":
 			crear_modelo_mesa_carpinteria(pieza)
+		elif nombre == "Mesa de construcción":
+			crear_modelo_mesa_construccion_v103(pieza)
 		else:
 			crear_modelo_yunque(pieza)
 		inventario[nombre] -= 1
@@ -6494,6 +6622,14 @@ func colocar(nombre: String):
 		"Suelo":
 			caja(pieza, Vector3(3, 0.15, 3),
 				Vector3(0, 0.1, 0), Color("#94603b"), true)
+		"Escalera de madera":
+			crear_escalera_colocable_v103(pieza, false)
+		"Escalera de cuerda":
+			crear_escalera_colocable_v103(pieza, true)
+		"Puente de madera":
+			crear_puente_colocable_v103(pieza, false)
+		"Puente colgante":
+			crear_puente_colocable_v103(pieza, true)
 		"Fogata":
 			pieza.set_meta("fogata", true)
 			caja(pieza, Vector3(0.8, 0.2, 0.8),
@@ -7522,6 +7658,18 @@ func _physics_process(delta):
 		if barco_montado:
 			jugador.global_position.y = 0.95
 			jugador.velocity.y = 0.0
+		elif en_escalera_v103:
+			jugador.velocity.x = 0.0
+			jugador.velocity.z = 0.0
+			if Input.is_key_pressed(KEY_W):
+				jugador.velocity.y = 3.4
+			elif Input.is_key_pressed(KEY_S):
+				jugador.velocity.y = -3.4
+			elif Input.is_key_pressed(KEY_SPACE):
+				en_escalera_v103 = false
+				jugador.velocity.y = 4.5
+			else:
+				jugador.velocity.y = 0.0
 		elif nadando:
 			# La altura ya no queda fija: SPACE es necesario para volver a sacar la cabeza.
 			jugador.velocity.y = 0.0
@@ -8273,7 +8421,7 @@ func agregar_mamposteria_v63(padre: Node3D, piedra: Color, ancho: float, fondo: 
 
 
 # V69: modelos de naturaleza importados. Si faltan, se conserva la montana anterior.
-func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3, colision_real: bool = false, mantener_proporcion: bool = false, mostrar_dos_caras: bool = false, solo_colision_suelo_v101: bool = false) -> bool:
+func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3, colision_real: bool = false, mantener_proporcion: bool = false, mostrar_dos_caras: bool = false, solo_colision_suelo_v101: bool = false, incluir_puentes_v103: bool = false) -> bool:
 	var ruta = archivo
 	if not ruta.begins_with("res://"):
 		ruta = "res://assets/models/Naturaleza/" + ruta
@@ -8352,6 +8500,7 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 				if original is BaseMaterial3D:
 					var doble = original.duplicate() as BaseMaterial3D
 					doble.cull_mode = BaseMaterial3D.CULL_DISABLED
+					doble.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if doble.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED else doble.transparency
 					malla.set_surface_override_material(superficie, doble)
 
 	# Colisión de terreno. En V101 puede limitarse al nodo Ground para no
@@ -8366,13 +8515,15 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 			if solo_colision_suelo_v101:
 				var actual_suelo_v101: Node = malla
 				var es_suelo_v101 = false
+				var es_puente_v103 = false
 				while actual_suelo_v101 != null and actual_suelo_v101 != pivote:
 					var nombre_suelo_v101 = actual_suelo_v101.name.to_lower()
 					if "ground" in nombre_suelo_v101 or "terrain" in nombre_suelo_v101 or "suelo" in nombre_suelo_v101:
 						es_suelo_v101 = true
-						break
+					if incluir_puentes_v103 and ("rope_bridge" in nombre_suelo_v101 or "bridge" in nombre_suelo_v101 or "walkway" in nombre_suelo_v101 or "deck" in nombre_suelo_v101):
+						es_puente_v103 = true
 					actual_suelo_v101 = actual_suelo_v101.get_parent()
-				if not es_suelo_v101:
+				if not es_suelo_v101 and not es_puente_v103:
 					continue
 			var caras = malla.mesh.get_faces()
 			if caras.size() < 3:
