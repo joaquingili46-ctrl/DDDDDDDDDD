@@ -6849,6 +6849,9 @@ func actualizar_dragones(delta: float):
 		for dato in dragon.get_meta("vuelo_clip_v64", []):
 			var anim = dato[0] as AnimationPlayer
 			if is_instance_valid(anim) and anim.current_animation != str(dato[1]):
+				var clip_vuelo = anim.get_animation(str(dato[1]))
+				if clip_vuelo != null:
+					clip_vuelo.loop_mode = Animation.LOOP_LINEAR
 				anim.play(str(dato[1]), 0.3)
 		# Balanceo visual en los giros sin rotar la colisión ni el rumbo.
 		var visual = dragon.get_node_or_null("ModeloExternoV55") as Node3D
@@ -7100,6 +7103,15 @@ func _physics_process(delta):
 			var giro_der = Vector3(lerpf(respiracion * 0.01, -0.08 * paso, mezcla_movimiento_v47), -0.025 * balanceo_lateral, -0.02 * paso * mezcla_movimiento_v47) + rotacion_golpe
 			brazo_izq_ref.rotation = brazo_izq_ref.rotation.lerp(giro_izq, suavizado_v47)
 			brazo_der_ref.rotation = brazo_der_ref.rotation.lerp(giro_der, suavizado_v47)
+
+		# V65: manos fuera de pantalla en reposo; el puño sube al golpear.
+		if brazo_izq_ref != null and brazo_der_ref != null:
+			var solo_manos = equipado == "Manos"
+			brazo_izq_ref.visible = not solo_manos
+			brazo_der_ref.visible = not solo_manos or tiempo_golpe >= 0.0
+			if solo_manos:
+				brazo_der_ref.position.y -= 0.95 * (1.0 - balanceo_golpe)
+				brazo_der_ref.position.x += 0.12 * (1.0 - balanceo_golpe)
 
 		if mano_izq_ref != null and mano_der_ref != null:
 			var muneca_izq = Vector3(lerpf(respiracion * 0.015, 0.10 * paso, mezcla_movimiento_v47), 0.035 * cos(reloj_animacion) * mezcla_movimiento_v47, 0.075 * paso * mezcla_movimiento_v47)
