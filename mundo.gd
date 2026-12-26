@@ -167,6 +167,7 @@ var nivel_mina_actual = 0
 var estacion_fabricacion = ""
 var en_escalera_v103 = false
 var nadando = false
+var salto_agua_activo_v119 = false
 var tiempo_ahogo = 0.0
 var aviso_ahogo_mostrado = false
 var chaleco_salvavidas = false
@@ -467,7 +468,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 118 — FONDO FÍSICO Y FLOTACIÓN"
+			version.text = "VERSIÓN 119 — SALTO PARA SALIR DEL AGUA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -3546,6 +3547,11 @@ func restaurar_colision_terreno():
 func actualizar_estado_nado() -> bool:
 	if jugador == null:
 		return false
+	if salto_agua_activo_v119:
+		var superficie_salto_v119 = nivel_agua_en(jugador.global_position)
+		if jugador.global_position.y > superficie_salto_v119 - 0.24:
+			return false
+		salto_agua_activo_v119 = false
 	if barco_montado or dragon_montado or en_cueva:
 		if nadando:
 			nadando = false
@@ -8562,9 +8568,18 @@ func _physics_process(delta):
 				jugador.velocity.x = mov.x * 1.8
 				jugador.velocity.z = mov.z * 1.8
 		elif nadando:
-			# La altura ya no queda fija: SPACE es necesario para volver a sacar la cabeza.
-			jugador.velocity.y = 0.0
-			if cansancio <= 0.0 and not aviso_ahogo_mostrado:
+			# V119: un salto libera temporalmente el control de flotación para alcanzar la orilla.
+			if Input.is_key_just_pressed(KEY_SPACE):
+				nadando = false
+				salto_agua_activo_v119 = true
+				tiempo_ahogo = 0.0
+				reloj_danio_ahogo = 0.0
+				jugador.velocity.y = 5.2
+				restaurar_colision_terreno()
+				mostrar_aviso("¡Saltaste fuera del agua! Movete hacia la orilla.")
+			else:
+				jugador.velocity.y = 0.0
+			if cansancio <= 0.0 and nadando and not aviso_ahogo_mostrado:
 				mostrar_aviso("¡Te quedaste sin fuerzas! Te estás hundiendo; necesitás llegar a la orilla.")
 				aviso_ahogo_mostrado = true
 		elif dragon_montado and Input.is_key_pressed(KEY_SPACE) and energia > 0.0:
