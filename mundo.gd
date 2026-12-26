@@ -2326,8 +2326,9 @@ func _recopilar_modelos_montana_v78(ruta: String, archivos: Array[String]) -> vo
 # V96: encontrar modelos aunque el paquete tenga carpetas anidadas de forma distinta.
 var cache_modelos_montana_v96: Array[String] = []
 var modelos_montana_v96_busqueda_hecha: bool = false
-# V97: índice para alternar el aspecto de las montañas del mapa.
+# V97/V98: índice y registro para repartir modelos diferentes por el mapa.
 var contador_montanas_v97: int = 0
+var modelos_montana_usados_v98: Array[String] = []
 
 func modelos_montana_v75() -> Array[String]:
 	if not modelos_montana_v96_busqueda_hecha:
@@ -2434,6 +2435,10 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		"granite-cliff-overhang.glb"
 	]
 
+	# No repetir una variante hasta haber agotado la lista.
+	if modelos_montana_usados_v98.size() >= variantes_montana_v98.size():
+		modelos_montana_usados_v98.clear()
+
 	var indice_inicio = contador_montanas_v97 % variantes_montana_v98.size()
 	contador_montanas_v97 += 1
 
@@ -2447,6 +2452,8 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	for intento in range(variantes_montana_v98.size()):
 		var indice = (indice_inicio + intento) % variantes_montana_v98.size()
 		var nombre_candidato = variantes_montana_v98[indice]
+		if modelos_montana_usados_v98.has(nombre_candidato):
+			continue
 		var ruta_candidata = buscar_modelo_montana_v97(nombre_candidato)
 		if ruta_candidata == "" or not ResourceLoader.exists(ruta_candidata):
 			print("V98: modelo no disponible, se salta: ", nombre_candidato)
@@ -2475,6 +2482,7 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 			raiz = candidata
 			nombre_modelo = nombre_candidato
 			ruta_modelo = ruta_candidata
+			modelos_montana_usados_v98.append(nombre_candidato)
 			break
 
 		push_warning("V98: el modelo no produjo una malla válida; se prueba otro: " + nombre_candidato)
