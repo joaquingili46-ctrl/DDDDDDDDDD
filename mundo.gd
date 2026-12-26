@@ -2418,8 +2418,8 @@ func material_montana_v91() -> Material:
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	print("ECLIPSE MONTAÑAS V98: variedad ampliada")
-	print("V98: creando montaña en ", pos)
+	print("ECLIPSE MONTAÑAS V99: cara trasera natural")
+	print("V99: creando montaña en ", pos)
 
 	# Diez modelos descargados distintos: acantilados, basalto y formaciones rocosas.
 	# Se recorren en orden para que las seis montañas del mapa no repitan el mismo modelo.
@@ -3364,11 +3364,10 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		var angulo_roca = rng.randf_range(0.0, TAU)
 		var distancia_roca = rng.randf_range(22.0, 66.0)
 		crear_roca(Vector3(pos.x + cos(angulo_roca) * distancia_roca, 0.20, pos.z + sin(angulo_roca) * distancia_roca))
-	# Cobertura vegetal adicional sobre la superficie de esta isla.
-	crear_cobertura_bioma(pos, Vector2(148.0, 148.0), color, 990 + indice, 170)
-
 	crear_lago(pos + Vector3(18, 0.20, -18), Vector2(10, 7))
 	crear_cueva(pos + Vector3(-30, 0.20, 28), nombre + " - Cueva")
+	# Cobertura vegetal adicional sobre la superficie seca de esta isla.
+	crear_cobertura_bioma(pos, Vector2(148.0, 148.0), color, 990 + indice, 170)
 	if indice == 1 or indice == 3:
 		crear_recurso_especial(pos + Vector3(35, 0.20, 30), "Cristal dracónico", Color("#a77be8"))
 
@@ -8028,7 +8027,8 @@ func crear_colina_v39(pos: Vector3, radio: float, alto: float, con_cascada: bool
 		var z = sin(angulo) * r
 		if con_cascada and z > 0.0 and absf(x) < 5.0:
 			x += 7.0
-		var y = alto * pow(maxf(0.0, 1.0 - (Vector2(x, z).length() / radio) ** 2.0), 2.0) + 0.04
+		var distancia_relativa = Vector2(x, z).length() / radio
+		var y = alto * pow(maxf(0.0, 1.0 - pow(distancia_relativa, 2.0)), 2.0) + 0.04
 		troncos.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 1.3, z)))
 		copas.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y + 3.1, z)))
 	var vt = MultiMeshInstance3D.new()
