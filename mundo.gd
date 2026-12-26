@@ -2365,61 +2365,72 @@ func material_montana_v76() -> Material:
 	return material_montana_cache_v76
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	# V83: conserva los materiales PBR originales del GLB.
-	# No aplicar material_override ni proyección triplanar: el modelo ya trae
-	# sus superficies UV, roca, hierba y mapas normales preparados.
-	var carpeta = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/"
-	var ruta = carpeta + "granite-cliff-end-slope.glb"
-	if not ResourceLoader.exists(ruta):
-		push_warning("Falta modelo de montana: " + ruta)
+	# V84: recuperar el acantilado del pack con sus materiales originales.
+	# No se aplica material_override ni se dibuja una segunda montaña procedural.
+	var ruta_modelo = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff.glb"
+	if not ResourceLoader.exists(ruta_modelo):
+		push_warning("No se encontro el modelo original de montana: " + ruta_modelo)
 		return
-	var escena = load(ruta) as PackedScene
+	var escena = load(ruta_modelo) as PackedScene
 	if escena == null:
-		push_warning("No se pudo cargar: " + ruta)
+		push_warning("No se pudo importar el modelo original: " + ruta_modelo)
 		return
 	var modelo = escena.instantiate() as Node3D
 	if modelo == null:
 		return
 
 	var raiz = StaticBody3D.new()
-	raiz.name = "Montana_Granito_V83"
+	raiz.name = "Montana_Texturizada_V84"
 	raiz.position = pos
 	raiz.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
+	raiz.collision_layer = 1
+	raiz.collision_mask = 1
 	raiz.set_meta("ef_no_desactivar_colision", true)
 	add_child(raiz)
+	raiz.force_update_transform()
 
 	var pivote = Node3D.new()
 	raiz.add_child(pivote)
 	pivote.add_child(modelo)
+	pivote.force_update_transform()
+	modelo.force_update_transform()
 
-	var mallas = modelo.find_children("*", "MeshInstance3D", true, false)
+	var mallas: Array[Node] = modelo.find_children("*", "MeshInstance3D", true, false)
 	if modelo is MeshInstance3D:
 		mallas.append(modelo)
 
 	var caja = AABB()
-	var hay_caja = false
+	var tiene_caja = false
 	for nodo in mallas:
 		var malla = nodo as MeshInstance3D
 		if malla == null or malla.mesh == null:
 			continue
-		var local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
-		caja = caja.merge(local) if hay_caja else local
-		hay_caja = true
+		var caja_local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
+		if tiene_caja:
+			caja = caja.merge(caja_local)
+		else:
+			caja = caja_local
+			tiene_caja = true
 
-	if not hay_caja or caja.size.y < 0.001:
+	if not tiene_caja or caja.size.y <= 0.001:
 		raiz.queue_free()
+		push_warning("El modelo de montana no contiene una malla valida.")
 		return
 
-	# Escala uniforme para mantener las proporciones y el UV original del modelo.
-	var escala = (alto * 1.95) / caja.size.y
-	pivote.scale = Vector3.ONE * escala
+	# Escala uniforme: respeta la forma y el mapeado UV original del modelo.
+	var escala_uniforme = (alto * 1.95) / caja.size.y
+	pivote.scale = Vector3.ONE * escala_uniforme
 	pivote.position = Vector3(
-		-caja.get_center().x * escala,
-		-0.8 - caja.position.y * escala,
-		-caja.get_center().z * escala
+		-caja.get_center().x * escala_uniforme,
+		-0.8 - caja.position.y * escala_uniforme,
+		-caja.get_center().z * escala_uniforme
 	)
+	pivote.force_update_transform()
+	modelo.force_update_transform()
+	raiz.force_update_transform()
 
-	# Colisión basada en la geometría real, con la misma transformación visual.
+	# Colision triangular de cada superficie, calculada despues de aplicar la escala.
+	var colisiones_creadas = 0
 	for nodo in mallas:
 		var malla = nodo as MeshInstance3D
 		if malla == null or malla.mesh == null:
@@ -2428,18 +2439,26 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 		if caras.size() < 3:
 			continue
 		var vertices = PackedVector3Array()
-		var transformacion = raiz.global_transform.affine_inverse() * malla.global_transform
+		var transformacion: Transform3D = raiz.global_transform.affine_inverse() * malla.global_transform
 		for vertice in caras:
 			vertices.append(transformacion * vertice)
 		var forma = ConcavePolygonShape3D.new()
 		forma.set_faces(vertices)
 		forma.backface_collision = true
 		var colision = CollisionShape3D.new()
+		colision.name = "Colision_Montana_%d" % colisiones_creadas
 		colision.shape = forma
 		raiz.add_child(colision)
+		colisiones_creadas += 1
+
+	if colisiones_creadas == 0:
+		raiz.queue_free()
+		push_warning("No se pudieron generar colisiones para la montana.")
+		return
 
 	objetos_mapa.append(pos)
 	registrar_culling_visual(raiz, 300.0)
+
 
 func crear_pico_montana_v53(padre: Node3D, centro: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
@@ -4677,8 +4696,8 @@ func actualizar_objetivo_hud():
 
 func crear_jugador():
 	jugador = CharacterBody3D.new()
-	jugador.floor_max_angle = deg_to_rad(48.0)
-	jugador.floor_snap_length = 0.35
+	jugador.floor_max_angle = deg_to_rad(58.0)
+	jugador.floor_snap_length = 0.65
 	jugador.position = Vector3(0, 2, 0)
 	add_child(jugador)
 
