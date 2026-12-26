@@ -1275,7 +1275,7 @@ void fragment() {
 			vec2 relativo = (posicion_mundo_v106.xz - area_lago.xy) / max(area_lago.zw, vec2(0.001));
 			float angulo_lago = atan(relativo.y, relativo.x);
 			float fase_lago = mod(abs(area_lago.x * 0.17 + area_lago.y * 0.11) + 12.0, 6.2831853);
-			float borde_lago = 1.0 + 0.105 * sin(angulo_lago * 2.0 + fase_lago) + 0.060 * cos(angulo_lago * 3.0 - fase_lago * 0.8) + 0.034 * sin(angulo_lago * 5.0 + fase_lago * 1.4) + 0.018 * cos(angulo_lago * 9.0 - fase_lago * 0.6);
+			float borde_lago = 1.0 + 0.155 * sin(angulo_lago * 2.0 + fase_lago) + 0.095 * cos(angulo_lago * 3.0 - fase_lago * 0.8) + 0.060 * sin(angulo_lago * 5.0 + fase_lago * 1.4) + 0.032 * cos(angulo_lago * 8.0 - fase_lago * 0.6) + 0.018 * sin(angulo_lago * 13.0 + fase_lago * 0.35);
 			if (length(relativo) < borde_lago) {
 				discard;
 			}
@@ -2086,7 +2086,7 @@ void fragment() {
 			vec2 relativo = (posicion_bioma.xz - area_lago.xy) / max(area_lago.zw, vec2(0.001));
 			float angulo_lago = atan(relativo.y, relativo.x);
 			float fase_lago = mod(abs(area_lago.x * 0.17 + area_lago.y * 0.11) + 12.0, 6.2831853);
-			float borde_lago = 1.0 + 0.105 * sin(angulo_lago * 2.0 + fase_lago) + 0.060 * cos(angulo_lago * 3.0 - fase_lago * 0.8) + 0.034 * sin(angulo_lago * 5.0 + fase_lago * 1.4) + 0.018 * cos(angulo_lago * 9.0 - fase_lago * 0.6);
+			float borde_lago = 1.0 + 0.155 * sin(angulo_lago * 2.0 + fase_lago) + 0.095 * cos(angulo_lago * 3.0 - fase_lago * 0.8) + 0.060 * sin(angulo_lago * 5.0 + fase_lago * 1.4) + 0.032 * cos(angulo_lago * 8.0 - fase_lago * 0.6) + 0.018 * sin(angulo_lago * 13.0 + fase_lago * 0.35);
 			if (length(relativo) < borde_lago) {
 				discard;
 			}
