@@ -2318,7 +2318,7 @@ func _recopilar_modelos_montana_v78(ruta: String, archivos: Array[String]) -> vo
 				_recopilar_modelos_montana_v78(ruta.path_join(nombre), archivos)
 			else:
 				var minus = nombre.to_lower()
-				if (minus.ends_with(".glb") or minus.ends_with(".gltf")) and ("rock" in minus or "cliff" in minus or "mountain" in minus or "stone" in minus or "roca" in minus or "montana" in minus):
+				if (minus.ends_with(".glb") or minus.ends_with(".gltf")) and not ("ledge" in minus) and ("rock" in minus or "cliff" in minus or "mountain" in minus or "stone" in minus or "roca" in minus or "montana" in minus):
 					archivos.append(ruta.path_join(nombre))
 		nombre = carpeta.get_next()
 	carpeta.list_dir_end()
@@ -2365,10 +2365,9 @@ func material_montana_v76() -> Material:
 	return material_montana_cache_v76
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
-	# V85: recuperar el relieve texturizado del pack, con borde radial irregular.
-	# La superficie y su colision se generan desde la misma malla.
+	# V87: conservar las piezas GLB sin deformarlas ni ocultar sus caras.
 	var montana = StaticBody3D.new()
-	montana.name = "Montana_Texturizada_V85"
+	montana.name = "Montana_GLB_V87"
 	montana.position = pos
 	montana.rotation.y = fposmod(absf(pos.x * 0.013 + pos.z * 0.009), TAU)
 	montana.collision_layer = 1
@@ -2376,6 +2375,7 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	montana.set_meta("ef_no_desactivar_colision", true)
 	add_child(montana)
 
+	# Esta malla queda solo como soporte de colision y no se dibuja.
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
@@ -2391,7 +2391,6 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 			var angulo_b = TAU * float(segmento + 1) / float(segmentos)
 			var borde_a = 1.0 + 0.09 * sin(angulo_a * 3.0 + fase) + 0.045 * cos(angulo_a * 5.0 - fase)
 			var borde_b = 1.0 + 0.09 * sin(angulo_b * 3.0 + fase) + 0.045 * cos(angulo_b * 5.0 - fase)
-
 			var x00 = cos(angulo_a) * ancho * 1.45 * radio_interior * borde_a
 			var z00 = sin(angulo_a) * ancho * 1.35 * radio_interior * borde_a
 			var x01 = cos(angulo_b) * ancho * 1.45 * radio_interior * borde_b
@@ -2400,13 +2399,10 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 			var z10 = sin(angulo_a) * ancho * 1.35 * radio_exterior * borde_a
 			var x11 = cos(angulo_b) * ancho * 1.45 * radio_exterior * borde_b
 			var z11 = sin(angulo_b) * ancho * 1.35 * radio_exterior * borde_b
-
 			var p00 = Vector3(x00, altura_montana_v73(x00, z00, ancho, alto, fase), z00)
 			var p01 = Vector3(x01, altura_montana_v73(x01, z01, ancho, alto, fase), z01)
 			var p10 = Vector3(x10, altura_montana_v73(x10, z10, ancho, alto, fase), z10)
 			var p11 = Vector3(x11, altura_montana_v73(x11, z11, ancho, alto, fase), z11)
-
-			# Orden de vertices hacia arriba para que las normales queden correctas.
 			st.add_vertex(p00)
 			st.add_vertex(p01)
 			st.add_vertex(p11)
@@ -2416,28 +2412,50 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 
 	st.generate_normals()
 	var malla = st.commit()
-	if malla == null:
-		push_warning("No se pudo generar la superficie de la montana.")
-		return
+	if malla != null:
+		var visual = MeshInstance3D.new()
+		visual.mesh = malla
+		visual.visible = false
+		montana.add_child(visual)
+		var col = CollisionShape3D.new()
+		var forma = malla.create_trimesh_shape()
+		if forma != null:
+			if forma is ConcavePolygonShape3D:
+				forma.backface_collision = true
+			col.shape = forma
+			montana.add_child(col)
 
-	var visual = MeshInstance3D.new()
-	visual.mesh = malla
-	visual.material_override = material_montana_v76()
-	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	montana.add_child(visual)
+	# Usar piezas del pack; se excluyen modelos que son solo bordes/aleros.
+	var modelos = modelos_montana_v75()
+	var modelos_validos: Array[String] = []
+	for archivo in modelos:
+		if not ("ledge" in archivo.to_lower()):
+			modelos_validos.append(archivo)
 
-	var col = CollisionShape3D.new()
-	var forma = malla.create_trimesh_shape()
-	if forma != null:
-		if forma is ConcavePolygonShape3D:
-			forma.backface_collision = true
-		col.shape = forma
-		montana.add_child(col)
+	if modelos_validos.is_empty():
+		push_warning("No se encontraron modelos GLB de roca/acantilado para las montanas.")
 	else:
-		# No borrar la montaña visual si la colision falla; dejar aviso para corregirla.
-		push_warning("La montana se ve, pero Godot no pudo crear su colision.")
+		var rng = RandomNumberGenerator.new()
+		rng.seed = int(absf(pos.x * 173.0 + pos.z * 97.0)) + 87
+		var inicio = rng.randi_range(0, modelos_validos.size() - 1)
+		# Piezas mas cercanas y parcialmente solapadas para formar una silueta continua.
+		for i in range(12):
+			var angulo = TAU * float(i) / 12.0 + rng.randf_range(-0.08, 0.08)
+			var distancia = rng.randf_range(0.62, 0.84)
+			var x = cos(angulo) * ancho * distancia
+			var z = sin(angulo) * ancho * distancia
+			var y = altura_montana_v73(x, z, ancho, alto, fase)
+			var soporte = Node3D.new()
+			montana.add_child(soporte)
+			soporte.position = Vector3(x, y - alto * 0.28, z)
+			soporte.rotation.y = rng.randf_range(0.0, TAU)
+			var cuerpo = StaticBody3D.new()
+			cuerpo.set_meta("ef_no_desactivar_colision", true)
+			soporte.add_child(cuerpo)
+			var archivo = modelos_validos[(inicio + i) % modelos_validos.size()]
+			var medida = Vector3(ancho * 0.58, alto * 0.44, ancho * 0.54)
+			colocar_modelo_natural_v69(cuerpo, archivo, Vector3.ZERO, medida, true, true, true)
 
-	# V86: no agregar rocas GLB encima del relieve principal; evita la doble montaña.
 	objetos_mapa.append(pos)
 	registrar_culling_visual(montana, 300.0)
 
@@ -8040,7 +8058,7 @@ func agregar_mamposteria_v63(padre: Node3D, piedra: Color, ancho: float, fondo: 
 
 
 # V69: modelos de naturaleza importados. Si faltan, se conserva la montana anterior.
-func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3, colision_real: bool = false) -> bool:
+func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3, colision_real: bool = false, mantener_proporcion: bool = false, mostrar_dos_caras: bool = false) -> bool:
 	var ruta = archivo
 	if not ruta.begins_with("res://"):
 		ruta = "res://assets/models/Naturaleza/" + ruta
@@ -8073,9 +8091,34 @@ func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3,
 	if not tiene_caja or caja.size.x < 0.001 or caja.size.y < 0.001 or caja.size.z < 0.001:
 		pivote.queue_free()
 		return false
-	var escala = Vector3(tamano.x / caja.size.x, tamano.y / caja.size.y, tamano.z / caja.size.z)
+
+	var escala: Vector3
+	if mantener_proporcion:
+		# Una sola escala en los tres ejes: conserva la forma original del GLB.
+		var escala_x = tamano.x / caja.size.x
+		var escala_y = tamano.y / caja.size.y
+		var escala_z = tamano.z / caja.size.z
+		var escala_uniforme = minf(escala_x, minf(escala_y, escala_z))
+		escala = Vector3.ONE * escala_uniforme
+	else:
+		escala = Vector3(tamano.x / caja.size.x, tamano.y / caja.size.y, tamano.z / caja.size.z)
+
 	pivote.scale = escala
 	pivote.position = centro - Vector3(caja.get_center().x * escala.x, caja.position.y * escala.y, caja.get_center().z * escala.z)
+
+	# Algunas rocas tienen caras de una sola orientacion; duplicar material sin perder texturas.
+	if mostrar_dos_caras:
+		for nodo in mallas:
+			var malla = nodo as MeshInstance3D
+			if malla == null or malla.mesh == null:
+				continue
+			for superficie in range(malla.mesh.get_surface_count()):
+				var original = malla.get_active_material(superficie)
+				if original is BaseMaterial3D:
+					var doble = original.duplicate() as BaseMaterial3D
+					doble.cull_mode = BaseMaterial3D.CULL_DISABLED
+					malla.set_surface_override_material(superficie, doble)
+
 	# Colision sobre la geometria real, no una caja que tapa las rampas.
 	if colision_real:
 		var inversa: Transform3D = padre.global_transform.affine_inverse()
