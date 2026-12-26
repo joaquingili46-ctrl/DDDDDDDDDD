@@ -2296,6 +2296,8 @@ func desmontar_dragon():
 
 
 func crear_montana(pos: Vector3, ancho: float, alto: float):
+	if crear_montana_natural_v69(pos, ancho, alto):
+		return
 	var montana = StaticBody3D.new()
 	montana.position = pos
 	montana.set_meta("ef_no_desactivar_colision", true)
@@ -7952,3 +7954,69 @@ func agregar_mamposteria_v63(padre: Node3D, piedra: Color, ancho: float, fondo: 
 	visual.material_override = material
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	padre.add_child(visual)
+
+
+# V69: modelos de naturaleza importados. Si faltan, se conserva la montana anterior.
+func colocar_modelo_natural_v69(padre: Node3D, archivo: String, centro: Vector3, tamano: Vector3) -> bool:
+	var ruta = "res://assets/models/Naturaleza/" + archivo
+	if not ResourceLoader.exists(ruta):
+		return false
+	var escena = load(ruta) as PackedScene
+	if escena == null:
+		return false
+	var modelo = escena.instantiate() as Node3D
+	if modelo == null:
+		return false
+	var pivote = Node3D.new()
+	padre.add_child(pivote)
+	pivote.add_child(modelo)
+	var mallas = modelo.find_children("*", "MeshInstance3D", true, false)
+	if modelo is MeshInstance3D:
+		mallas.append(modelo)
+	var caja = AABB()
+	var tiene_caja = false
+	for nodo in mallas:
+		var malla = nodo as MeshInstance3D
+		if malla == null or malla.mesh == null:
+			continue
+		var caja_local: AABB = (pivote.global_transform.affine_inverse() * malla.global_transform) * malla.get_aabb()
+		if tiene_caja:
+			caja = caja.merge(caja_local)
+		else:
+			caja = caja_local
+			tiene_caja = true
+	if not tiene_caja or caja.size.x < 0.001 or caja.size.y < 0.001 or caja.size.z < 0.001:
+		pivote.queue_free()
+		return false
+	var escala = Vector3(tamano.x / caja.size.x, tamano.y / caja.size.y, tamano.z / caja.size.z)
+	pivote.scale = escala
+	pivote.position = centro - Vector3(caja.get_center().x * escala.x, caja.position.y * escala.y, caja.get_center().z * escala.z)
+	return true
+
+func crear_montana_natural_v69(pos: Vector3, ancho: float, alto: float) -> bool:
+	var raiz = StaticBody3D.new()
+	raiz.position = pos
+	raiz.set_meta("ef_no_desactivar_colision", true)
+	add_child(raiz)
+	var archivo = "Rock_Cliff_Chunk_01.glb"
+	if pos.x < 0:
+		archivo = "Rock_Formation_Balanced_01.glb"
+	if not colocar_modelo_natural_v69(raiz, archivo, Vector3(0, -0.8, 0), Vector3(ancho * 2.0, alto * 1.95, ancho * 1.8)):
+		raiz.queue_free()
+		return false
+	# Volumen aproximado para que el jugador no atraviese el centro.
+	var col = CollisionShape3D.new()
+	var forma = SphereShape3D.new()
+	forma.radius = 1.0
+	col.shape = forma
+	col.position = Vector3(0, alto * 0.68, 0)
+	col.scale = Vector3(ancho * 0.82, alto * 1.15, ancho * 0.72)
+	raiz.add_child(col)
+	# Piezas de acantilado alrededor de la base.
+	for i in range(3):
+		var angulo = TAU * float(i) / 3.0 + 0.4
+		var base = Vector3(cos(angulo) * ancho * 0.62, -0.7, sin(angulo) * ancho * 0.62)
+		colocar_modelo_natural_v69(raiz, "granite-cliff-ledge.glb", base, Vector3(ancho * 0.72, alto * 0.65, ancho * 0.62))
+	objetos_mapa.append(pos)
+	registrar_culling_visual(raiz, 300.0)
+	return true
