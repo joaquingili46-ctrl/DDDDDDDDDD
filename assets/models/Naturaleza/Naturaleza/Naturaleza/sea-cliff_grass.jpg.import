@@ -14,7 +14,7 @@ generator_parameters={
 
 [deps]
 
-source_file="res://assets/models/Naturaleza/sea-cliff_grass.jpg"
+source_file="res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff_grass.jpg"
 dest_files=["res://.godot/imported/sea-cliff_grass.jpg-bd37d8d876f233b59c6950db6b1e38ef.s3tc.ctex"]
 
 [params]
