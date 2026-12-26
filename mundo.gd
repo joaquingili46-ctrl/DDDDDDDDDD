@@ -2469,7 +2469,6 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	objetos_mapa.append(pos)
 	# No ocultar montañas por distancia.
 	print("Montaña V97 cargada: ", nombre_modelo, " en ", pos, " tamaño ", tamano)
-	print("Montaña V97 cargada: ", nombre_modelo, " en ", pos, " tamaño ", tamano)
 
 
 
