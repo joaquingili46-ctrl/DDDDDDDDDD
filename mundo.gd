@@ -720,6 +720,28 @@ func aplicar_calidad_grafica():
 	
 	# Los nodos visuales creados más tarde leen calidad_grafica al construirse.
 	_aplicar_sombras_recursivo(self)
+	actualizar_detalle_materiales_terreno_v125()
+
+
+func actualizar_detalle_materiales_terreno_v125():
+	# En calidad baja se mantiene el color del pasto, pero se omiten mapas
+	# normales, AO y rugosidad para aliviar la GPU.
+	for clave_material in materiales_terreno_cache_v106.keys():
+		var material_terreno = materiales_terreno_cache_v106[clave_material]
+		if not (material_terreno is ShaderMaterial):
+			continue
+		var shader_terreno = (material_terreno as ShaderMaterial).shader
+		if shader_terreno == null or shader_terreno.code.find("tiene_cesped_normal") < 0:
+			continue
+		var material_shader = material_terreno as ShaderMaterial
+		var permitir_normales = calidad_grafica >= 1
+		var permitir_mapas_secundarios = calidad_grafica >= 2
+		material_shader.set_shader_parameter("tiene_cesped_normal", permitir_normales and material_shader.get_shader_parameter("cesped_normal") != null)
+		material_shader.set_shader_parameter("tiene_tierra_normal", permitir_normales and material_shader.get_shader_parameter("tierra_normal") != null)
+		material_shader.set_shader_parameter("tiene_cesped_roughness", permitir_mapas_secundarios and material_shader.get_shader_parameter("cesped_roughness") != null)
+		material_shader.set_shader_parameter("tiene_tierra_roughness", permitir_mapas_secundarios and material_shader.get_shader_parameter("tierra_roughness") != null)
+		material_shader.set_shader_parameter("tiene_cesped_ao", permitir_mapas_secundarios and material_shader.get_shader_parameter("cesped_ao") != null)
+		material_shader.set_shader_parameter("tiene_tierra_ao", permitir_mapas_secundarios and material_shader.get_shader_parameter("tierra_ao") != null)
 
 
 func _aplicar_sombras_recursivo(nodo: Node):
