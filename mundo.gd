@@ -388,7 +388,7 @@ func crear_menu_principal():
 	capa_menu_principal.add_child(raiz_menu_principal)
 
 	var fondo = ColorRect.new()
-	fondo.color = Color(0.018, 0.035, 0.045, 0.94)
+	fondo.color = Color(0.012, 0.018, 0.025, 0.62)
 	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	raiz_menu_principal.add_child(fondo)
@@ -429,6 +429,15 @@ func crear_menu_principal():
 	contenido_menu_principal.add_theme_constant_override("separation", 12)
 	tarjeta_menu_principal.add_child(contenido_menu_principal)
 	mostrar_pagina_menu("inicio")
+	_preparar_visual_menu_v139(false)
+
+
+func _preparar_visual_menu_v139(visible_en_juego: bool):
+	if interfaz != null:
+		interfaz.visible = visible_en_juego
+	for visual in [mano, brazo_izq_ref, brazo_der_ref, cuerpo_ref]:
+		if visual != null and is_instance_valid(visual):
+			visual.visible = visible_en_juego
 
 
 func limpiar_contenido_menu():
@@ -633,6 +642,7 @@ func mostrar_pagina_menu(pagina: String):
 func iniciar_juego():
 	juego_iniciado = true
 	juego_pausado = false
+	_preparar_visual_menu_v139(true)
 	if raiz_menu_principal != null:
 		raiz_menu_principal.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -710,6 +720,7 @@ func guardar_y_salir_v139():
 		if audio_musica_ambiente != null:
 			audio_musica_ambiente.stream_paused = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_preparar_visual_menu_v139(false)
 		mostrar_pagina_menu("inicio")
 
 
