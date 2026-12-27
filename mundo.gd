@@ -5292,12 +5292,14 @@ func desactivar_colisiones_castillo_procedural_v133(cuerpo: StaticBody3D):
 	# No toca el suelo, el cofre ni el guardián del castillo.
 	cuerpo.collision_layer = 0
 	cuerpo.collision_mask = 0
-	for forma in cuerpo.find_children("*", "CollisionShape3D", true, false):
-		(forma as CollisionShape3D).disabled = true
+	for nodo_forma in cuerpo.find_children("*", "CollisionShape3D", true, false):
+		var forma_colision = nodo_forma as CollisionShape3D
+		if forma_colision != null:
+			forma_colision.set_deferred("disabled", true)
 	print("ECLIPSE V133: colisiones antiguas desactivadas en ", cuerpo.name)
 
 
-func desactivar_visual_directo_castillo_v133(castillo: Node3D, murallas: StaticBody3D):
+func desactivar_visual_directo_castillo_v133(castillo: Node3D):
 	# Banderas y soportes procedurales sueltos de la fachada antigua.
 	for hijo in castillo.get_children():
 		if hijo is MeshInstance3D:
@@ -5316,7 +5318,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	if murallas_procedurales != null:
 		murallas_procedurales.visible = false
 		desactivar_colisiones_castillo_procedural_v133(murallas_procedurales)
-		desactivar_visual_directo_castillo_v133(castillo, murallas_procedurales)
+		desactivar_visual_directo_castillo_v133(castillo)
 	torre.visible = false
 	desactivar_colisiones_castillo_procedural_v133(torre)
 
