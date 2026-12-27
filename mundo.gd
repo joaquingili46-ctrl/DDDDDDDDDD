@@ -7798,20 +7798,40 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		for x in [-0.14, 0.14]:
 			esfera(animal, Vector3(x, 1.0, -0.42), Vector3(0.12, 0.48, 0.12), Color("#b88e8b"))
 	elif tipo == "Jabali":
-		# Cuerpo bajo y ancho, cabeza grande y hocico corto, con colmillos pequeños.
-		esfera(animal, Vector3(0, 0.68, 0.10), Vector3(0.86, 0.66, 1.18), color_cuerpo)
-		esfera(animal, Vector3(0, 0.80, -0.62), Vector3(0.55, 0.48, 0.62), color_cuerpo.lightened(0.08))
-		esfera(animal, Vector3(0, 0.63, -0.98), Vector3(0.42, 0.27, 0.34), Color("#74513c"))
-		esfera(animal, Vector3(0, 0.65, -1.15), Vector3(0.25, 0.17, 0.12), Color("#332620"))
+		# V122: jabalí reconocible, robusto y bajo, con hocico ancho, colmillos curvos y crin.
+		esfera(animal, Vector3(0, 0.76, 0.12), Vector3(0.82, 0.68, 1.22), Color("#51413a"))
+		esfera(animal, Vector3(0, 0.86, -0.62), Vector3(0.62, 0.58, 0.72), Color("#5b463b"))
+		esfera(animal, Vector3(0, 0.70, -1.08), Vector3(0.48, 0.34, 0.42), Color("#72503e"))
+		# Morro ancho y oscuro, con dos fosas nasales visibles.
+		esfera(animal, Vector3(0, 0.68, -1.39), Vector3(0.38, 0.24, 0.16), Color("#332923"))
 		for lado in [-1.0, 1.0]:
-			# Orejas cortas a los lados de la cabeza.
-			esfera(animal, Vector3(lado * 0.38, 1.05, -0.54), Vector3(0.17, 0.23, 0.12), color_cuerpo.darkened(0.05))
-			# Colmillos pequeños; evitan la apariencia de cuernos gigantes.
-			crear_rama_visual(animal, Vector3(lado * 0.30, 0.55, -0.89), Vector3(lado * 0.37, 0.70, -1.00), 0.028, Color("#e3d6b9"))
-		# Cerdas discretas, sin púas grandes en el lomo.
-		for i in range(5):
-			var z_cerdas_v108 = -0.28 + float(i) * 0.22
-			crear_cono_visual(animal, Vector3(0, 1.22, z_cerdas_v108), 0.045, 0.10, Color("#302521"))
+			esfera(animal, Vector3(lado * 0.19, 0.72, -1.515), Vector3(0.055, 0.045, 0.025), Color("#171311"))
+			# Orejas triangulares y ojos laterales.
+			crear_cono_visual(animal, Vector3(lado * 0.43, 1.28, -0.68), 0.17, 0.34, Color("#49372f"))
+			esfera(animal, Vector3(lado * 0.48, 0.99, -0.91), Vector3(0.075, 0.075, 0.06), Color("#171311"))
+			# Colmillos curvos que salen de ambos lados del hocico.
+			crear_rama_visual(animal, Vector3(lado * 0.34, 0.59, -1.17), Vector3(lado * 0.43, 0.83, -1.24), 0.065, Color("#e5d8bd"))
+			crear_rama_visual(animal, Vector3(lado * 0.43, 0.83, -1.24), Vector3(lado * 0.39, 0.91, -1.30), 0.045, Color("#e5d8bd"))
+		# Crin oscura corta a lo largo del lomo.
+		for i in range(7):
+			var z_crin_v122 = -0.48 + float(i) * 0.23
+			crear_cono_visual(animal, Vector3(0, 1.39, z_crin_v122), 0.075, 0.18, Color("#302521"))
+		# Cuatro patas articuladas: el controlador existente las anima al caminar.
+		var patas_jabali_v122: Array[Node3D] = []
+		for x_jabali in [-0.43, 0.43]:
+			for z_jabali in [-0.55, 0.58]:
+				var pata_jabali = Node3D.new()
+				pata_jabali.position = Vector3(x_jabali, 0.58, z_jabali)
+				animal.add_child(pata_jabali)
+				crear_cilindro_visual(pata_jabali, Vector3(0, -0.24, 0), 0.12, 0.14, 0.48, Color("#49372f"), 10)
+				esfera(pata_jabali, Vector3(0, -0.47, -0.025), Vector3(0.15, 0.11, 0.17), Color("#29221e"))
+				patas_jabali_v122.append(pata_jabali)
+		animal.set_meta("patas_v53", patas_jabali_v122)
+		var cola_jabali_v122 = Node3D.new()
+		cola_jabali_v122.position = Vector3(0, 0.93, 1.20)
+		animal.add_child(cola_jabali_v122)
+		crear_rama_visual(cola_jabali_v122, Vector3.ZERO, Vector3(0.02, 0.02, 0.30), 0.045, Color("#302521"))
+		animal.set_meta("cola_v53", cola_jabali_v122)
 	else:
 		var altura = 0.62
 		var largo = 0.95
@@ -7835,7 +7855,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 			esfera(animal, Vector3(x, altura_ojos, profundidad_ojos_v108), Vector3(0.065, 0.065, 0.06), Color("#171717"))
 
 	# Patas y cola con silueta más definida para las especies terrestres.
-	if tipo not in ["Cocodrilo", "Nutria", "Ave", "Buho", "Vaca"]:
+	if tipo not in ["Cocodrilo", "Nutria", "Ave", "Buho", "Vaca", "Jabali"]:
 		var color_patas = color_cuerpo.darkened(0.22)
 		var altura_pata = 0.40 if tipo != "Oso" else 0.48
 		for x_pata in [-0.22, 0.22]:
@@ -9357,16 +9377,7 @@ func crear_cascada_v39(padre: Node3D, radio: float, alto: float):
 
 # Selección de animaciones importadas. Los modelos sin clips conservan su movimiento anterior.
 func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
-	# La vaca conserva desactivados los clips por la prueba anterior.
-	if str(animal.get_meta("tipo_animal", "")) == "Vaca":
-		if not animal.has_meta("animacion_vaca_desactivada_v58"):
-			var pivote_vaca = animal.get_node_or_null("ModeloExternoV55")
-			if pivote_vaca != null:
-				for nodo_vaca in pivote_vaca.find_children("*", "AnimationPlayer", true, false):
-					(nodo_vaca as AnimationPlayer).stop()
-			animal.set_meta("animacion_vaca_desactivada_v58", true)
-		return
-
+	# V122: las vacas vuelven a usar los clips reales del modelo Cow.glb.
 	if not animal.has_meta("clips_fauna_v116"):
 		var datos_v116: Array = []
 		var pivote_v116 = animal.get_node_or_null("ModeloExternoV55")
