@@ -5071,14 +5071,18 @@ func aplicar_texturas_piedra_castillo_v127(castillo: Node3D, piedra: Color, pied
 
 
 # V128: busca los modelos descargados aunque Godot los haya importado en subcarpetas.
-func buscar_modelo_castillo_v128(nombre_archivo: String, carpeta: String = "res://assets/models") -> String:
+func buscar_modelo_castillo_v128(nombre_archivo: String) -> String:
 	var clave = nombre_archivo.to_lower()
 	if cache_rutas_modelos_castillo_v128.has(clave):
 		return str(cache_rutas_modelos_castillo_v128[clave])
+	var encontrada = buscar_modelo_castillo_en_carpeta_v128(clave, "res://assets/models")
+	cache_rutas_modelos_castillo_v128[clave] = encontrada
+	return encontrada
 
+
+func buscar_modelo_castillo_en_carpeta_v128(clave: String, carpeta: String) -> String:
 	var directorio = DirAccess.open(carpeta)
 	if directorio == null:
-		cache_rutas_modelos_castillo_v128[clave] = ""
 		return ""
 
 	directorio.list_dir_begin()
@@ -5091,20 +5095,16 @@ func buscar_modelo_castillo_v128(nombre_archivo: String, carpeta: String = "res:
 		if directorio.current_is_dir():
 			if nombre.begins_with("."):
 				continue
-			var ruta_subcarpeta = carpeta.path_join(nombre)
-			var encontrada = buscar_modelo_castillo_v128(nombre_archivo, ruta_subcarpeta)
+			var encontrada = buscar_modelo_castillo_en_carpeta_v128(clave, carpeta.path_join(nombre))
 			if not encontrada.is_empty():
 				directorio.list_dir_end()
-				cache_rutas_modelos_castillo_v128[clave] = encontrada
 				return encontrada
 		elif nombre.to_lower() == clave:
 			var encontrada = carpeta.path_join(nombre)
 			directorio.list_dir_end()
-			cache_rutas_modelos_castillo_v128[clave] = encontrada
 			return encontrada
 
 	directorio.list_dir_end()
-	cache_rutas_modelos_castillo_v128[clave] = ""
 	return ""
 
 
@@ -5165,11 +5165,12 @@ func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: Str
 
 	var factor = minf(tamano.x / limites.size.x, minf(tamano.y / limites.size.y, tamano.z / limites.size.z))
 	pivote.scale = Vector3.ONE * factor
-	pivote.position += Vector3(
+	var ajuste_local = Vector3(
 		-limites.get_center().x * factor,
 		-limites.position.y * factor,
 		-limites.get_center().z * factor
 	)
+	pivote.position += pivote.rotation * ajuste_local
 
 	for malla in mallas:
 		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -5185,7 +5186,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		return
 
 	var modelo_fortaleza = poner_modelo_castillo_v128(
-		castillo, "medieval_castle_fortress.glb", "Fortaleza_GL B_V128",
+		castillo, "medieval_castle_fortress.glb", "Fortaleza_GLB_V128",
 		Vector3(0, 0, -4), Vector3(24, 23, 23), 0.0
 	)
 	if modelo_fortaleza != null:
@@ -5193,7 +5194,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		torre.visible = false
 
 	var modelo_porton = poner_modelo_castillo_v128(
-		castillo, "medieval_castle_gate.glb", "Porton_GL B_V128",
+		castillo, "medieval_castle_gate.glb", "Porton_GLB_V128",
 		Vector3(0, 0, 28.0), Vector3(17, 12, 5), 0.0
 	)
 	if modelo_porton != null:
@@ -5202,15 +5203,15 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 				pieza_porton.visible = false
 
 	poner_modelo_castillo_v128(
-		castillo, "medieval_bell_tower.glb", "Torre_Campana_GL B_V128",
+		castillo, "medieval_bell_tower.glb", "Torre_Campana_GLB_V128",
 		Vector3(22, 0, -13), Vector3(9, 22, 9), 0.0
 	)
 	poner_modelo_castillo_v128(
-		castillo, "low_poly_dungeon_entrance.glb", "Entrada_Mazmorra_GL B_V128",
+		castillo, "low_poly_dungeon_entrance.glb", "Entrada_Mazmorra_GLB_V128",
 		Vector3(-22, 0, 12), Vector3(9, 7, 8), 0.0
 	)
 	poner_modelo_castillo_v128(
-		castillo, "low_poly_dungeon_room.glb", "Sala_Mazmorra_GL B_V128",
+		castillo, "low_poly_dungeon_room.glb", "Sala_Mazmorra_GLB_V128",
 		Vector3(-22, 0, -3), Vector3(14, 8, 13), PI
 	)
 
