@@ -472,7 +472,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 129 — MINAS CON ESCALERAS Y BOCAS ABIERTAS"
+			version.text = "VERSIÓN 130 — MODELOS GLB EN TODOS LOS CASTILLOS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -5259,8 +5259,8 @@ func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: Str
 # V128: modelos GLB en la fortaleza principal. Si falta un archivo se conserva
 # la construcción procedural de V127 como respaldo.
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int):
-	if indice != 0:
-		return
+	# V130: aplicar el mismo conjunto de cinco modelos GLB a CADA castillo.
+	# Actualmente el mapa crea la fortaleza continental (indice 0) y la remota (indice 3).
 
 	var modelo_fortaleza = poner_modelo_castillo_v128(
 		castillo, "medieval_castle_fortress.glb", "Fortaleza_GLB_V128",
@@ -5291,6 +5291,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		castillo, "low_poly_dungeon_room.glb", "Sala_Mazmorra_GLB_V128",
 		Vector3(-22, 0, -3), Vector3(14, 8, 13), PI
 	)
+	print("ECLIPSE V130: conjunto GLB aplicado al castillo indice = ", indice, " | nodo = ", castillo.name)
 
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
