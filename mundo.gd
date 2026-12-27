@@ -470,7 +470,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 126 — PRADERA TEXTURIZADA Y CASTILLOS MEJORADOS"
+			version.text = "VERSIÓN 127 — CASTILLOS CON PIEDRA TEXTURIZADA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -5000,6 +5000,74 @@ func crear_cabana(pos: Vector3, giro: float, indice: int):
 	cabana.add_child(cartel)
 
 
+# V127: materiales PBR de granito y arenisca para la mampostería de las fortalezas.
+func material_piedra_castillo_v127(color: Color, indice: int) -> StandardMaterial3D:
+	var clave = "piedra_castillo_v127_" + str(indice) + "_" + color.to_html(true)
+	if materiales_compartidos.has(clave):
+		return materiales_compartidos[clave] as StandardMaterial3D
+
+	var carpeta = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/"
+	var archivo_color = "sandstone-cliff-wall_sandstone.jpg" if indice == 2 else "granite-cliff-end-slope_granite.jpg"
+	var archivo_normal = "sandstone-cliff-wall_sandstone_normal.jpg" if indice == 2 else "granite-cliff-end-slope_granite_normal.jpg"
+	var ruta_color = carpeta + archivo_color
+	var ruta_normal = carpeta + archivo_normal
+	if not ResourceLoader.exists(ruta_color):
+		push_warning("V127: falta la textura de piedra del castillo: " + ruta_color)
+		return null
+
+	var material = StandardMaterial3D.new()
+	material.albedo_texture = load(ruta_color) as Texture2D
+	# El tinte conserva la paleta de cada fortaleza sin ocultar el dibujo de la roca.
+	material.albedo_color = color.lightened(0.62)
+	material.roughness = 0.96
+	material.metallic = 0.0
+	material.specular = 0.22
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3.ONE * 0.15
+	if ResourceLoader.exists(ruta_normal):
+		material.normal_texture = load(ruta_normal) as Texture2D
+		material.normal_enabled = material.normal_texture != null
+		material.normal_scale = 0.42
+	materiales_compartidos[clave] = material
+	return material
+
+
+# Reemplaza solo los tonos identificados como piedra. La madera, el hierro,
+# las ventanas, los cofres y las luces conservan sus materiales originales.
+func aplicar_texturas_piedra_castillo_v127(castillo: Node3D, piedra: Color, piedra_clara: Color, indice: int):
+	var tonos_piedra: Array[Color] = [
+		piedra,
+		piedra.darkened(0.08),
+		piedra.darkened(0.12),
+		piedra.darkened(0.20),
+		piedra_clara,
+		piedra_clara.darkened(0.05),
+		piedra_clara.darkened(0.06),
+		Color("#77736b") if indice != 2 else Color("#b19a72"),
+		Color("#45454b"),
+		Color("#3d4650"),
+		Color("#46505a")
+	]
+	var cambiadas = 0
+	for nodo in castillo.find_children("*", "MeshInstance3D", true, false):
+		var malla = nodo as MeshInstance3D
+		if malla == null:
+			continue
+		var material_original = malla.material_override as StandardMaterial3D
+		if material_original == null:
+			continue
+		for tono in tonos_piedra:
+			if material_original.albedo_color == tono:
+				var material_texturizado = material_piedra_castillo_v127(tono, indice)
+				if material_texturizado != null:
+					malla.material_override = material_texturizado
+					cambiadas += 1
+				break
+	print("ECLIPSE V127: piezas de piedra texturizadas = ", cambiadas, " | fortaleza = ", indice)
+
+
 func crear_castillo(pos: Vector3, giro: float, indice: int):
 	objetos_mapa.append(pos)
 	# Rectángulo seco que cubre la fortaleza, su patio y un margen alrededor.
@@ -5156,6 +5224,7 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 
 	# V63: mamposteria visual en lotes, sin agregar colisiones ni nodos por ladrillo.
 	agregar_mamposteria_v63(muro, piedra_castillo, ancho, fondo)
+	aplicar_texturas_piedra_castillo_v127(castillo, piedra_castillo, piedra_clara, indice)
 	crear_jefe(pos + Vector3(0, 1, -20), indice)
 
 
