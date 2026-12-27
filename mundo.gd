@@ -814,7 +814,8 @@ func guardar_partida_v139(slot: int) -> bool:
 		"recursos_vivos": _capturar_recursos_vivos_v139(),
 		"jefes_vivos": _capturar_jefes_vivos_v139(),
 		"cofres": _capturar_cofres_v139(),
-		"estructuras": _capturar_estructuras_v139()
+		"estructuras": _capturar_estructuras_v139(),
+		"dragones_domesticados": _capturar_dragones_domesticados_v139()
 	}
 	var archivo = FileAccess.open(_ruta_guardado_v139(slot), FileAccess.WRITE)
 	if archivo == null:
@@ -870,6 +871,7 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	_restaurar_jefes_vivos_v139(datos.get("jefes_vivos", []))
 	_restaurar_cofres_v139(datos.get("cofres", []))
 	_restaurar_estructuras_v139(datos.get("estructuras", []))
+	_restaurar_dragones_domesticados_v139(datos.get("dragones_domesticados", []))
 	if equipado == "Manos" or danos.has(equipado):
 		equipar(equipado)
 	actualizar_barra_rapida()
@@ -992,6 +994,37 @@ func _recorrer_restauracion_cofres_v139(nodo: Node, cofres: Dictionary):
 				hijo.set_meta("abierto", bool(registro.get("abierto", false)))
 				hijo.set_meta("botin", registro.get("botin", {}).duplicate(true))
 		_recorrer_restauracion_cofres_v139(hijo, cofres)
+
+
+
+func _capturar_dragones_domesticados_v139() -> Array:
+	var salida: Array = []
+	for dragon in dragones:
+		if is_instance_valid(dragon) and bool(dragon.get_meta("domesticado", false)):
+			salida.append({
+				"indice": int(dragon.get_meta("indice_dragon_v139", -1)),
+				"nombre": str(dragon.get_meta("nombre_dragon", "Dragón")),
+				"companero": dragon == dragon_companero
+			})
+	return salida
+
+
+func _restaurar_dragones_domesticados_v139(registros: Array):
+	dragon_companero = null
+	dragon_montado = false
+	var domesticados: Dictionary = {}
+	for registro in registros:
+		if registro is Dictionary:
+			domesticados[int(registro.get("indice", -1))] = registro
+	for dragon in dragones:
+		if not is_instance_valid(dragon):
+			continue
+		var indice = int(dragon.get_meta("indice_dragon_v139", -1))
+		if domesticados.has(indice):
+			var registro: Dictionary = domesticados[indice]
+			dragon.set_meta("domesticado", true)
+			if bool(registro.get("companero", false)):
+				dragon_companero = dragon
 
 
 func _capturar_estructuras_v139() -> Array:
@@ -2967,6 +3000,7 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 		col_modelo.shape = forma_modelo
 		col_modelo.position.y = 1.0
 		dragon.add_child(col_modelo)
+		dragon.set_meta("indice_dragon_v139", dragones.size())
 		dragones.append(dragon)
 		return
 
@@ -3123,6 +3157,7 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	col.shape = shape
 	col.position.y = 1.0
 	dragon.add_child(col)
+	dragon.set_meta("indice_dragon_v139", dragones.size())
 	dragones.append(dragon)
 
 
