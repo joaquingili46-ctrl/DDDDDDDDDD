@@ -468,7 +468,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 123 — JABALÍ CON MODELO 3D EXTERNO"
+			version.text = "VERSIÓN 124 — ANIMACIONES DE FAUNA ACTIVADAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -7525,6 +7525,33 @@ func colocar(nombre: String):
 
 
 
+# V124: búsqueda recursiva que también contempla un AnimationPlayer en la raíz del GLB.
+func recopilar_animadores_fauna_v123(raiz: Node, salida: Array[AnimationPlayer]) -> void:
+	if raiz is AnimationPlayer:
+		var reproductor_raiz = raiz as AnimationPlayer
+		if not salida.has(reproductor_raiz):
+			salida.append(reproductor_raiz)
+	for hijo in raiz.get_children():
+		recopilar_animadores_fauna_v123(hijo, salida)
+
+
+func activar_animacion_inicial_fauna_v123(raiz: Node) -> void:
+	var reproductores: Array[AnimationPlayer] = []
+	recopilar_animadores_fauna_v123(raiz, reproductores)
+	for reproductor in reproductores:
+		var reposo = ""
+		for clip in reproductor.get_animation_list():
+			var nombre = str(clip).to_lower()
+			if ("idle" in nombre or "rest" in nombre or "reposo" in nombre) and not ("hitreact" in nombre or "headlow" in nombre):
+				if reposo == "" or nombre == "idle" or nombre.ends_with("|idle"):
+					reposo = str(clip)
+		if reposo != "":
+			var animacion = reproductor.get_animation(reposo)
+			if animacion != null:
+				animacion.loop_mode = Animation.LOOP_LINEAR
+			reproductor.play(reposo)
+
+
 # V55: modelos externos. Si falta un archivo o no es válido, se conserva el modelo anterior.
 func poner_modelo_v55(padre: Node3D, archivo: String, tamano: Vector3) -> bool:
 	var ruta = "res://assets/models/" + archivo
@@ -7567,26 +7594,9 @@ func poner_modelo_v55(padre: Node3D, archivo: String, tamano: Vector3) -> bool:
 	var factor = minf(tamano.y / limites.size.y, minf(tamano.x / maxf(limites.size.x, 0.001), tamano.z / limites.size.z))
 	pivote.scale = Vector3.ONE * factor
 	pivote.position = Vector3(-limites.get_center().x * factor, -limites.position.y * factor, -limites.get_center().z * factor)
-	# La vaca queda fuera del auto-play: primero aislamos si un clip importado
-	# está sobrescribiendo el giro del nodo raíz durante la huida.
-	if archivo != "Cow.glb":
-		for nodo in modelo.find_children("*", "AnimationPlayer", true, false):
-			var anim = nodo as AnimationPlayer
-			var lista = anim.get_animation_list()
-			var animacion_elegida = ""
-			# Primero intenta una animación de reposo; si no existe, usa la primera animación válida.
-			for nombre_anim in lista:
-				var nombre_bajo = nombre_anim.to_lower()
-				if "idle" in nombre_bajo or "reposo" in nombre_bajo:
-					animacion_elegida = nombre_anim
-					break
-			if animacion_elegida == "":
-				for nombre_anim in lista:
-					if nombre_anim.to_lower() != "reset":
-						animacion_elegida = nombre_anim
-						break
-			if animacion_elegida != "":
-				anim.play(animacion_elegida)
+	# V124: todos los modelos de fauna arrancan con reposo; el controlador
+	# cambia luego a caminar o correr según la velocidad de cada animal.
+	activar_animacion_inicial_fauna_v123(modelo)
 	return true
 
 
@@ -7916,6 +7926,8 @@ func crear_lobo_modelo_externo_v54(animal: CharacterBody3D) -> bool:
 	pivote_modelo.rotation.y = PI
 	animal.add_child(pivote_modelo)
 	pivote_modelo.add_child(instancia_modelo)
+	# V124: el lobo usa la misma activación inicial que el resto de la fauna GLB.
+	activar_animacion_inicial_fauna_v123(pivote_modelo)
 
 	# El lobo conserva su IA y una colisión aproximada que cubre el cuerpo.
 	animal.set_meta("modelo_externo_v54", pivote_modelo)
@@ -9378,52 +9390,51 @@ func crear_cascada_v39(padre: Node3D, radio: float, alto: float):
 	espuma.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	padre.add_child(espuma)
 
-# Selección de animaciones importadas. Los modelos sin clips conservan su movimiento anterior.
+# V124: controlador común de animaciones reales para toda la fauna GLB.
 func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
-	# V122: las vacas vuelven a usar los clips reales del modelo Cow.glb.
-	if not animal.has_meta("clips_fauna_v116"):
-		var datos_v116: Array = []
-		var pivote_v116 = animal.get_node_or_null("ModeloExternoV55")
-		if pivote_v116 == null:
-			pivote_v116 = animal.get_node_or_null("Lobo_GLb_Externo")
-		if pivote_v116 != null:
-			var reproductores_v116 = pivote_v116.find_children("*", "AnimationPlayer", true, false)
-			for nodo_v116 in reproductores_v116:
-				var reproductor_v116 = nodo_v116 as AnimationPlayer
-				var reposo_v116 = ""
-				var caminar_v116 = ""
-				var correr_v116 = ""
-				for clip_v116 in reproductor_v116.get_animation_list():
-					var nombre_v116 = str(clip_v116).to_lower()
-					if ("idle" in nombre_v116 or "rest" in nombre_v116) and not ("hitreact" in nombre_v116 or "headlow" in nombre_v116):
-						if reposo_v116 == "" or nombre_v116 == "idle" or nombre_v116.ends_with("|idle"):
-							reposo_v116 = str(clip_v116)
-					if "gallop" in nombre_v116 or "run" in nombre_v116 or "sprint" in nombre_v116:
-						if correr_v116 == "":
-							correr_v116 = str(clip_v116)
-					if "walk" in nombre_v116 or "trot" in nombre_v116:
-						if caminar_v116 == "":
-							caminar_v116 = str(clip_v116)
-				datos_v116.append([reproductor_v116, reposo_v116, caminar_v116, correr_v116])
-		animal.set_meta("clips_fauna_v116", datos_v116)
+	if not animal.has_meta("clips_fauna_v124"):
+		var datos: Array = []
+		var pivote = animal.get_node_or_null("ModeloExternoV55")
+		if pivote == null:
+			pivote = animal.get_node_or_null("Lobo_GLb_Externo")
+		if pivote != null:
+			var reproductores: Array[AnimationPlayer] = []
+			recopilar_animadores_fauna_v123(pivote, reproductores)
+			for reproductor in reproductores:
+				var reposo = ""
+				var caminar = ""
+				var correr = ""
+				for clip in reproductor.get_animation_list():
+					var nombre = str(clip).to_lower()
+					if ("idle" in nombre or "rest" in nombre or "reposo" in nombre) and not ("hitreact" in nombre or "headlow" in nombre):
+						if reposo == "" or nombre == "idle" or nombre.ends_with("|idle"):
+							reposo = str(clip)
+					if "gallop" in nombre or "run" in nombre or "sprint" in nombre or "jog" in nombre:
+						if correr == "" or nombre == "run" or nombre.ends_with("|run") or nombre == "gallop" or nombre.ends_with("|gallop"):
+							correr = str(clip)
+					if "walk" in nombre or "trot" in nombre:
+						if caminar == "" or nombre == "walk" or nombre.ends_with("|walk"):
+							caminar = str(clip)
+				datos.append([reproductor, reposo, caminar, correr])
+		animal.set_meta("clips_fauna_v124", datos)
 
-	for dato_v116 in animal.get_meta("clips_fauna_v116", []):
-		var reproductor_v116 = dato_v116[0] as AnimationPlayer
-		if not is_instance_valid(reproductor_v116):
+	for dato in animal.get_meta("clips_fauna_v124", []):
+		var reproductor = dato[0] as AnimationPlayer
+		if not is_instance_valid(reproductor):
 			continue
-		var reposo_v116 = str(dato_v116[1])
-		var caminar_v116 = str(dato_v116[2])
-		var correr_v116 = str(dato_v116[3])
-		var elegido_v116 = reposo_v116
-		if velocidad > 2.5 and correr_v116 != "":
-			elegido_v116 = correr_v116
+		var reposo = str(dato[1])
+		var caminar = str(dato[2])
+		var correr = str(dato[3])
+		var elegido = reposo
+		if velocidad > 2.5 and correr != "":
+			elegido = correr
 		elif velocidad > 0.65:
-			elegido_v116 = caminar_v116 if caminar_v116 != "" else correr_v116
-		if elegido_v116 != "" and (reproductor_v116.current_animation != elegido_v116 or not reproductor_v116.is_playing()):
-			var clip_anim_v116 = reproductor_v116.get_animation(elegido_v116)
-			if clip_anim_v116 != null:
-				clip_anim_v116.loop_mode = Animation.LOOP_LINEAR
-			reproductor_v116.play(elegido_v116, 0.18)
+			elegido = caminar if caminar != "" else correr
+		if elegido != "" and (reproductor.current_animation != elegido or not reproductor.is_playing()):
+			var clip_anim = reproductor.get_animation(elegido)
+			if clip_anim != null:
+				clip_anim.loop_mode = Animation.LOOP_LINEAR
+			reproductor.play(elegido, 0.18)
 
 
 # V63: detalles de piedra agrupados en una sola MultiMesh por fortaleza.
