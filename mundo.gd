@@ -5170,7 +5170,7 @@ func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: Str
 		-limites.position.y * factor,
 		-limites.get_center().z * factor
 	)
-	pivote.position += pivote.rotation * ajuste_local
+	pivote.position += Basis(Vector3.UP, giro_y) * ajuste_local
 
 	for malla in mallas:
 		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
