@@ -468,7 +468,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 121 — SALTO CON ACCIÓN DE TECLADO"
+			version.text = "VERSIÓN 122 — ANIMACIÓN DE VACAS Y JABALÍ MEJORADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -7848,7 +7848,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 			esfera(animal, Vector3(0, 0.35, 0.48), Vector3(0.22, 0.2, 0.25), Color("#eee8dc"))
 
 	var altura_ojos = 1.58 if tipo == "Vaca" else (1.2 if tipo in ["Ciervo", "Alce", "Oso"] else (0.95 if tipo in ["Cocodrilo", "Nutria"] else (0.98 if tipo == "Jabali" else 0.75)))
-	if tipo != "Vaca":
+	if tipo not in ["Vaca", "Jabali"]:
 		var separacion_ojos_v108 = 0.25 if tipo == "Jabali" else 0.13
 		var profundidad_ojos_v108 = -0.76 if tipo == "Jabali" else (-1.38 if tipo == "Cocodrilo" else -0.62)
 		for x in [-separacion_ojos_v108, separacion_ojos_v108]:
