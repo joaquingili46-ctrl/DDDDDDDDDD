@@ -473,7 +473,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 135 — CORRECCIÓN DEL SHADER Y DIAGNÓSTICO GLB"
+			version.text = "VERSIÓN 136 — CASTILLOS Y LAGOS ESTABLES"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -3210,24 +3210,24 @@ uniform float profundidad_visual_v113 = 2.0;
 varying vec3 posicion_mundo_agua_v113;
 void vertex() {
 	posicion_mundo_agua_v113 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float ola_larga = sin(posicion_mundo_agua_v113.x * 0.24 + TIME * 0.72) * cos(posicion_mundo_agua_v113.z * 0.21 - TIME * 0.58);
-	float ola_corta = sin((posicion_mundo_agua_v113.x + posicion_mundo_agua_v113.z) * 0.48 + TIME * 0.95);
-	VERTEX.y += ola_larga * 0.022 + ola_corta * 0.008;
+	float ola_larga = sin(posicion_mundo_agua_v113.x * 0.18 + TIME * 0.22) * cos(posicion_mundo_agua_v113.z * 0.16 - TIME * 0.19);
+	float ola_corta = sin((posicion_mundo_agua_v113.x + posicion_mundo_agua_v113.z) * 0.30 + TIME * 0.28);
+	VERTEX.y += ola_larga * 0.004 + ola_corta * 0.0015;
 }
 void fragment() {
-	float onda_larga_a = sin(posicion_mundo_agua_v113.x * 0.22 + TIME * 0.62);
-	float onda_larga_b = cos(posicion_mundo_agua_v113.z * 0.19 - TIME * 0.53);
-	float onda_cruzada = sin((posicion_mundo_agua_v113.x + posicion_mundo_agua_v113.z) * 0.36 + TIME * 0.78);
-	float micro_ondas = sin(posicion_mundo_agua_v113.x * 1.35 + TIME * 1.7) * cos(posicion_mundo_agua_v113.z * 1.12 - TIME * 1.4);
-	float patron_ondas = onda_larga_a * onda_larga_b * 0.5 + onda_cruzada * 0.28 + micro_ondas * 0.22;
-	float brillo = smoothstep(0.28, 0.82, patron_ondas);
+	float onda_larga_a = sin(posicion_mundo_agua_v113.x * 0.18 + TIME * 0.20);
+	float onda_larga_b = cos(posicion_mundo_agua_v113.z * 0.16 - TIME * 0.17);
+	float onda_cruzada = sin((posicion_mundo_agua_v113.x + posicion_mundo_agua_v113.z) * 0.25 + TIME * 0.24);
+	float micro_ondas = sin(posicion_mundo_agua_v113.x * 0.75 + TIME * 0.34) * cos(posicion_mundo_agua_v113.z * 0.68 - TIME * 0.30);
+	float patron_ondas = onda_larga_a * onda_larga_b * 0.5 + onda_cruzada * 0.20 + micro_ondas * 0.08;
+	float brillo = smoothstep(0.48, 0.90, patron_ondas);
 	float profundidad_t = smoothstep(0.65, 4.2, profundidad_visual_v113);
 	vec3 agua_playa = vec3(0.12, 0.46, 0.42);
 	vec3 agua_profunda = vec3(0.012, 0.105, 0.17);
 	vec3 color = mix(agua_playa, agua_profunda, profundidad_t);
 	float fresnel = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.2);
 	color = mix(color, vec3(0.27, 0.62, 0.58), fresnel * 0.30);
-	color += vec3(0.30, 0.43, 0.40) * brillo * 0.16;
+	color += vec3(0.30, 0.43, 0.40) * brillo * 0.055;
 	ALBEDO = color;
 	ROUGHNESS = 0.16;
 	METALLIC = 0.018;
@@ -3427,13 +3427,32 @@ func crear_lago(pos: Vector3, tamano: Vector2, profundidad: float = 2.0):
 			st_orilla_v116.set_uv(Vector2(punto_orilla_v116.x * 0.05, punto_orilla_v116.z * 0.05))
 			st_orilla_v116.add_vertex(punto_orilla_v116)
 	st_orilla_v116.generate_normals()
+	var malla_orilla_v116 = st_orilla_v116.commit()
 	var playa_v116 = MeshInstance3D.new()
 	playa_v116.name = "Orilla_Arena_Mojada_V116"
-	playa_v116.mesh = st_orilla_v116.commit()
+	playa_v116.mesh = malla_orilla_v116
 	playa_v116.material_override = crear_material_arena()
 	playa_v116.position = Vector3(pos.x, 0.025, pos.z)
 	playa_v116.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(playa_v116)
+
+	# V136: la arena húmeda también tiene una colisión física continua.
+	# Evita hundimientos y pequeños huecos en el borde entre tierra y agua.
+	var cuerpo_orilla_v136 = StaticBody3D.new()
+	cuerpo_orilla_v136.name = "Colision_Orilla_Lago_V136"
+	cuerpo_orilla_v136.position = Vector3(pos.x, 0.025, pos.z)
+	cuerpo_orilla_v136.collision_layer = 1
+	cuerpo_orilla_v136.collision_mask = 1
+	add_child(cuerpo_orilla_v136)
+	var forma_orilla_v136 = malla_orilla_v116.create_trimesh_shape() as ConcavePolygonShape3D
+	if forma_orilla_v136 != null:
+		forma_orilla_v136.backface_collision = true
+		var colision_orilla_v136 = CollisionShape3D.new()
+		colision_orilla_v136.name = "Suelo_Arena_Mojada_V136"
+		colision_orilla_v136.shape = forma_orilla_v136
+		cuerpo_orilla_v136.add_child(colision_orilla_v136)
+	else:
+		push_warning("V136: no se pudo crear la colisión de la arena húmeda para un lago.")
 
 	# Hojas y juncos ayudan a leer la escala de la orilla.
 	for i in range(2):
@@ -3665,7 +3684,7 @@ func actualizar_estado_nado() -> bool:
 			mostrar_aviso("Entraste al lago: flotás automáticamente. CTRL para bucear.")
 			reproducir_sonido("sonido_agua", -10.0)
 		if not Input.is_key_pressed(KEY_CTRL):
-			jugador.global_position.y = superficie - 0.22
+			jugador.global_position.y = superficie - 0.06
 			jugador.velocity.y = 0.0
 	elif agua and (nadando or pos.y <= superficie + 1.55):
 		if not nadando:
@@ -3673,7 +3692,7 @@ func actualizar_estado_nado() -> bool:
 			tiempo_ahogo = 0.0
 			reloj_danio_ahogo = 0.0
 			aviso_ahogo_mostrado = false
-			jugador.global_position.y = superficie - 0.22
+			jugador.global_position.y = superficie - 0.06
 			jugador.velocity.y = 0.0
 			mostrar_aviso("Entraste al agua: flotás automáticamente. CTRL para bucear.")
 			reproducir_sonido("sonido_agua", -10.0)
@@ -3713,7 +3732,7 @@ func actualizar_superficie_nado(delta: float, moviendo: bool):
 		jugador.velocity.y = -0.85 if jugador.global_position.y > limite_fondo_v118 + 0.02 else 0.0
 	else:
 		# Lagos, ríos y océano mantienen al jugador en la superficie por defecto.
-		jugador.global_position.y = superficie - 0.22
+		jugador.global_position.y = superficie - 0.06
 		jugador.velocity.y = 0.0
 
 	var cabeza_y = jugador.global_position.y + camara.position.y
@@ -5150,25 +5169,27 @@ func aplicar_texturas_piedra_castillo_v127(castillo: Node3D, piedra: Color, pied
 
 # V128: busca los modelos descargados aunque Godot los haya importado en subcarpetas.
 func buscar_modelo_castillo_v128(nombre_archivo: String) -> String:
-	print("ECLIPSE V135: BUSCANDO ARCHIVO EN EL PROYECTO: ", nombre_archivo)
+	print("ECLIPSE V136: BUSCANDO EN TODO EL PROYECTO: ", nombre_archivo)
 	var clave = nombre_archivo.to_lower()
 	if cache_rutas_modelos_castillo_v128.has(clave):
 		return str(cache_rutas_modelos_castillo_v128[clave])
 
-	# V135: primero prueba la ruta directa habitual y luego recorre subcarpetas.
 	var ruta_directa = "res://assets/models/" + nombre_archivo
 	if ResourceLoader.exists(ruta_directa):
 		cache_rutas_modelos_castillo_v128[clave] = ruta_directa
-		print("ECLIPSE V135: archivo encontrado en ruta directa: ", ruta_directa)
+		print("ECLIPSE V136: archivo encontrado en ruta directa: ", ruta_directa)
 		return ruta_directa
 
 	var encontrada = buscar_modelo_castillo_en_carpeta_v128(clave, "res://assets/models")
+	if encontrada.is_empty():
+		print("ECLIPSE V136: no estaba en assets/models; se amplía la búsqueda a res://")
+		encontrada = buscar_modelo_castillo_en_carpeta_v128(clave, "res://")
 	cache_rutas_modelos_castillo_v128[clave] = encontrada
 	if encontrada.is_empty():
-		push_error("ECLIPSE V135: NO SE ENCONTRÓ EL ARCHIVO: " + nombre_archivo)
+		push_error("ECLIPSE V136: NO SE ENCONTRÓ EL ARCHIVO EN TODO res://: " + nombre_archivo)
 	else:
-		print("ECLIPSE V135: archivo encontrado en subcarpeta: ", encontrada)
-	print("ECLIPSE V135: FIN DE BÚSQUEDA: ", nombre_archivo, " => ", encontrada)
+		print("ECLIPSE V136: ARCHIVO ENCONTRADO: ", encontrada)
+	print("ECLIPSE V136: FIN DE BÚSQUEDA: ", nombre_archivo, " => ", encontrada)
 	return encontrada
 
 
@@ -5203,30 +5224,30 @@ func buscar_modelo_castillo_en_carpeta_v128(clave: String, carpeta: String) -> S
 # Carga un GLB, calcula sus dimensiones reales y lo ajusta a un volumen objetivo.
 # No crea colisiones: las colisiones de la fortaleza anterior se conservan.
 func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: String, posicion: Vector3, tamano: Vector3, giro_y: float = 0.0) -> Node3D:
-	print("ECLIPSE V135: INICIO DE CARGA: ", archivo)
+	print("ECLIPSE V136: INICIO DE CARGA: ", archivo)
 	var ruta = buscar_modelo_castillo_v128(archivo)
-	print("ECLIPSE V135: RUTA RESUELTA PARA ", archivo, " = ", ruta)
+	print("ECLIPSE V136: RUTA RESUELTA PARA ", archivo, " = ", ruta)
 	if ruta.is_empty():
-		print("ECLIPSE V135: ERROR: no se encontró el archivo ", archivo)
-		push_error("ECLIPSE V135: FALLÓ LA BÚSQUEDA de " + archivo)
+		print("ECLIPSE V136: ERROR: no se encontró el archivo ", archivo)
+		push_error("ECLIPSE V136: FALLÓ LA BÚSQUEDA de " + archivo)
 		return null
 
 	if not ResourceLoader.exists(ruta):
-		print("ECLIPSE V135: ERROR: ResourceLoader.exists devolvió false para ", ruta)
-		push_error("ECLIPSE V135: ResourceLoader.exists = false: " + ruta)
+		print("ECLIPSE V136: ERROR: ResourceLoader.exists devolvió false para ", ruta)
+		push_error("ECLIPSE V136: ResourceLoader.exists = false: " + ruta)
 		return null
 
-	print("ECLIPSE V135: ResourceLoader.exists = true para ", ruta)
+	print("ECLIPSE V136: ResourceLoader.exists = true para ", ruta)
 	var recurso = ResourceLoader.load(ruta)
 	if recurso == null:
-		print("ECLIPSE V135: ERROR: ResourceLoader.load devolvió null para ", ruta)
-		push_error("ECLIPSE V135: ResourceLoader.load devolvió null: " + ruta)
+		print("ECLIPSE V136: ERROR: ResourceLoader.load devolvió null para ", ruta)
+		push_error("ECLIPSE V136: ResourceLoader.load devolvió null: " + ruta)
 		return null
-	print("ECLIPSE V135: RECURSO CARGADO: ", archivo, " | tipo = ", recurso.get_class())
+	print("ECLIPSE V136: RECURSO CARGADO: ", archivo, " | tipo = ", recurso.get_class())
 	var escena = recurso as PackedScene
 	if escena == null:
-		print("ECLIPSE V135: ERROR: el recurso no es PackedScene: ", archivo)
-		push_error("ECLIPSE V135: el archivo no se importó como PackedScene: " + ruta + " | tipo = " + str(recurso.get_class()))
+		print("ECLIPSE V136: ERROR: el recurso no es PackedScene: ", archivo)
+		push_error("ECLIPSE V136: el archivo no se importó como PackedScene: " + ruta + " | tipo = " + str(recurso.get_class()))
 		return null
 
 	var instancia = escena.instantiate()
@@ -5266,10 +5287,10 @@ func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: Str
 		else:
 			limites = limites.merge(caja_relativa)
 
-	print("ECLIPSE V135: instancia creada: ", archivo, " | mallas MeshInstance3D = ", mallas.size())
+	print("ECLIPSE V136: instancia creada: ", archivo, " | mallas MeshInstance3D = ", mallas.size())
 	if primera_malla or limites.size.x < 0.001 or limites.size.y < 0.001 or limites.size.z < 0.001:
 		pivote.queue_free()
-		push_error("ECLIPSE V135: el modelo se abrió, pero no tiene mallas 3D con dimensiones válidas: " + ruta)
+		push_error("ECLIPSE V136: el modelo se abrió, pero no tiene mallas 3D con dimensiones válidas: " + ruta)
 		return null
 
 	var factor = minf(tamano.x / limites.size.x, minf(tamano.y / limites.size.y, tamano.z / limites.size.z))
@@ -5284,7 +5305,7 @@ func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: Str
 	for malla in mallas:
 		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	print("ECLIPSE V135: MODELO CARGADO Y COLOCADO = ", archivo, " | ruta = ", ruta, " | dimensiones = ", limites.size, " | escala = ", factor)
+	print("ECLIPSE V136: MODELO CARGADO Y COLOCADO = ", archivo, " | ruta = ", ruta, " | dimensiones = ", limites.size, " | escala = ", factor)
 	return pivote
 
 
@@ -5299,7 +5320,7 @@ func desactivar_colisiones_castillo_procedural_v133(cuerpo: StaticBody3D):
 		var forma_colision = nodo_forma as CollisionShape3D
 		if forma_colision != null:
 			forma_colision.set_deferred("disabled", true)
-	print("ECLIPSE V135: colisiones antiguas desactivadas en ", cuerpo.name)
+	print("ECLIPSE V136: colisiones antiguas desactivadas en ", cuerpo.name)
 
 
 func desactivar_visual_directo_castillo_v133(castillo: Node3D):
@@ -5310,7 +5331,7 @@ func desactivar_visual_directo_castillo_v133(castillo: Node3D):
 
 
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int):
-	# V135: todos los castillos usan los mismos modelos GLB y no conservan
+	# V136: todos los castillos usan los mismos modelos GLB y no conservan
 	# las colisiones invisibles de la estructura procedural anterior.
 	var modelo_fortaleza = poner_modelo_castillo_v128(
 		castillo, "medieval_castle_fortress.glb", "Fortaleza_GLB_V128",
@@ -5333,10 +5354,10 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 				hijo_suelo.visible = false
 
 	if modelo_fortaleza != null:
-		print("ECLIPSE V135: FORTALEZA GLB CONFIRMADA EN ", castillo.name)
+		print("ECLIPSE V136: FORTALEZA GLB CONFIRMADA EN ", castillo.name)
 	else:
-		print("ECLIPSE V135: ADVERTENCIA: no se pudo colocar medieval_castle_fortress.glb en ", castillo.name)
-		push_error("ECLIPSE V135: NO SE PUDO COLOCAR LA FORTALEZA GLB EN " + castillo.name)
+		print("ECLIPSE V136: ADVERTENCIA: no se pudo colocar medieval_castle_fortress.glb en ", castillo.name)
+		push_error("ECLIPSE V136: NO SE PUDO COLOCAR LA FORTALEZA GLB EN " + castillo.name)
 
 	var modelo_porton = poner_modelo_castillo_v128(
 		castillo, "medieval_castle_gate.glb", "Porton_GLB_V128",
@@ -5359,7 +5380,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		castillo, "low_poly_dungeon_room.glb", "Sala_Mazmorra_GLB_V128",
 		Vector3(-22, 0, -3), Vector3(14, 8, 13), PI
 	)
-	print("ECLIPSE V135: FINALIZÓ EL INTENTO DE LOS CINCO GLB | castillo indice = ", indice, " | nodo = ", castillo.name)
+	print("ECLIPSE V136: FINALIZÓ EL INTENTO DE LOS CINCO GLB | castillo indice = ", indice, " | nodo = ", castillo.name)
 
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
