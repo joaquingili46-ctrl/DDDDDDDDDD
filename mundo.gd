@@ -472,7 +472,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 132 — DIAGNÓSTICO Y REEMPLAZO DE CASTILLOS GLB"
+			version.text = "VERSIÓN 133 — COLISIONES ANTIGUAS DESACTIVADAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -5200,23 +5200,30 @@ func buscar_modelo_castillo_en_carpeta_v128(clave: String, carpeta: String) -> S
 # Carga un GLB, calcula sus dimensiones reales y lo ajusta a un volumen objetivo.
 # No crea colisiones: las colisiones de la fortaleza anterior se conservan.
 func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: String, posicion: Vector3, tamano: Vector3, giro_y: float = 0.0) -> Node3D:
-	print("ECLIPSE V132: INICIO DE CARGA: ", archivo)
+	print("ECLIPSE V133: INICIO DE CARGA: ", archivo)
 	var ruta = buscar_modelo_castillo_v128(archivo)
+	print("ECLIPSE V133: RUTA RESUELTA PARA ", archivo, " = ", ruta)
 	if ruta.is_empty():
-		push_error("ECLIPSE V132: FALLÓ LA BÚSQUEDA de " + archivo)
+		print("ECLIPSE V133: ERROR: no se encontró el archivo ", archivo)
+		push_error("ECLIPSE V133: FALLÓ LA BÚSQUEDA de " + archivo)
 		return null
 
 	if not ResourceLoader.exists(ruta):
-		push_error("ECLIPSE V132: ResourceLoader.exists = false: " + ruta)
+		print("ECLIPSE V133: ERROR: ResourceLoader.exists devolvió false para ", ruta)
+		push_error("ECLIPSE V133: ResourceLoader.exists = false: " + ruta)
 		return null
 
+	print("ECLIPSE V133: ResourceLoader.exists = true para ", ruta)
 	var recurso = ResourceLoader.load(ruta)
 	if recurso == null:
-		push_error("ECLIPSE V132: ResourceLoader.load devolvió null: " + ruta)
+		print("ECLIPSE V133: ERROR: ResourceLoader.load devolvió null para ", ruta)
+		push_error("ECLIPSE V133: ResourceLoader.load devolvió null: " + ruta)
 		return null
+	print("ECLIPSE V133: RECURSO CARGADO: ", archivo, " | tipo = ", recurso.get_class())
 	var escena = recurso as PackedScene
 	if escena == null:
-		push_error("ECLIPSE V132: el archivo no se importó como PackedScene: " + ruta + " | tipo = " + str(recurso.get_class()))
+		print("ECLIPSE V133: ERROR: el recurso no es PackedScene: ", archivo)
+		push_error("ECLIPSE V133: el archivo no se importó como PackedScene: " + ruta + " | tipo = " + str(recurso.get_class()))
 		return null
 
 	var instancia = escena.instantiate()
@@ -5280,24 +5287,51 @@ func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: Str
 
 # V128: modelos GLB en la fortaleza principal. Si falta un archivo se conserva
 # la construcción procedural de V127 como respaldo.
-func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int):
-	# V130: aplicar el mismo conjunto de cinco modelos GLB a CADA castillo.
-	# Actualmente el mapa crea la fortaleza continental (indice 0) y la remota (indice 3).
+func desactivar_colisiones_castillo_procedural_v133(cuerpo: StaticBody3D):
+	# Desactiva solo las colisiones de la arquitectura vieja que ahora es invisible.
+	# No toca el suelo, el cofre ni el guardián del castillo.
+	cuerpo.collision_layer = 0
+	cuerpo.collision_mask = 0
+	for forma in cuerpo.find_children("*", "CollisionShape3D", true, false):
+		(forma as CollisionShape3D).disabled = true
+	print("ECLIPSE V133: colisiones antiguas desactivadas en ", cuerpo.name)
 
+
+func desactivar_visual_directo_castillo_v133(castillo: Node3D, murallas: StaticBody3D):
+	# Banderas y soportes procedurales sueltos de la fachada antigua.
+	for hijo in castillo.get_children():
+		if hijo is MeshInstance3D:
+			hijo.visible = false
+
+
+func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int):
+	# V133: todos los castillos usan los mismos modelos GLB y no conservan
+	# las colisiones invisibles de la estructura procedural anterior.
 	var modelo_fortaleza = poner_modelo_castillo_v128(
 		castillo, "medieval_castle_fortress.glb", "Fortaleza_GLB_V128",
 		Vector3(0, 0, -4), Vector3(24, 23, 23), 0.0
 	)
-	# V132: ocultamos siempre el aspecto procedural antiguo para que no tape
-	# los modelos GLB. Las CollisionShape3D siguen activas aunque su padre no sea visible.
+
 	var murallas_procedurales = castillo.get_node_or_null("Murallas") as StaticBody3D
 	if murallas_procedurales != null:
 		murallas_procedurales.visible = false
+		desactivar_colisiones_castillo_procedural_v133(murallas_procedurales)
+		desactivar_visual_directo_castillo_v133(castillo, murallas_procedurales)
 	torre.visible = false
+	desactivar_colisiones_castillo_procedural_v133(torre)
+
+	# Se conserva la colisión del suelo para caminar, pero se oculta su caja visual vieja.
+	var suelo_procedural = castillo.get_node_or_null("Suelo_Procedural") as StaticBody3D
+	if suelo_procedural != null:
+		for hijo_suelo in suelo_procedural.get_children():
+			if hijo_suelo is MeshInstance3D:
+				hijo_suelo.visible = false
+
 	if modelo_fortaleza != null:
-		print("ECLIPSE V132: FORTALEZA GLB CONFIRMADA EN ", castillo.name)
+		print("ECLIPSE V133: FORTALEZA GLB CONFIRMADA EN ", castillo.name)
 	else:
-		push_error("ECLIPSE V132: NO SE PUDO COLOCAR LA FORTALEZA GLB EN " + castillo.name + ". Las murallas antiguas quedan ocultas para esta prueba.")
+		print("ECLIPSE V133: ADVERTENCIA: no se pudo colocar medieval_castle_fortress.glb en ", castillo.name)
+		push_error("ECLIPSE V133: NO SE PUDO COLOCAR LA FORTALEZA GLB EN " + castillo.name)
 
 	var modelo_porton = poner_modelo_castillo_v128(
 		castillo, "medieval_castle_gate.glb", "Porton_GLB_V128",
@@ -5419,6 +5453,7 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 				caja(muro, Vector3(1.0, 1.2, 1.0), Vector3(x + 3.2, 16.7, z + d), piedra_clara)
 
 	var suelo_castillo = StaticBody3D.new()
+	suelo_castillo.name = "Suelo_Procedural"
 	castillo.add_child(suelo_castillo)
 	caja(suelo_castillo, Vector3(60, 0.35, 52), Vector3(0, 0.12, 0), Color("#77736b") if indice != 2 else Color("#b19a72"), true)
 
