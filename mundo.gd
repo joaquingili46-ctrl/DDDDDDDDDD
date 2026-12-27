@@ -224,6 +224,8 @@ var material_suelo_continente_v113: ShaderMaterial = null
 
 # Recursos visuales compartidos para reducir draw calls y memoria.
 var materiales_compartidos: Dictionary = {}
+# V128: rutas GLB de castillos encontradas en assets/models (incluye subcarpetas).
+var cache_rutas_modelos_castillo_v128: Dictionary = {}
 var material_agua_oceano: ShaderMaterial
 var material_agua_lagos: ShaderMaterial
 var material_cielo_visual: ProceduralSkyMaterial
@@ -470,7 +472,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 127 — CASTILLOS CON PIEDRA TEXTURIZADA"
+			version.text = "VERSIÓN 128 — CASTILLOS CON MODELOS 3D GLB"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -5068,6 +5070,151 @@ func aplicar_texturas_piedra_castillo_v127(castillo: Node3D, piedra: Color, pied
 	print("ECLIPSE V127: piezas de piedra texturizadas = ", cambiadas, " | fortaleza = ", indice)
 
 
+# V128: busca los modelos descargados aunque Godot los haya importado en subcarpetas.
+func buscar_modelo_castillo_v128(nombre_archivo: String, carpeta: String = "res://assets/models") -> String:
+	var clave = nombre_archivo.to_lower()
+	if cache_rutas_modelos_castillo_v128.has(clave):
+		return str(cache_rutas_modelos_castillo_v128[clave])
+
+	var directorio = DirAccess.open(carpeta)
+	if directorio == null:
+		cache_rutas_modelos_castillo_v128[clave] = ""
+		return ""
+
+	directorio.list_dir_begin()
+	while true:
+		var nombre = directorio.get_next()
+		if nombre.is_empty():
+			break
+		if nombre == "." or nombre == "..":
+			continue
+		if directorio.current_is_dir():
+			if nombre.begins_with("."):
+				continue
+			var ruta_subcarpeta = carpeta.path_join(nombre)
+			var encontrada = buscar_modelo_castillo_v128(nombre_archivo, ruta_subcarpeta)
+			if not encontrada.is_empty():
+				directorio.list_dir_end()
+				cache_rutas_modelos_castillo_v128[clave] = encontrada
+				return encontrada
+		elif nombre.to_lower() == clave:
+			var encontrada = carpeta.path_join(nombre)
+			directorio.list_dir_end()
+			cache_rutas_modelos_castillo_v128[clave] = encontrada
+			return encontrada
+
+	directorio.list_dir_end()
+	cache_rutas_modelos_castillo_v128[clave] = ""
+	return ""
+
+
+# Carga un GLB, calcula sus dimensiones reales y lo ajusta a un volumen objetivo.
+# No crea colisiones: las colisiones de la fortaleza anterior se conservan.
+func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: String, posicion: Vector3, tamano: Vector3, giro_y: float = 0.0) -> Node3D:
+	var ruta = buscar_modelo_castillo_v128(archivo)
+	if ruta.is_empty():
+		push_warning("V128: no se encontró " + archivo + " dentro de res://assets/models.")
+		return null
+
+	var escena = load(ruta) as PackedScene
+	if escena == null:
+		push_warning("V128: no se pudo cargar como PackedScene: " + ruta)
+		return null
+
+	var instancia = escena.instantiate()
+	if not (instancia is Node3D):
+		instancia.free()
+		push_warning("V128: el modelo no tiene una raíz 3D válida: " + ruta)
+		return null
+
+	var modelo = instancia as Node3D
+	var pivote = Node3D.new()
+	pivote.name = nombre_nodo
+	pivote.position = posicion
+	pivote.rotation.y = giro_y
+	padre.add_child(pivote)
+	pivote.add_child(modelo)
+	pivote.force_update_transform()
+	modelo.force_update_transform()
+
+	var mallas: Array[MeshInstance3D] = []
+	if modelo is MeshInstance3D:
+		mallas.append(modelo as MeshInstance3D)
+	for nodo in modelo.find_children("*", "MeshInstance3D", true, false):
+		var malla_hija = nodo as MeshInstance3D
+		if malla_hija != null and not mallas.has(malla_hija):
+			mallas.append(malla_hija)
+
+	var limites = AABB()
+	var primera_malla = true
+	for malla in mallas:
+		if malla.mesh == null:
+			continue
+		malla.force_update_transform()
+		var caja_relativa: AABB = pivote.global_transform.affine_inverse() * malla.global_transform * malla.get_aabb()
+		if primera_malla:
+			limites = caja_relativa
+			primera_malla = false
+		else:
+			limites = limites.merge(caja_relativa)
+
+	if primera_malla or limites.size.x < 0.001 or limites.size.y < 0.001 or limites.size.z < 0.001:
+		pivote.queue_free()
+		push_warning("V128: el modelo no contiene mallas 3D con dimensiones válidas: " + ruta)
+		return null
+
+	var factor = minf(tamano.x / limites.size.x, minf(tamano.y / limites.size.y, tamano.z / limites.size.z))
+	pivote.scale = Vector3.ONE * factor
+	pivote.position += Vector3(
+		-limites.get_center().x * factor,
+		-limites.position.y * factor,
+		-limites.get_center().z * factor
+	)
+
+	for malla in mallas:
+		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	print("ECLIPSE V128: modelo cargado = ", archivo, " | ruta = ", ruta)
+	return pivote
+
+
+# V128: modelos GLB en la fortaleza principal. Si falta un archivo se conserva
+# la construcción procedural de V127 como respaldo.
+func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int):
+	if indice != 0:
+		return
+
+	var modelo_fortaleza = poner_modelo_castillo_v128(
+		castillo, "medieval_castle_fortress.glb", "Fortaleza_GL B_V128",
+		Vector3(0, 0, -4), Vector3(24, 23, 23), 0.0
+	)
+	if modelo_fortaleza != null:
+		# Las colisiones originales de la torre quedan activas; solo se oculta su aspecto procedural.
+		torre.visible = false
+
+	var modelo_porton = poner_modelo_castillo_v128(
+		castillo, "medieval_castle_gate.glb", "Porton_GL B_V128",
+		Vector3(0, 0, 28.0), Vector3(17, 12, 5), 0.0
+	)
+	if modelo_porton != null:
+		for pieza_porton in visuales_porton:
+			if is_instance_valid(pieza_porton):
+				pieza_porton.visible = false
+
+	poner_modelo_castillo_v128(
+		castillo, "medieval_bell_tower.glb", "Torre_Campana_GL B_V128",
+		Vector3(22, 0, -13), Vector3(9, 22, 9), 0.0
+	)
+	poner_modelo_castillo_v128(
+		castillo, "low_poly_dungeon_entrance.glb", "Entrada_Mazmorra_GL B_V128",
+		Vector3(-22, 0, 12), Vector3(9, 7, 8), 0.0
+	)
+	poner_modelo_castillo_v128(
+		castillo, "low_poly_dungeon_room.glb", "Sala_Mazmorra_GL B_V128",
+		Vector3(-22, 0, -3), Vector3(14, 8, 13), PI
+	)
+
+
 func crear_castillo(pos: Vector3, giro: float, indice: int):
 	objetos_mapa.append(pos)
 	# Rectángulo seco que cubre la fortaleza, su patio y un margen alrededor.
@@ -5131,18 +5278,25 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 			muro.add_child(techo_torre)
 			techo_torre.position = Vector3(x, 18.2, z)
 			esfera(muro, Vector3(x, 20.7, z), Vector3(0.18, 0.28, 0.18), Color("#c5a15b"))
-	# Portón de madera gruesa, en dos hojas, con bandas de hierro y clavos.
+	# Portón procedural V127 como respaldo; sus colisiones permanecen en la muralla.
+	var visuales_porton_v128: Array[MeshInstance3D] = []
 	for lado in [-1.0, 1.0]:
-		var hoja = caja(muro, Vector3(5.8, 7.0, 0.30), Vector3(lado * 3.05, 3.55, 28.45), Color("#5b3d2b"))
+		var hoja = caja(muro, Vector3(5.8, 7.0, 0.30), Vector3(lado * 3.05, 3.55, 28.45), Color("#5b3d2b")) as MeshInstance3D
 		hoja.rotation.y = -lado * 0.16
+		visuales_porton_v128.append(hoja)
 		for y in [1.0, 3.4, 5.8]:
-			caja(muro, Vector3(5.65, 0.16, 0.38), Vector3(lado * 3.05, y, 28.42), Color("#777b7d"))
+			var banda_porton = caja(muro, Vector3(5.65, 0.16, 0.38), Vector3(lado * 3.05, y, 28.42), Color("#777b7d")) as MeshInstance3D
+			visuales_porton_v128.append(banda_porton)
 		for x_local in [-1.8, 0.0, 1.8]:
-			esfera(muro, Vector3(lado * 3.05 + x_local, 1.8, 28.22), Vector3(0.075, 0.075, 0.06), Color("#c6a15d"))
-	# Pilares del portón y arco superior: la entrada se reconoce desde lejos.
-	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(-7.5, 5.0, 28.0), piedra_clara, true)
-	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(7.5, 5.0, 28.0), piedra_clara, true)
-	caja(muro, Vector3(17.5, 1.8, 2.0), Vector3(0, 10.2, 28.0), piedra_clara, true)
+			var remache_porton = esfera(muro, Vector3(lado * 3.05 + x_local, 1.8, 28.22), Vector3(0.075, 0.075, 0.06), Color("#c6a15d")) as MeshInstance3D
+			visuales_porton_v128.append(remache_porton)
+	# Pilares y arco: conservamos sus CollisionShape3D aunque se reemplacen las mallas.
+	var pilar_izquierdo_porton = caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(-7.5, 5.0, 28.0), piedra_clara, true) as MeshInstance3D
+	var pilar_derecho_porton = caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(7.5, 5.0, 28.0), piedra_clara, true) as MeshInstance3D
+	var arco_porton = caja(muro, Vector3(17.5, 1.8, 2.0), Vector3(0, 10.2, 28.0), piedra_clara, true) as MeshInstance3D
+	visuales_porton_v128.append(pilar_izquierdo_porton)
+	visuales_porton_v128.append(pilar_derecho_porton)
+	visuales_porton_v128.append(arco_porton)
 
 	# V50: ventanas estrechas, cornisas y almenas de los torreones.
 	for x in [-32.0, 32.0]:
@@ -5225,6 +5379,7 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	# V63: mamposteria visual en lotes, sin agregar colisiones ni nodos por ladrillo.
 	agregar_mamposteria_v63(muro, piedra_castillo, ancho, fondo)
 	aplicar_texturas_piedra_castillo_v127(castillo, piedra_castillo, piedra_clara, indice)
+	agregar_modelos_castillo_v128(castillo, torre, visuales_porton_v128, indice)
 	crear_jefe(pos + Vector3(0, 1, -20), indice)
 
 
