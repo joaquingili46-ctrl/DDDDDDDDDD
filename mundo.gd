@@ -254,6 +254,10 @@ var resoluciones_disponibles: Array[Vector2i] = [
 var etiqueta_volumen_menu: Label
 var selector_resolucion_menu: OptionButton
 var check_pantalla_completa_menu: CheckButton
+const MAX_JUGADORES_ONLINE_V139 = 4
+var semilla_mundo_v139: int = 0
+var datos_carga_pendiente_v139: Dictionary = {}
+var slot_carga_pendiente_v139: int = 0
 
 var inventario = {
 	"Madera": 0,
@@ -349,6 +353,12 @@ var danos = {
 
 func _ready():
 	cargar_opciones()
+	_preparar_carga_inicio_v139()
+	if semilla_mundo_v139 <= 0:
+		semilla_mundo_v139 = int(Time.get_ticks_usec() % 2000000000)
+		if semilla_mundo_v139 <= 0:
+			semilla_mundo_v139 = 1
+	seed(semilla_mundo_v139)
 	crear_mundo()
 	crear_colision_terreno_sin_lagos_v117()
 	aplicar_calidad_grafica()
@@ -359,7 +369,11 @@ func _ready():
 	crear_menu_principal()
 	get_viewport().size_changed.connect(actualizar_layout_resolucion)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | SPACE: flotar | SHIFT: acelerar | V: sonidos | B: música ambiental | H: fabricar | M: mapa | F3: FPS")
+	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | SPACE: flotar | SHIFT: acelerar | TAB: inventario | ESC: pausa | F3: FPS")
+	if not datos_carga_pendiente_v139.is_empty():
+		_aplicar_guardado_v139(datos_carga_pendiente_v139)
+		_borrar_carga_pendiente_v139()
+		iniciar_juego()
 
 
 func crear_menu_principal():
@@ -438,9 +452,27 @@ func agregar_titulo_menu(texto: String, tamano: int = 30):
 func agregar_boton_menu(texto: String, accion: Callable):
 	var boton = Button.new()
 	boton.text = texto
-	boton.custom_minimum_size = Vector2(330, 48)
+	boton.custom_minimum_size = Vector2(330, 46)
 	boton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	boton.add_theme_font_size_override("font_size", 17)
+	boton.add_theme_font_size_override("font_size", 16)
+	var normal = StyleBoxFlat.new()
+	normal.bg_color = Color("#252f36")
+	normal.border_color = Color("#816b45")
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(6)
+	normal.content_margin_left = 14
+	normal.content_margin_right = 14
+	var hover = normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#39443f")
+	hover.border_color = Color("#d0ad69")
+	var pressed = normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("#171f24")
+	boton.add_theme_stylebox_override("normal", normal)
+	boton.add_theme_stylebox_override("hover", hover)
+	boton.add_theme_stylebox_override("pressed", pressed)
+	boton.add_theme_stylebox_override("disabled", normal)
+	boton.add_theme_color_override("font_color", Color("#f1e5c9"))
+	boton.add_theme_color_override("font_hover_color", Color("#fff5d9"))
 	contenido_menu_principal.add_child(boton)
 	boton.pressed.connect(accion)
 	return boton
@@ -459,32 +491,60 @@ func mostrar_pagina_menu(pagina: String):
 
 	match pagina:
 		"inicio":
-			agregar_titulo_menu("ECLIPSE FRONTIER", 34)
+			agregar_titulo_menu("ECLIPSE FRONTIER", 36)
 			var subtitulo = Label.new()
-			subtitulo.text = "SUPERVIVENCIA  •  EXPLORACIÓN  •  AVENTURA"
+			subtitulo.text = "SUPERVIVENCIA  •  EXPLORACIÓN  •  FANTASÍA OSCURA"
 			subtitulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			subtitulo.add_theme_font_size_override("font_size", 11)
-			subtitulo.add_theme_color_override("font_color", Color("#a9b8a6"))
+			subtitulo.add_theme_color_override("font_color", Color("#c0b18e"))
 			contenido_menu_principal.add_child(subtitulo)
 			var separador = Control.new()
-			separador.custom_minimum_size.y = 14
+			separador.custom_minimum_size.y = 10
 			contenido_menu_principal.add_child(separador)
-			agregar_boton_menu("JUGAR", Callable(self, "iniciar_juego"))
+			agregar_boton_menu("NUEVA PARTIDA", Callable(self, "nueva_partida_v139"))
+			agregar_boton_menu("CARGAR PARTIDA", Callable(self, "abrir_cargar_partida_v139"))
+			agregar_boton_menu("MULTIJUGADOR  ·  HASTA 4 JUGADORES", Callable(self, "abrir_multijugador_v139"))
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 138 — CASTILLOS CON SALÓN DEL JEFE"
+			version.text = "VERSIÓN 139  ·  INTERFAZ Y GUARDADO EN DESARROLLO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
-			version.add_theme_color_override("font_color", Color("#84918a"))
+			version.add_theme_color_override("font_color", Color("#9b927f"))
 			contenido_menu_principal.add_child(version)
-			var credito_modelos_v101 = Label.new()
-			credito_modelos_v101.text = '"Mountain Pass Trail" (incluye Trail Switchbacks y Scree Slope) por vinish.dev — https://vinish.dev/free-3d-models/ — CC BY 4.0'
-			credito_modelos_v101.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			credito_modelos_v101.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			credito_modelos_v101.add_theme_font_size_override("font_size", 9)
-			credito_modelos_v101.add_theme_color_override("font_color", Color("#84918a"))
-			contenido_menu_principal.add_child(credito_modelos_v101)
+			var nota = Label.new()
+			nota.text = "Mundo de supervivencia • Día y noche • Exploración"
+			nota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			nota.add_theme_font_size_override("font_size", 10)
+			nota.add_theme_color_override("font_color", Color("#89938f"))
+			contenido_menu_principal.add_child(nota)
+
+		"cargar", "guardar":
+			agregar_titulo_menu("CARGAR PARTIDA" if pagina == "cargar" else "GUARDAR PARTIDA", 28)
+			var nota_slots = Label.new()
+			nota_slots.text = "Elegí uno de los tres espacios de partida."
+			nota_slots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			nota_slots.add_theme_font_size_override("font_size", 11)
+			nota_slots.add_theme_color_override("font_color", Color("#b6b19e"))
+			contenido_menu_principal.add_child(nota_slots)
+			for slot in range(1, 4):
+				var existe = hay_guardado_slot_v139(slot)
+				var texto_slot = "PARTIDA %d  ·  %s" % [slot, "GUARDADA" if existe else "VACÍA"]
+				var accion_slot = Callable(self, "cargar_partida_v139").bind(slot) if pagina == "cargar" else Callable(self, "guardar_partida_slot_desde_menu_v139").bind(slot)
+				var boton_slot = agregar_boton_menu(texto_slot, accion_slot)
+				boton_slot.disabled = pagina == "cargar" and not existe
+			agregar_boton_menu("VOLVER", Callable(self, "volver_menu_v139"))
+
+		"multijugador":
+			agregar_titulo_menu("MODO COOPERATIVO", 28)
+			var estado_online = Label.new()
+			estado_online.text = "LÍMITE PLANEADO: %d JUGADORES\n\nEl modo online todavía no está implementado.\nPrimero terminaremos el guardado local;\ndespués sincronizaremos jugadores, mundo e inventarios." % MAX_JUGADORES_ONLINE_V139
+			estado_online.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			estado_online.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			estado_online.add_theme_font_size_override("font_size", 13)
+			estado_online.add_theme_color_override("font_color", Color("#ded3b7"))
+			contenido_menu_principal.add_child(estado_online)
+			agregar_boton_menu("VOLVER", Callable(self, "volver_menu_v139"))
 
 		"opciones_inicio", "opciones_pausa":
 			agregar_titulo_menu("OPCIONES", 28)
@@ -558,7 +618,10 @@ func mostrar_pagina_menu(pagina: String):
 		"pausa":
 			agregar_titulo_menu("JUEGO EN PAUSA", 28)
 			agregar_boton_menu("CONTINUAR", Callable(self, "reanudar_juego"))
+			agregar_boton_menu("GUARDAR PARTIDA", Callable(self, "abrir_guardar_partida_v139"))
+			agregar_boton_menu("GUARDAR Y SALIR AL MENÚ", Callable(self, "guardar_y_salir_v139"))
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_pausa"))
+			agregar_boton_menu("SALIR AL ESCRITORIO", Callable(self, "salir_del_juego"))
 			var nota_pausa = Label.new()
 			nota_pausa.text = "ESC para volver al juego"
 			nota_pausa.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -587,6 +650,8 @@ func reanudar_juego():
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if audio_ambiente != null:
 		audio_ambiente.stream_paused = false
+	if audio_musica_ambiente != null:
+		audio_musica_ambiente.stream_paused = false
 
 
 func abrir_opciones_inicio():
@@ -604,8 +669,406 @@ func volver_desde_opciones(pagina: String):
 
 
 func salir_del_juego():
+	if juego_iniciado:
+		guardar_partida_v139(1)
 	guardar_opciones()
 	get_tree().quit()
+
+func nueva_partida_v139():
+	_borrar_carga_pendiente_v139()
+	get_tree().reload_current_scene()
+
+
+func abrir_cargar_partida_v139():
+	mostrar_pagina_menu("cargar")
+
+
+func abrir_guardar_partida_v139():
+	mostrar_pagina_menu("guardar")
+
+
+func abrir_multijugador_v139():
+	mostrar_pagina_menu("multijugador")
+
+
+func volver_menu_v139():
+	mostrar_pagina_menu("pausa" if juego_iniciado else "inicio")
+
+
+func guardar_partida_slot_desde_menu_v139(slot: int):
+	if guardar_partida_v139(slot):
+		mostrar_aviso("Partida %d guardada correctamente." % slot)
+		mostrar_pagina_menu("pausa")
+
+
+func guardar_y_salir_v139():
+	if guardar_partida_v139(1):
+		juego_iniciado = false
+		juego_pausado = false
+		if audio_ambiente != null:
+			audio_ambiente.stream_paused = true
+		if audio_musica_ambiente != null:
+			audio_musica_ambiente.stream_paused = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		mostrar_pagina_menu("inicio")
+
+
+func _ruta_guardado_v139(slot: int) -> String:
+	return "user://saves/partida_%d.json" % clampi(slot, 1, 3)
+
+
+func hay_guardado_slot_v139(slot: int) -> bool:
+	return FileAccess.file_exists(_ruta_guardado_v139(slot))
+
+
+func _leer_guardado_v139(slot: int) -> Dictionary:
+	var ruta = _ruta_guardado_v139(slot)
+	if not FileAccess.file_exists(ruta):
+		return {}
+	var archivo = FileAccess.open(ruta, FileAccess.READ)
+	if archivo == null:
+		push_warning("V139: no se pudo abrir la partida guardada: " + ruta)
+		return {}
+	var contenido = archivo.get_as_text()
+	archivo.close()
+	var resultado = JSON.parse_string(contenido)
+	if resultado is Dictionary:
+		return resultado
+	push_warning("V139: el archivo de guardado no contiene datos válidos.")
+	return {}
+
+
+func _leer_slot_pendiente_v139() -> int:
+	var ruta = "user://pending_load_v139.txt"
+	if not FileAccess.file_exists(ruta):
+		return 0
+	var archivo = FileAccess.open(ruta, FileAccess.READ)
+	if archivo == null:
+		return 0
+	var valor = int(archivo.get_as_text().strip_edges())
+	archivo.close()
+	return clampi(valor, 0, 3)
+
+
+func _borrar_carga_pendiente_v139():
+	var ruta = "user://pending_load_v139.txt"
+	if FileAccess.file_exists(ruta):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ruta))
+
+
+func _preparar_carga_inicio_v139():
+	slot_carga_pendiente_v139 = _leer_slot_pendiente_v139()
+	if slot_carga_pendiente_v139 > 0:
+		datos_carga_pendiente_v139 = _leer_guardado_v139(slot_carga_pendiente_v139)
+		if not datos_carga_pendiente_v139.is_empty():
+			semilla_mundo_v139 = int(datos_carga_pendiente_v139.get("semilla_mundo", 0))
+
+
+func cargar_partida_v139(slot: int):
+	var datos = _leer_guardado_v139(slot)
+	if datos.is_empty():
+		mostrar_aviso("No hay datos válidos en esa partida.")
+		return
+	var archivo = FileAccess.open("user://pending_load_v139.txt", FileAccess.WRITE)
+	if archivo == null:
+		mostrar_aviso("No se pudo preparar la carga de la partida.")
+		return
+	archivo.store_string(str(slot))
+	archivo.close()
+	get_tree().reload_current_scene()
+
+
+func guardar_partida_v139(slot: int) -> bool:
+	if jugador == null or not is_instance_valid(jugador):
+		push_warning("V139: no se puede guardar porque el jugador todavía no está listo.")
+		return false
+	var carpeta = ProjectSettings.globalize_path("user://saves")
+	var error_carpeta = DirAccess.make_dir_recursive_absolute(carpeta)
+	if error_carpeta != OK and error_carpeta != ERR_ALREADY_EXISTS:
+		push_warning("V139: no se pudo crear la carpeta de partidas.")
+		return false
+
+	var datos = {
+		"version_guardado": 139,
+		"fecha": Time.get_datetime_string_from_system(),
+		"semilla_mundo": semilla_mundo_v139,
+		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
+		"rotacion_jugador": [jugador.rotation.x, jugador.rotation.y, jugador.rotation.z],
+		"rotacion_camara": [camara.rotation.x, camara.rotation.y, camara.rotation.z] if camara != null else [0.0, 0.0, 0.0],
+		"vida": vida, "vida_max": vida_max,
+		"energia": energia, "energia_max": energia_max,
+		"hambre": hambre, "sed": sed,
+		"cansancio": cansancio, "cansancio_max": cansancio_max,
+		"fuerza": fuerza, "resistencia": resistencia,
+		"nivel": nivel, "xp": xp, "monedas": monedas,
+		"noches": noches, "tiempo": tiempo, "duracion": duracion, "noche": noche,
+		"inventario": inventario.duplicate(true),
+		"herramientas": herramientas.duplicate(),
+		"equipado": equipado,
+		"desbloqueados": desbloqueados.duplicate(true),
+		"mejoras": mejoras.duplicate(true),
+		"chaleco_salvavidas": chaleco_salvavidas,
+		"aletas_nado": aletas_nado,
+		"amuleto_proteccion": amuleto_proteccion,
+		"celdas_suelo_excavadas": celdas_suelo_excavadas.duplicate(true),
+		"recursos_vivos": _capturar_recursos_vivos_v139(),
+		"jefes_vivos": _capturar_jefes_vivos_v139(),
+		"cofres": _capturar_cofres_v139(),
+		"estructuras": _capturar_estructuras_v139()
+	}
+	var archivo = FileAccess.open(_ruta_guardado_v139(slot), FileAccess.WRITE)
+	if archivo == null:
+		push_warning("V139: no se pudo crear el archivo de guardado.")
+		return false
+	archivo.store_string(JSON.stringify(datos, "\t"))
+	archivo.close()
+	return true
+
+
+func _aplicar_guardado_v139(datos: Dictionary):
+	if jugador == null or not is_instance_valid(jugador):
+		return
+	jugador.global_position = _vector3_guardado_v139(datos.get("posicion_jugador", []), jugador.global_position)
+	jugador.rotation = _vector3_guardado_v139(datos.get("rotacion_jugador", []), jugador.rotation)
+	if camara != null:
+		camara.rotation = _vector3_guardado_v139(datos.get("rotacion_camara", []), camara.rotation)
+	jugador.velocity = Vector3.ZERO
+
+	vida_max = float(datos.get("vida_max", vida_max))
+	vida = clampf(float(datos.get("vida", vida)), 0.0, vida_max)
+	energia_max = float(datos.get("energia_max", energia_max))
+	energia = clampf(float(datos.get("energia", energia)), 0.0, energia_max)
+	hambre = clampf(float(datos.get("hambre", hambre)), 0.0, 100.0)
+	sed = clampf(float(datos.get("sed", sed)), 0.0, 100.0)
+	cansancio_max = float(datos.get("cansancio_max", cansancio_max))
+	cansancio = clampf(float(datos.get("cansancio", cansancio)), 0.0, cansancio_max)
+	fuerza = int(datos.get("fuerza", fuerza))
+	resistencia = int(datos.get("resistencia", resistencia))
+	nivel = int(datos.get("nivel", nivel))
+	xp = int(datos.get("xp", xp))
+	monedas = int(datos.get("monedas", monedas))
+	noches = int(datos.get("noches", noches))
+	tiempo = float(datos.get("tiempo", tiempo))
+	duracion = float(datos.get("duracion", duracion))
+	noche = bool(datos.get("noche", noche))
+
+	var inventario_guardado = datos.get("inventario", {})
+	if inventario_guardado is Dictionary:
+		inventario = inventario_guardado.duplicate(true)
+	var herramientas_guardadas = datos.get("herramientas", [])
+	if herramientas_guardadas is Array and not herramientas_guardadas.is_empty():
+		herramientas = herramientas_guardadas.duplicate()
+	desbloqueados = datos.get("desbloqueados", desbloqueados).duplicate(true)
+	mejoras = datos.get("mejoras", mejoras).duplicate(true)
+	equipado = str(datos.get("equipado", "Manos"))
+	chaleco_salvavidas = bool(datos.get("chaleco_salvavidas", false))
+	aletas_nado = bool(datos.get("aletas_nado", false))
+	amuleto_proteccion = bool(datos.get("amuleto_proteccion", false))
+	celdas_suelo_excavadas = datos.get("celdas_suelo_excavadas", {}).duplicate(true)
+
+	_restaurar_recursos_vivos_v139(datos.get("recursos_vivos", []))
+	_restaurar_jefes_vivos_v139(datos.get("jefes_vivos", []))
+	_restaurar_cofres_v139(datos.get("cofres", []))
+	_restaurar_estructuras_v139(datos.get("estructuras", []))
+	if equipado == "Manos" or danos.has(equipado):
+		equipar(equipado)
+	actualizar_barra_rapida()
+	actualizar_hud()
+	mostrar_aviso("Partida cargada. ¡Continuá tu aventura!")
+
+
+func _vector3_guardado_v139(valor: Variant, defecto: Vector3) -> Vector3:
+	if valor is Array and valor.size() >= 3:
+		return Vector3(float(valor[0]), float(valor[1]), float(valor[2]))
+	return defecto
+
+
+func _clave_recurso_v139(nodo: Node3D) -> String:
+	var pos = nodo.global_position
+	var tipo = str(nodo.get_meta("tipo", ""))
+	var recurso = str(nodo.get_meta("recurso", ""))
+	return "%s|%s|%.2f|%.2f|%.2f" % [tipo, recurso, pos.x, pos.y, pos.z]
+
+
+func _capturar_recursos_vivos_v139() -> Array:
+	var salida: Array = []
+	_recorrer_captura_recursos_v139(self, salida)
+	return salida
+
+
+func _recorrer_captura_recursos_v139(nodo: Node, salida: Array):
+	for hijo in nodo.get_children():
+		if hijo is Node3D and hijo.has_meta("vida") and hijo.has_meta("recurso"):
+			var recurso = hijo as Node3D
+			salida.append({"clave": _clave_recurso_v139(recurso), "vida": float(recurso.get_meta("vida"))})
+		_recorrer_captura_recursos_v139(hijo, salida)
+
+
+func _restaurar_recursos_vivos_v139(registros: Array):
+	var estados: Dictionary = {}
+	for registro in registros:
+		if registro is Dictionary:
+			estados[str(registro.get("clave", ""))] = float(registro.get("vida", 0.0))
+	_recorrer_restauracion_recursos_v139(self, estados)
+
+
+func _recorrer_restauracion_recursos_v139(nodo: Node, estados: Dictionary):
+	for hijo in nodo.get_children():
+		if hijo is Node3D and hijo.has_meta("vida") and hijo.has_meta("recurso"):
+			var recurso = hijo as Node3D
+			var clave = _clave_recurso_v139(recurso)
+			if estados.has(clave):
+				recurso.set_meta("vida", float(estados[clave]))
+			else:
+				recurso.queue_free()
+		else:
+			_recorrer_restauracion_recursos_v139(hijo, estados)
+
+
+func _capturar_jefes_vivos_v139() -> Array:
+	var salida: Array = []
+	_recorrer_captura_jefes_v139(self, salida)
+	return salida
+
+
+func _recorrer_captura_jefes_v139(nodo: Node, salida: Array):
+	for hijo in nodo.get_children():
+		if hijo is Node3D and bool(hijo.get_meta("jefe", false)):
+			salida.append({"indice": int(hijo.get_meta("indice_castillo_v139", -1)), "vida": float(hijo.get_meta("vida", 0.0))})
+		_recorrer_captura_jefes_v139(hijo, salida)
+
+
+func _restaurar_jefes_vivos_v139(registros: Array):
+	var jefes: Dictionary = {}
+	for registro in registros:
+		if registro is Dictionary:
+			jefes[int(registro.get("indice", -1))] = float(registro.get("vida", 0.0))
+	_recorrer_restauracion_jefes_v139(self, jefes)
+
+
+func _recorrer_restauracion_jefes_v139(nodo: Node, jefes: Dictionary):
+	for hijo in nodo.get_children():
+		if hijo is Node3D and bool(hijo.get_meta("jefe", false)):
+			var indice = int(hijo.get_meta("indice_castillo_v139", -1))
+			if jefes.has(indice):
+				hijo.set_meta("vida", float(jefes[indice]))
+			else:
+				hijo.queue_free()
+		else:
+			_recorrer_restauracion_jefes_v139(hijo, jefes)
+
+
+func _capturar_cofres_v139() -> Array:
+	var salida: Array = []
+	_recorrer_captura_cofres_v139(self, salida)
+	return salida
+
+
+func _recorrer_captura_cofres_v139(nodo: Node, salida: Array):
+	for hijo in nodo.get_children():
+		if hijo is Node3D and hijo.has_meta("cofre_castillo_indice_v139"):
+			salida.append({
+				"indice": int(hijo.get_meta("cofre_castillo_indice_v139", -1)),
+				"abierto": bool(hijo.get_meta("abierto", false)),
+				"botin": hijo.get_meta("botin", {}).duplicate(true)
+			})
+		_recorrer_captura_cofres_v139(hijo, salida)
+
+
+func _restaurar_cofres_v139(registros: Array):
+	var cofres: Dictionary = {}
+	for registro in registros:
+		if registro is Dictionary:
+			cofres[int(registro.get("indice", -1))] = registro
+	_recorrer_restauracion_cofres_v139(self, cofres)
+
+
+func _recorrer_restauracion_cofres_v139(nodo: Node, cofres: Dictionary):
+	for hijo in nodo.get_children():
+		if hijo is Node3D and hijo.has_meta("cofre_castillo_indice_v139"):
+			var indice = int(hijo.get_meta("cofre_castillo_indice_v139", -1))
+			if cofres.has(indice):
+				var registro: Dictionary = cofres[indice]
+				hijo.set_meta("abierto", bool(registro.get("abierto", false)))
+				hijo.set_meta("botin", registro.get("botin", {}).duplicate(true))
+		_recorrer_restauracion_cofres_v139(hijo, cofres)
+
+
+func _capturar_estructuras_v139() -> Array:
+	var salida: Array = []
+	_recorrer_captura_estructuras_v139(self, salida)
+	return salida
+
+
+func _recorrer_captura_estructuras_v139(nodo: Node, salida: Array):
+	for hijo in nodo.get_children():
+		if hijo is Node3D and hijo.has_meta("estructura_persistente_v139"):
+			var estructura = hijo as Node3D
+			salida.append({
+				"tipo": str(estructura.get_meta("estructura_persistente_v139", "")),
+				"posicion": [estructura.global_position.x, estructura.global_position.y, estructura.global_position.z],
+				"rotacion": [estructura.rotation.x, estructura.rotation.y, estructura.rotation.z]
+			})
+		_recorrer_captura_estructuras_v139(hijo, salida)
+
+
+func _restaurar_estructuras_v139(registros: Array):
+	for registro in registros:
+		if registro is Dictionary:
+			_crear_estructura_guardada_v139(
+				str(registro.get("tipo", "")),
+				_vector3_guardado_v139(registro.get("posicion", []), Vector3.ZERO),
+				_vector3_guardado_v139(registro.get("rotacion", []), Vector3.ZERO)
+			)
+
+
+func _crear_estructura_guardada_v139(nombre: String, pos: Vector3, giro: Vector3):
+	if nombre == "Barco":
+		var barco = crear_barco(pos)
+		barco.rotation = giro
+		return
+	var pieza = StaticBody3D.new()
+	pieza.name = "Estructura_Guardada_" + nombre.replace(" ", "_")
+	pieza.position = pos
+	pieza.rotation = giro
+	pieza.set_meta("estructura_persistente_v139", nombre)
+	add_child(pieza)
+	match nombre:
+		"Mesa de carpintería":
+			crear_modelo_mesa_carpinteria(pieza)
+		"Mesa de construcción":
+			crear_modelo_mesa_construccion_v103(pieza)
+		"Yunque":
+			crear_modelo_yunque(pieza)
+		"Puerta":
+			pieza.set_meta("puerta", true)
+			pieza.set_meta("abierta", false)
+			caja(pieza, Vector3(1.5, 2.2, 0.15), Vector3(0.75, 1.1, 0), Color("#94603b"), true)
+		"Pared":
+			caja(pieza, Vector3(3, 2.5, 0.2), Vector3(0, 1.25, 0), Color("#94603b"), true)
+		"Suelo":
+			caja(pieza, Vector3(3, 0.15, 3), Vector3(0, 0.1, 0), Color("#94603b"), true)
+		"Fogata":
+			pieza.set_meta("fogata", true)
+			caja(pieza, Vector3(0.8, 0.2, 0.8), Vector3(0, 0.1, 0), Color("#63594e"), true)
+			esfera(pieza, Vector3(0, 0.4, 0), Vector3(0.45, 0.7, 0.45), Color("#ff8822"))
+			var fuego = OmniLight3D.new()
+			fuego.light_color = Color("#ff9a42")
+			fuego.light_energy = 2
+			fuego.omni_range = 6
+			fuego.position.y = 0.8
+			pieza.add_child(fuego)
+			registrar_peligro_fuego(pieza, 2.1, 10.0)
+		"Escalera de madera":
+			crear_escalera_colocable_v103(pieza, false)
+		"Escalera de cuerda":
+			crear_escalera_colocable_v103(pieza, true)
+		"Puente de madera":
+			crear_puente_colocable_v103(pieza, false)
+		"Puente colgante":
+			crear_puente_colocable_v103(pieza, true)
+
+
 
 
 func cambiar_volumen_general(valor: float):
@@ -4109,6 +4572,7 @@ func crear_barco(pos: Vector3) -> StaticBody3D:
 	barco.name = "Barco_Fabricado"
 	barco.position = pos
 	barco.set_meta("barco", true)
+	barco.set_meta("estructura_persistente_v139", "Barco")
 	add_child(barco)
 
 	# Casco de madera con proa estrecha, cubierta y dos remos.
@@ -5465,6 +5929,7 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	var cofre_castillo = StaticBody3D.new()
 	cofre_castillo.position = Vector3(18, 0, 10)
 	cofre_castillo.set_meta("cofre", true)
+	cofre_castillo.set_meta("cofre_castillo_indice_v139", indice)
 	cofre_castillo.set_meta("abierto", false)
 	# Los cofres ya no regalan equipo ni grandes cantidades de materiales.
 	# La mayor recompensa debe venir de explorar y derrotar al guardián.
@@ -5593,6 +6058,7 @@ func crear_jefe(pos: Vector3, indice: int):
 	jefe.position = pos
 	jefe.set_meta("enemigo", true)
 	jefe.set_meta("jefe", true)
+	jefe.set_meta("indice_castillo_v139", indice)
 	jefe.set_meta("vida", 190 + indice * 50)
 	jefe.set_meta("vida_max", 190 + indice * 50)
 	jefe.set_meta("recompensa", 120 + indice * 80)
@@ -6445,7 +6911,7 @@ func crear_interfaz():
 	estilo_menu.set_corner_radius_all(12)
 	panel.add_theme_stylebox_override("panel", estilo_menu)
 	interfaz.add_child(panel)
-	panel.size = Vector2(500, 480)
+	panel.size = Vector2(650, 520)
 	panel.position = get_viewport().get_visible_rect().size / 2 - panel.size / 2
 	panel.hide()
 
@@ -7614,80 +8080,146 @@ func abrir_menu(nombre: String):
 	lista.add_child(titulo)
 
 	if nombre == "Inventario":
-		var equipo_agua = Label.new()
-		equipo_agua.text = "Equipo de agua: %s | %s" % ["Chaleco" if chaleco_salvavidas else "Sin chaleco", "Aletas" if aletas_nado else "Sin aletas"]
-		lista.add_child(equipo_agua)
+		var encabezado = Label.new()
+		encabezado.text = "EQUIPAMIENTO DEL PERSONAJE"
+		encabezado.add_theme_font_size_override("font_size", 15)
+		encabezado.add_theme_color_override("font_color", Color("#d8c39a"))
+		lista.add_child(encabezado)
+
+		var equipo_grilla = GridContainer.new()
+		equipo_grilla.columns = 3
+		equipo_grilla.add_theme_constant_override("h_separation", 7)
+		equipo_grilla.add_theme_constant_override("v_separation", 7)
+		lista.add_child(equipo_grilla)
+		var slots_equipo = [
+			["MANO PRINCIPAL", equipado],
+			["CASCO", "Sin equipar"],
+			["PECHO", "Sin equipar"],
+			["PIERNAS", "Sin equipar"],
+			["BOTAS", "Sin equipar"],
+			["ESCUDO", "Sin equipar"],
+			["EQUIPO DE AGUA", ("Chaleco y aletas" if chaleco_salvavidas and aletas_nado else ("Chaleco" if chaleco_salvavidas else ("Aletas" if aletas_nado else "Vacío")))]
+		]
+		for slot_equipo in slots_equipo:
+			var tarjeta_equipo = PanelContainer.new()
+			tarjeta_equipo.custom_minimum_size = Vector2(165, 52)
+			var estilo_equipo = StyleBoxFlat.new()
+			estilo_equipo.bg_color = Color("#202d34")
+			estilo_equipo.border_color = Color("#8d7548")
+			estilo_equipo.set_border_width_all(1)
+			estilo_equipo.set_corner_radius_all(6)
+			estilo_equipo.content_margin_left = 8
+			estilo_equipo.content_margin_right = 8
+			estilo_equipo.content_margin_top = 5
+			estilo_equipo.content_margin_bottom = 5
+			tarjeta_equipo.add_theme_stylebox_override("panel", estilo_equipo)
+			equipo_grilla.add_child(tarjeta_equipo)
+			var columna_equipo = VBoxContainer.new()
+			columna_equipo.add_theme_constant_override("separation", 1)
+			tarjeta_equipo.add_child(columna_equipo)
+			var etiqueta_slot = Label.new()
+			etiqueta_slot.text = str(slot_equipo[0])
+			etiqueta_slot.add_theme_font_size_override("font_size", 9)
+			etiqueta_slot.add_theme_color_override("font_color", Color("#b9a77f"))
+			columna_equipo.add_child(etiqueta_slot)
+			var valor_slot = Label.new()
+			valor_slot.text = str(slot_equipo[1])
+			valor_slot.add_theme_font_size_override("font_size", 12)
+			valor_slot.add_theme_color_override("font_color", Color("#f0eadc"))
+			columna_equipo.add_child(valor_slot)
+
+		var nota_equipo = Label.new()
+		nota_equipo.text = "Los espacios de armadura y escudo se activarán cuando incorporemos sus objetos y estadísticas."
+		nota_equipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nota_equipo.add_theme_font_size_override("font_size", 10)
+		nota_equipo.add_theme_color_override("font_color", Color("#9da69f"))
+		lista.add_child(nota_equipo)
+
+		lista.add_child(HSeparator.new())
+		var titulo_mochila = Label.new()
+		titulo_mochila.text = "MOCHILA  ·  RECURSOS Y OBJETOS"
+		titulo_mochila.add_theme_font_size_override("font_size", 15)
+		titulo_mochila.add_theme_color_override("font_color", Color("#d8c39a"))
+		lista.add_child(titulo_mochila)
+
+		var detalle_objeto = Label.new()
+		detalle_objeto.text = "Seleccioná un objeto para ver sus detalles."
+		detalle_objeto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detalle_objeto.add_theme_font_size_override("font_size", 11)
+		detalle_objeto.add_theme_color_override("font_color", Color("#d2d6ca"))
+		lista.add_child(detalle_objeto)
+
 		var grilla = GridContainer.new()
-		grilla.columns = 3
-		grilla.add_theme_constant_override("h_separation", 8)
-		grilla.add_theme_constant_override("v_separation", 8)
+		grilla.columns = 4
+		grilla.add_theme_constant_override("h_separation", 7)
+		grilla.add_theme_constant_override("v_separation", 7)
 		lista.add_child(grilla)
+		var hay_objetos = false
 		for material in inventario:
-			if int(inventario[material]) <= 0:
+			var cantidad = int(inventario[material])
+			if cantidad <= 0:
 				continue
-			var casilla = PanelContainer.new()
-			casilla.custom_minimum_size = Vector2(125, 66)
-			var estilo = StyleBoxFlat.new()
-			estilo.bg_color = Color("#263b42")
-			estilo.border_color = Color("#678b80")
-			estilo.set_border_width_all(1)
-			estilo.set_corner_radius_all(7)
-			estilo.content_margin_left = 8
-			estilo.content_margin_right = 8
-			estilo.content_margin_top = 5
-			estilo.content_margin_bottom = 5
-			casilla.add_theme_stylebox_override("panel", estilo)
-			grilla.add_child(casilla)
-			var datos = VBoxContainer.new()
-			casilla.add_child(datos)
-			var nombre_obj = Label.new()
-			nombre_obj.text = "Carne cruda" if material == "Carne" else str(material)
-			nombre_obj.add_theme_font_size_override("font_size", 14)
-			nombre_obj.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			datos.add_child(nombre_obj)
-			var cantidad_obj = Label.new()
-			cantidad_obj.text = "× " + str(inventario[material])
-			cantidad_obj.add_theme_color_override("font_color", Color("#b5d5a0"))
-			cantidad_obj.add_theme_font_size_override("font_size", 18)
-			datos.add_child(cantidad_obj)
+			hay_objetos = true
+			var tarjeta_objeto = Button.new()
+			tarjeta_objeto.custom_minimum_size = Vector2(135, 66)
+			tarjeta_objeto.text = "%s\n%s\n× %d" % [_icono_inventario_v139(str(material)), ("Carne cruda" if material == "Carne" else str(material)), cantidad]
+			tarjeta_objeto.add_theme_font_size_override("font_size", 11)
+			var estilo_objeto = StyleBoxFlat.new()
+			estilo_objeto.bg_color = Color("#26363e")
+			estilo_objeto.border_color = Color("#6e816d")
+			estilo_objeto.set_border_width_all(1)
+			estilo_objeto.set_corner_radius_all(6)
+			tarjeta_objeto.add_theme_stylebox_override("normal", estilo_objeto)
+			var estilo_objeto_hover = estilo_objeto.duplicate() as StyleBoxFlat
+			estilo_objeto_hover.bg_color = Color("#344943")
+			estilo_objeto_hover.border_color = Color("#d2ad65")
+			tarjeta_objeto.add_theme_stylebox_override("hover", estilo_objeto_hover)
+			grilla.add_child(tarjeta_objeto)
+			tarjeta_objeto.pressed.connect(mostrar_detalle_inventario_v139.bind(str(material), detalle_objeto))
+		if not hay_objetos:
+			var vacio_mochila = Label.new()
+			vacio_mochila.text = "Tu mochila está vacía. Explorá y recolectá recursos."
+			lista.add_child(vacio_mochila)
 
-		var comer_carne_cruda = Button.new()
-		comer_carne_cruda.text = "Comer carne cruda (+15 hambre)"
-		comer_carne_cruda.disabled = int(inventario.get("Carne", 0)) <= 0 or hambre >= 99.0
-		lista.add_child(comer_carne_cruda)
-		comer_carne_cruda.pressed.connect(usar_consumible.bind("Carne"))
+		var titulo_consumibles = Label.new()
+		titulo_consumibles.text = "CONSUMIBLES"
+		titulo_consumibles.add_theme_font_size_override("font_size", 14)
+		titulo_consumibles.add_theme_color_override("font_color", Color("#d8c39a"))
+		lista.add_child(titulo_consumibles)
 
-		var comer_carne = Button.new()
-		comer_carne.text = "Comer carne cocida (+40 hambre)"
-		comer_carne.disabled = int(inventario.get("Carne cocida", 0)) <= 0 or hambre >= 99.0
-		lista.add_child(comer_carne)
-		comer_carne.pressed.connect(usar_consumible.bind("Carne cocida"))
-
-		var comer_bayas = Button.new()
-		comer_bayas.text = "Comer bayas (+15 hambre)"
-		comer_bayas.disabled = int(inventario.get("Bayas", 0)) <= 0 or hambre >= 99.0
-		lista.add_child(comer_bayas)
-		comer_bayas.pressed.connect(usar_consumible.bind("Bayas"))
-
-		var beber_agua = Button.new()
-		beber_agua.text = "Beber agua (+45 sed)"
-		beber_agua.disabled = int(inventario.get("Agua", 0)) <= 0 or sed >= 99.0
-		lista.add_child(beber_agua)
-		beber_agua.pressed.connect(usar_consumible.bind("Agua"))
-
-		var usar_pocion = Button.new()
-		usar_pocion.text = "Usar poción curativa (+35 vida)"
-		usar_pocion.disabled = int(inventario.get("Poción curativa", 0)) <= 0 or vida >= vida_max - 0.5
-		lista.add_child(usar_pocion)
-		usar_pocion.pressed.connect(usar_consumible.bind("Poción curativa"))
+		var consumibles = HBoxContainer.new()
+		consumibles.add_theme_constant_override("separation", 6)
+		lista.add_child(consumibles)
+		var acciones_consumibles = [
+			["Comer carne cruda", "Carne"],
+			["Comer cocida", "Carne cocida"],
+			["Comer bayas", "Bayas"],
+			["Beber agua", "Agua"],
+			["Poción curativa", "Poción curativa"]
+		]
+		for accion in acciones_consumibles:
+			var boton_consumible = Button.new()
+			boton_consumible.text = str(accion[0])
+			boton_consumible.custom_minimum_size = Vector2(108, 42)
+			boton_consumible.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			boton_consumible.add_theme_font_size_override("font_size", 10)
+			var recurso_consumible = str(accion[1])
+			boton_consumible.disabled = int(inventario.get(recurso_consumible, 0)) <= 0
+			if recurso_consumible in ["Carne", "Carne cocida", "Bayas"]:
+				boton_consumible.disabled = boton_consumible.disabled or hambre >= 99.0
+			elif recurso_consumible == "Agua":
+				boton_consumible.disabled = boton_consumible.disabled or sed >= 99.0
+			else:
+				boton_consumible.disabled = boton_consumible.disabled or vida >= vida_max - 0.5
+			consumibles.add_child(boton_consumible)
+			boton_consumible.pressed.connect(usar_consumible.bind(recurso_consumible))
 
 		for objeto in ["Mesa de carpintería", "Mesa de construcción", "Yunque", "Puerta", "Pared", "Suelo", "Fogata", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
-			if inventario.get(objeto, 0) > 0:
-				var boton = Button.new()
-				boton.text = "Colocar " + objeto
-				lista.add_child(boton)
-				boton.pressed.connect(colocar.bind(objeto))
-
+			if int(inventario.get(objeto, 0)) > 0:
+				var boton_colocar = Button.new()
+				boton_colocar.text = "Colocar " + objeto
+				lista.add_child(boton_colocar)
+				boton_colocar.pressed.connect(colocar.bind(objeto))
 	elif nombre == "Fabricación" or nombre == "Carpintería" or nombre == "Yunque" or nombre == "Construcción":
 		var explicacion = Label.new()
 		if nombre == "Carpintería":
@@ -7808,6 +8340,41 @@ func abrir_menu(nombre: String):
 	cerrar.text = "Cerrar"
 	lista.add_child(cerrar)
 	cerrar.pressed.connect(cerrar_menu)
+
+
+func _icono_inventario_v139(nombre: String) -> String:
+	match nombre:
+		"Madera": return "MADERA"
+		"Piedra", "Hierro", "Oro", "Obsidiana": return "MINERAL"
+		"Fibra", "Cuerda", "Cuero", "Plumas": return "MATERIAL"
+		"Carne", "Carne cocida", "Pescado", "Bayas", "Hongos": return "COMIDA"
+		"Agua", "Poción curativa", "Hierbas medicinales": return "POCIÓN"
+		"Flechas": return "MUNICIÓN"
+		"Cristal dracónico", "Cristal lunar", "Esencia arcana", "Perlas", "Flores lunares": return "RARO"
+		_: return "OBJETO"
+
+
+func mostrar_detalle_inventario_v139(nombre: String, etiqueta: Label):
+	if etiqueta == null or not is_instance_valid(etiqueta):
+		return
+	etiqueta.text = "%s  ·  CANTIDAD: %d\n%s" % [
+		nombre.to_upper(),
+		int(inventario.get(nombre, 0)),
+		_descripcion_inventario_v139(nombre)
+	]
+
+
+func _descripcion_inventario_v139(nombre: String) -> String:
+	match nombre:
+		"Madera": return "Material básico para herramientas, refugios y estaciones."
+		"Piedra": return "Mineral básico para herramientas y construcciones."
+		"Hierro": return "Metal para fabricar herramientas y armas resistentes."
+		"Oro": return "Recurso valioso para intercambios."
+		"Cuero": return "Material obtenido de animales; útil para equipo."
+		"Carne", "Carne cocida", "Pescado", "Bayas": return "Alimento para recuperar hambre."
+		"Agua": return "Bebida para recuperar sed."
+		"Cristal dracónico", "Cristal lunar", "Esencia arcana": return "Recurso raro para fabricación avanzada."
+		_: return "Recurso de supervivencia y fabricación."
 
 
 func seleccionar(nombre: String):
@@ -7998,6 +8565,7 @@ func colocar(nombre: String):
 	pieza.rotation.y = atan2(-direccion.x, -direccion.z)
 	if nombre in ["Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
 		pieza.position.y = jugador.global_position.y - 0.9
+	pieza.set_meta("estructura_persistente_v139", nombre)
 	add_child(pieza)
 
 	if nombre in ["Mesa de carpintería", "Mesa de construcción", "Yunque"]:
@@ -8799,11 +9367,11 @@ func _input(event):
 	if not juego_iniciado or juego_pausado:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			if juego_pausado:
-				if estado_menu_principal == "opciones_pausa":
+				if estado_menu_principal in ["opciones_pausa", "guardar", "cargar", "multijugador"]:
 					mostrar_pagina_menu("pausa")
 				else:
 					reanudar_juego()
-			elif estado_menu_principal == "opciones_inicio":
+			elif estado_menu_principal in ["opciones_inicio", "cargar", "multijugador"]:
 				mostrar_pagina_menu("inicio")
 		return
 	if muriendo:
