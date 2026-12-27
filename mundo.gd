@@ -376,6 +376,7 @@ func _ready():
 		_aplicar_guardado_v139(datos_carga_pendiente_v139)
 		_borrar_carga_pendiente_v139()
 		iniciar_juego()
+		mostrar_aviso("Partida cargada. ¡Continuá tu aventura!")
 	elif nueva_partida_pendiente_v139:
 		_borrar_nueva_partida_pendiente_v139()
 		iniciar_juego()
@@ -516,12 +517,14 @@ func mostrar_pagina_menu(pagina: String):
 			separador.custom_minimum_size.y = 10
 			contenido_menu_principal.add_child(separador)
 			agregar_boton_menu("NUEVA PARTIDA", Callable(self, "nueva_partida_v139"))
+			if hay_guardado_slot_v139(1):
+				agregar_boton_menu("CONTINUAR", Callable(self, "cargar_partida_v139").bind(1))
 			agregar_boton_menu("CARGAR PARTIDA", Callable(self, "abrir_cargar_partida_v139"))
 			agregar_boton_menu("MULTIJUGADOR  ·  HASTA 4 JUGADORES", Callable(self, "abrir_multijugador_v139"))
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 139  ·  INTERFAZ Y GUARDADO EN DESARROLLO"
+			version.text = "VERSIÓN 139.3  ·  INVENTARIO Y PARTIDAS LOCALES"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
