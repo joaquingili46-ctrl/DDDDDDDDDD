@@ -5204,7 +5204,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 
 	poner_modelo_castillo_v128(
 		castillo, "medieval_bell_tower.glb", "Torre_Campana_GLB_V128",
-		Vector3(22, 0, -13), Vector3(9, 22, 9), 0.0
+		Vector3(22, 0, 1), Vector3(9, 22, 9), 0.0
 	)
 	poner_modelo_castillo_v128(
 		castillo, "low_poly_dungeon_entrance.glb", "Entrada_Mazmorra_GLB_V128",
