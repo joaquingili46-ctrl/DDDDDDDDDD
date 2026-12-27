@@ -48,8 +48,9 @@ var mapa_hud
 var barra_rapida: HBoxContainer
 var ranuras_rapidas: Array[PanelContainer] = []
 var etiquetas_rapidas: Array[Label] = []
-var energia = 100.0
-var energia_max = 100.0
+# V134: reserva de energía ampliada para recorrer el mapa grande.
+var energia = 250.0
+var energia_max = 250.0
 var objetos_mapa: Array[Vector3] = []
 var centros_islas: Array[Vector3] = []
 var mapa_abierto = false
@@ -472,7 +473,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 133 — COLISIONES ANTIGUAS DESACTIVADAS"
+			version.text = "VERSIÓN 134 — MÁS ENERGÍA Y CARNE RECOGIBLE"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -6204,6 +6205,12 @@ func crear_drop(recurso: String, posicion: Vector3):
 			baya.height = 0.19
 			forma = baya
 			material.albedo_color = Color("#c94d55")
+		"Carne":
+			var pieza_carne = CapsuleMesh.new()
+			pieza_carne.radius = 0.13
+			pieza_carne.height = 0.24
+			forma = pieza_carne
+			material.albedo_color = Color("#a94742")
 		"Pescado", "Cristal dracónico", "Cristal lunar", "Obsidiana", "Esencia arcana":
 			var especial = SphereMesh.new()
 			especial.radius = 0.16
@@ -7089,14 +7096,16 @@ func recolectar():
 	if obj.has_meta("animal"):
 		var especie = str(obj.get_meta("tipo_animal", "Ciervo"))
 		var carne_obtenida = 5 if especie == "Vaca" else (4 if especie in ["Oso", "Alce", "Cocodrilo", "Yeti", "Dinosaurio", "Toro", "Caballo", "Burro"] else (2 if especie in ["Ciervo", "Conejo", "Buho", "Ave", "Gallina", "Rana", "Gato"] else 3))
-		inventario["Carne"] = int(inventario.get("Carne", 0)) + carne_obtenida
+		# V134: la carne cae físicamente en el suelo y se recoge al acercarse.
+		crear_drops("Carne", carne_obtenida, obj.global_position + Vector3(0, 0.18, 0))
 		inventario["Cuero"] = int(inventario.get("Cuero", 0)) + (2 if especie in ["Oso", "Vaca", "Alce", "Toro", "Yeti", "Dinosaurio", "Caballo", "Burro"] else (1 if especie not in ["Conejo", "Buho", "Ave", "Gallina", "Rana", "Gato"] else 0))
 		if especie in ["Ave", "Buho", "Gallina"]:
 			inventario["Plumas"] = int(inventario.get("Plumas", 0)) + 3
 		animales.erase(obj)
 		obj.queue_free()
 		ganar_xp(10)
-		mostrar_aviso("Caza: %s | materiales recolectados" % especie)
+		mostrar_aviso("Caza: %s | soltó %d trozos de carne. Acercate para recogerlos." % [especie, carne_obtenida])
+		actualizar_hud()
 		return
 	if obj.has_meta("enemigo"):
 		if obj.has_meta("mago"):
@@ -7155,6 +7164,8 @@ func usar_consumible(nombre: String):
 		return
 
 	match nombre:
+		"Carne":
+			hambre = minf(100.0, hambre + 15.0)
 		"Carne cocida":
 			hambre = minf(100.0, hambre + 40.0)
 		"Bayas":
@@ -7672,6 +7683,12 @@ func abrir_menu(nombre: String):
 			cantidad_obj.add_theme_font_size_override("font_size", 18)
 			datos.add_child(cantidad_obj)
 
+		var comer_carne_cruda = Button.new()
+		comer_carne_cruda.text = "Comer carne cruda (+15 hambre)"
+		comer_carne_cruda.disabled = int(inventario.get("Carne", 0)) <= 0 or hambre >= 99.0
+		lista.add_child(comer_carne_cruda)
+		comer_carne_cruda.pressed.connect(usar_consumible.bind("Carne"))
+
 		var comer_carne = Button.new()
 		comer_carne.text = "Comer carne cocida (+40 hambre)"
 		comer_carne.disabled = int(inventario.get("Carne cocida", 0)) <= 0 or hambre >= 99.0
@@ -7767,7 +7784,7 @@ func abrir_menu(nombre: String):
 
 	elif nombre == "Fogata":
 		var descripcion = Label.new()
-		descripcion.text = "Convertí carne cruda en comida para recuperar hambre."
+		descripcion.text = "Podés comer la carne cruda (+15 hambre) o cocinarla para recuperar más hambre (+40)."
 		descripcion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lista.add_child(descripcion)
 		var cocinar = Button.new()
@@ -9126,14 +9143,16 @@ func _physics_process(delta):
 			rapidez = 2.65 + (1.15 if aletas_nado else 0.0)
 			if Input.is_key_pressed(KEY_SHIFT) and energia > 0.5 and cansancio > 0.0:
 				rapidez += 1.25
-				energia = maxf(0.0, energia - delta * 12.0)
+				# En el agua el esfuerzo sigue siendo mayor, pero la reserva ampliada dura bastante más.
+				energia = maxf(0.0, energia - delta * 8.0)
 			else:
-				energia = minf(energia_max, energia + delta * 3.0)
+				energia = minf(energia_max, energia + delta * 4.0)
 		elif Input.is_key_pressed(KEY_SHIFT) and energia > 0.5:
 			rapidez = (12.0 if dragon_montado else (9.5 if barco_montado else 8.0))
-			energia = maxf(0.0, energia - delta * 8.0)
+			# Correr por tierra consume menos energía para facilitar la exploración.
+			energia = maxf(0.0, energia - delta * 4.0)
 		else:
-			energia = minf(energia_max, energia + delta * 18.0)
+			energia = minf(energia_max, energia + delta * 20.0)
 
 		jugador.velocity.x = mov.x * rapidez
 		jugador.velocity.z = mov.z * rapidez
