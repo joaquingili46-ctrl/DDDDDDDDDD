@@ -468,7 +468,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 122 — ANIMACIÓN DE VACAS Y JABALÍ MEJORADO"
+			version.text = "VERSIÓN 123 — JABALÍ CON MODELO 3D EXTERNO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -7657,7 +7657,8 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		"Alce":"Stag.glb", "Ave":"Pigeon.glb", "Alpaca":"Alpaca.glb",
 		"Caballo":"Horse.glb", "Burro":"Donkey.glb", "Gallina":"Chicken.glb",
 		"Gato":"Cat.glb", "Perro":"Husky.glb", "Toro":"Bull.glb",
-		"Rana":"Frog.glb", "Yeti":"Yeti.glb", "Dinosaurio":"Dino.glb"
+		"Rana":"Frog.glb", "Yeti":"Yeti.glb", "Dinosaurio":"Dino.glb",
+		"Jabali":"wild_boar.glb"
 	}
 	var medidas = {
 		"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.65,2.35,2.5),
@@ -7667,7 +7668,9 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		"Burro":Vector3(1.25,1.75,2.3), "Gallina":Vector3(0.60,0.72,0.82),
 		"Gato":Vector3(0.70,0.78,1.15), "Perro":Vector3(0.90,1.10,1.70),
 		"Toro":Vector3(1.8,2.0,2.8), "Rana":Vector3(1.0,0.8,1.0),
-		"Yeti":Vector3(1.7,2.5,2.2), "Dinosaurio":Vector3(1.8,2.5,3.2)
+		"Yeti":Vector3(1.7,2.5,2.2), "Dinosaurio":Vector3(1.8,2.5,3.2),
+		# Caja visual objetivo: ancho, alto y largo aproximados del jabalí.
+		"Jabali":Vector3(1.4,1.15,1.8)
 	}
 	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
 		# Los GLB de fauna de este paquete usan +Z como frente; el controlador
