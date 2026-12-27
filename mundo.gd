@@ -473,7 +473,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 136 — CASTILLOS Y LAGOS ESTABLES"
+			version.text = "VERSIÓN 137 — RUTAS GLB DE CASTILLOS CORREGIDAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -5167,31 +5167,32 @@ func aplicar_texturas_piedra_castillo_v127(castillo: Node3D, piedra: Color, pied
 	print("ECLIPSE V127: piezas de piedra texturizadas = ", cambiadas, " | fortaleza = ", indice)
 
 
-# V128: busca los modelos descargados aunque Godot los haya importado en subcarpetas.
+# V137: acepta las rutas exactas res:// proporcionadas en Godot.
+# También conserva compatibilidad con búsquedas por nombre de archivo.
 func buscar_modelo_castillo_v128(nombre_archivo: String) -> String:
-	print("ECLIPSE V136: BUSCANDO EN TODO EL PROYECTO: ", nombre_archivo)
-	var clave = nombre_archivo.to_lower()
+	print("ECLIPSE V137: BUSCANDO MODELO: ", nombre_archivo)
+	var clave = nombre_archivo.get_file().to_lower()
 	if cache_rutas_modelos_castillo_v128.has(clave):
-		return str(cache_rutas_modelos_castillo_v128[clave])
+		var ruta_guardada = str(cache_rutas_modelos_castillo_v128[clave])
+		print("ECLIPSE V137: RUTA EN CACHÉ: ", ruta_guardada)
+		return ruta_guardada
 
-	var ruta_directa = "res://assets/models/" + nombre_archivo
+	var ruta_directa = nombre_archivo if nombre_archivo.begins_with("res://") else "res://assets/models/" + nombre_archivo
 	if ResourceLoader.exists(ruta_directa):
 		cache_rutas_modelos_castillo_v128[clave] = ruta_directa
-		print("ECLIPSE V136: archivo encontrado en ruta directa: ", ruta_directa)
+		print("ECLIPSE V137: RUTA EXACTA CONFIRMADA: ", ruta_directa)
 		return ruta_directa
 
+	print("ECLIPSE V137: la ruta exacta no respondió; se intenta búsqueda por nombre: ", clave)
 	var encontrada = buscar_modelo_castillo_en_carpeta_v128(clave, "res://assets/models")
 	if encontrada.is_empty():
-		print("ECLIPSE V136: no estaba en assets/models; se amplía la búsqueda a res://")
 		encontrada = buscar_modelo_castillo_en_carpeta_v128(clave, "res://")
 	cache_rutas_modelos_castillo_v128[clave] = encontrada
 	if encontrada.is_empty():
-		push_error("ECLIPSE V136: NO SE ENCONTRÓ EL ARCHIVO EN TODO res://: " + nombre_archivo)
+		push_error("ECLIPSE V137: NO SE ENCONTRÓ EL ARCHIVO: " + nombre_archivo)
 	else:
-		print("ECLIPSE V136: ARCHIVO ENCONTRADO: ", encontrada)
-	print("ECLIPSE V136: FIN DE BÚSQUEDA: ", nombre_archivo, " => ", encontrada)
+		print("ECLIPSE V137: ARCHIVO ENCONTRADO: ", encontrada)
 	return encontrada
-
 
 func buscar_modelo_castillo_en_carpeta_v128(clave: String, carpeta: String) -> String:
 	var directorio = DirAccess.open(carpeta)
@@ -5224,30 +5225,30 @@ func buscar_modelo_castillo_en_carpeta_v128(clave: String, carpeta: String) -> S
 # Carga un GLB, calcula sus dimensiones reales y lo ajusta a un volumen objetivo.
 # No crea colisiones: las colisiones de la fortaleza anterior se conservan.
 func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: String, posicion: Vector3, tamano: Vector3, giro_y: float = 0.0) -> Node3D:
-	print("ECLIPSE V136: INICIO DE CARGA: ", archivo)
+	print("ECLIPSE V137: INICIO DE CARGA: ", archivo)
 	var ruta = buscar_modelo_castillo_v128(archivo)
-	print("ECLIPSE V136: RUTA RESUELTA PARA ", archivo, " = ", ruta)
+	print("ECLIPSE V137: RUTA RESUELTA PARA ", archivo, " = ", ruta)
 	if ruta.is_empty():
-		print("ECLIPSE V136: ERROR: no se encontró el archivo ", archivo)
-		push_error("ECLIPSE V136: FALLÓ LA BÚSQUEDA de " + archivo)
+		print("ECLIPSE V137: ERROR: no se encontró el archivo ", archivo)
+		push_error("ECLIPSE V137: FALLÓ LA BÚSQUEDA de " + archivo)
 		return null
 
 	if not ResourceLoader.exists(ruta):
-		print("ECLIPSE V136: ERROR: ResourceLoader.exists devolvió false para ", ruta)
-		push_error("ECLIPSE V136: ResourceLoader.exists = false: " + ruta)
+		print("ECLIPSE V137: ERROR: ResourceLoader.exists devolvió false para ", ruta)
+		push_error("ECLIPSE V137: ResourceLoader.exists = false: " + ruta)
 		return null
 
-	print("ECLIPSE V136: ResourceLoader.exists = true para ", ruta)
+	print("ECLIPSE V137: ResourceLoader.exists = true para ", ruta)
 	var recurso = ResourceLoader.load(ruta)
 	if recurso == null:
-		print("ECLIPSE V136: ERROR: ResourceLoader.load devolvió null para ", ruta)
-		push_error("ECLIPSE V136: ResourceLoader.load devolvió null: " + ruta)
+		print("ECLIPSE V137: ERROR: ResourceLoader.load devolvió null para ", ruta)
+		push_error("ECLIPSE V137: ResourceLoader.load devolvió null: " + ruta)
 		return null
-	print("ECLIPSE V136: RECURSO CARGADO: ", archivo, " | tipo = ", recurso.get_class())
+	print("ECLIPSE V137: RECURSO CARGADO: ", archivo, " | tipo = ", recurso.get_class())
 	var escena = recurso as PackedScene
 	if escena == null:
-		print("ECLIPSE V136: ERROR: el recurso no es PackedScene: ", archivo)
-		push_error("ECLIPSE V136: el archivo no se importó como PackedScene: " + ruta + " | tipo = " + str(recurso.get_class()))
+		print("ECLIPSE V137: ERROR: el recurso no es PackedScene: ", archivo)
+		push_error("ECLIPSE V137: el archivo no se importó como PackedScene: " + ruta + " | tipo = " + str(recurso.get_class()))
 		return null
 
 	var instancia = escena.instantiate()
@@ -5287,10 +5288,10 @@ func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: Str
 		else:
 			limites = limites.merge(caja_relativa)
 
-	print("ECLIPSE V136: instancia creada: ", archivo, " | mallas MeshInstance3D = ", mallas.size())
+	print("ECLIPSE V137: instancia creada: ", archivo, " | mallas MeshInstance3D = ", mallas.size())
 	if primera_malla or limites.size.x < 0.001 or limites.size.y < 0.001 or limites.size.z < 0.001:
 		pivote.queue_free()
-		push_error("ECLIPSE V136: el modelo se abrió, pero no tiene mallas 3D con dimensiones válidas: " + ruta)
+		push_error("ECLIPSE V137: el modelo se abrió, pero no tiene mallas 3D con dimensiones válidas: " + ruta)
 		return null
 
 	var factor = minf(tamano.x / limites.size.x, minf(tamano.y / limites.size.y, tamano.z / limites.size.z))
@@ -5305,7 +5306,7 @@ func poner_modelo_castillo_v128(padre: Node3D, archivo: String, nombre_nodo: Str
 	for malla in mallas:
 		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	print("ECLIPSE V136: MODELO CARGADO Y COLOCADO = ", archivo, " | ruta = ", ruta, " | dimensiones = ", limites.size, " | escala = ", factor)
+	print("ECLIPSE V137: MODELO CARGADO Y COLOCADO = ", archivo, " | ruta = ", ruta, " | dimensiones = ", limites.size, " | escala = ", factor)
 	return pivote
 
 
@@ -5331,36 +5332,36 @@ func desactivar_visual_directo_castillo_v133(castillo: Node3D):
 
 
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int):
-	# V136: todos los castillos usan los mismos modelos GLB y no conservan
-	# las colisiones invisibles de la estructura procedural anterior.
+	# V137: rutas exactas copiadas desde el panel FileSystem de Godot.
 	var modelo_fortaleza = poner_modelo_castillo_v128(
-		castillo, "medieval_castle_fortress.glb", "Fortaleza_GLB_V128",
+		castillo, "res://assets/models/medieval-castle-fortress.glb", "Fortaleza_GLB_V137",
 		Vector3(0, 0, -4), Vector3(24, 23, 23), 0.0
 	)
 
-	var murallas_procedurales = castillo.get_node_or_null("Murallas") as StaticBody3D
-	if murallas_procedurales != null:
-		murallas_procedurales.visible = false
-		desactivar_colisiones_castillo_procedural_v133(murallas_procedurales)
-		desactivar_visual_directo_castillo_v133(castillo)
-	torre.visible = false
-	desactivar_colisiones_castillo_procedural_v133(torre)
-
-	# Se conserva la colisión del suelo para caminar, pero se oculta su caja visual vieja.
-	var suelo_procedural = castillo.get_node_or_null("Suelo_Procedural") as StaticBody3D
-	if suelo_procedural != null:
-		for hijo_suelo in suelo_procedural.get_children():
-			if hijo_suelo is MeshInstance3D:
-				hijo_suelo.visible = false
-
+	# Solo ocultamos la arquitectura procedural si la fortaleza GLB se cargó
+	# correctamente. Así nunca queda un castillo vacío si falla algún recurso.
 	if modelo_fortaleza != null:
-		print("ECLIPSE V136: FORTALEZA GLB CONFIRMADA EN ", castillo.name)
+		var murallas_procedurales = castillo.get_node_or_null("Murallas") as StaticBody3D
+		if murallas_procedurales != null:
+			murallas_procedurales.visible = false
+			desactivar_colisiones_castillo_procedural_v133(murallas_procedurales)
+			desactivar_visual_directo_castillo_v133(castillo)
+		torre.visible = false
+		desactivar_colisiones_castillo_procedural_v133(torre)
+
+		# Se conserva la colisión del suelo para caminar, pero se oculta su caja visual vieja.
+		var suelo_procedural = castillo.get_node_or_null("Suelo_Procedural") as StaticBody3D
+		if suelo_procedural != null:
+			for hijo_suelo in suelo_procedural.get_children():
+				if hijo_suelo is MeshInstance3D:
+					hijo_suelo.visible = false
+		print("ECLIPSE V137: FORTALEZA GLB CONFIRMADA EN ", castillo.name)
 	else:
-		print("ECLIPSE V136: ADVERTENCIA: no se pudo colocar medieval_castle_fortress.glb en ", castillo.name)
-		push_error("ECLIPSE V136: NO SE PUDO COLOCAR LA FORTALEZA GLB EN " + castillo.name)
+		print("ECLIPSE V137: se conserva el castillo procedural como respaldo en ", castillo.name)
+		push_warning("V137: no se cargó la fortaleza GLB; se mantiene la arquitectura anterior.")
 
 	var modelo_porton = poner_modelo_castillo_v128(
-		castillo, "medieval_castle_gate.glb", "Porton_GLB_V128",
+		castillo, "res://assets/models/medieval-castle-gate.glb", "Porton_GLB_V137",
 		Vector3(0, 0, 28.0), Vector3(17, 12, 5), 0.0
 	)
 	if modelo_porton != null:
@@ -5369,19 +5370,18 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 				pieza_porton.visible = false
 
 	poner_modelo_castillo_v128(
-		castillo, "medieval_bell_tower.glb", "Torre_Campana_GLB_V128",
+		castillo, "res://assets/models/medieval-bell-tower.glb", "Torre_Campana_GLB_V137",
 		Vector3(22, 0, 1), Vector3(9, 22, 9), 0.0
 	)
 	poner_modelo_castillo_v128(
-		castillo, "low_poly_dungeon_entrance.glb", "Entrada_Mazmorra_GLB_V128",
+		castillo, "res://assets/models/low-poly-dungeon-entrance.glb", "Entrada_Mazmorra_GLB_V137",
 		Vector3(-22, 0, 12), Vector3(9, 7, 8), 0.0
 	)
 	poner_modelo_castillo_v128(
-		castillo, "low_poly_dungeon_room.glb", "Sala_Mazmorra_GLB_V128",
+		castillo, "res://assets/models/low-poly-dungeon-room.glb", "Sala_Mazmorra_GLB_V137",
 		Vector3(-22, 0, -3), Vector3(14, 8, 13), PI
 	)
-	print("ECLIPSE V136: FINALIZÓ EL INTENTO DE LOS CINCO GLB | castillo indice = ", indice, " | nodo = ", castillo.name)
-
+	print("ECLIPSE V137: FINALIZÓ EL INTENTO DE LOS CINCO GLB | castillo indice = ", indice, " | nodo = ", castillo.name)
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
 	objetos_mapa.append(pos)
