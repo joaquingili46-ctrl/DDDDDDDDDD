@@ -258,6 +258,7 @@ const MAX_JUGADORES_ONLINE_V139 = 4
 var semilla_mundo_v139: int = 0
 var datos_carga_pendiente_v139: Dictionary = {}
 var slot_carga_pendiente_v139: int = 0
+var nueva_partida_pendiente_v139: bool = false
 
 var inventario = {
 	"Madera": 0,
@@ -354,6 +355,7 @@ var danos = {
 func _ready():
 	cargar_opciones()
 	_preparar_carga_inicio_v139()
+	nueva_partida_pendiente_v139 = FileAccess.file_exists("user://pending_new_game_v139.txt")
 	if semilla_mundo_v139 <= 0:
 		semilla_mundo_v139 = int(Time.get_ticks_usec() % 2000000000)
 		if semilla_mundo_v139 <= 0:
@@ -373,6 +375,9 @@ func _ready():
 	if not datos_carga_pendiente_v139.is_empty():
 		_aplicar_guardado_v139(datos_carga_pendiente_v139)
 		_borrar_carga_pendiente_v139()
+		iniciar_juego()
+	elif nueva_partida_pendiente_v139:
+		_borrar_nueva_partida_pendiente_v139()
 		iniciar_juego()
 
 
@@ -686,7 +691,19 @@ func salir_del_juego():
 
 func nueva_partida_v139():
 	_borrar_carga_pendiente_v139()
+	var archivo_nueva = FileAccess.open("user://pending_new_game_v139.txt", FileAccess.WRITE)
+	if archivo_nueva == null:
+		mostrar_aviso("No se pudo iniciar una partida nueva.")
+		return
+	archivo_nueva.store_string("1")
+	archivo_nueva.close()
 	get_tree().reload_current_scene()
+
+
+func _borrar_nueva_partida_pendiente_v139():
+	var ruta = "user://pending_new_game_v139.txt"
+	if FileAccess.file_exists(ruta):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ruta))
 
 
 func abrir_cargar_partida_v139():
