@@ -472,7 +472,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 130 — MODELOS GLB EN TODOS LOS CASTILLOS"
+			version.text = "VERSIÓN 131 — CASTILLOS CON ESTRUCTURA GLB VISIBLE"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -5267,8 +5267,16 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		Vector3(0, 0, -4), Vector3(24, 23, 23), 0.0
 	)
 	if modelo_fortaleza != null:
-		# Las colisiones originales de la torre quedan activas; solo se oculta su aspecto procedural.
+		# V131: el GLB reemplaza la apariencia completa del castillo antiguo.
+		# Ocultamos las mallas procedurales de las murallas y la torre,
+		# pero dejamos sus CollisionShape3D activos para conservar la jugabilidad.
 		torre.visible = false
+		var murallas_procedurales = castillo.get_node_or_null("Murallas") as StaticBody3D
+		if murallas_procedurales != null:
+			murallas_procedurales.visible = false
+		print("ECLIPSE V131: estructura procedural oculta; se muestra la fortaleza GLB en ", castillo.name)
+	else:
+		push_warning("V131: no se cargó medieval_castle_fortress.glb; se mantiene la estructura antigua en " + castillo.name)
 
 	var modelo_porton = poner_modelo_castillo_v128(
 		castillo, "medieval_castle_gate.glb", "Porton_GLB_V128",
