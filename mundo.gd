@@ -473,7 +473,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 137 — RUTAS GLB DE CASTILLOS CORREGIDAS"
+			version.text = "VERSIÓN 138 — CASTILLOS CON SALÓN DEL JEFE"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -5331,57 +5331,11 @@ func desactivar_visual_directo_castillo_v133(castillo: Node3D):
 			hijo.visible = false
 
 
+# V138: arquitectura conectada: murallas, acceso abierto y sala del jefe.
+# No se colocan los cinco modelos independientes: no comparten escala ni interiores.
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int):
-	# V137: rutas exactas copiadas desde el panel FileSystem de Godot.
-	var modelo_fortaleza = poner_modelo_castillo_v128(
-		castillo, "res://assets/models/medieval-castle-fortress.glb", "Fortaleza_GLB_V137",
-		Vector3(0, 0, -4), Vector3(24, 23, 23), 0.0
-	)
+	print("ECLIPSE V138: fortaleza conectada con sala del jefe | ", castillo.name)
 
-	# Solo ocultamos la arquitectura procedural si la fortaleza GLB se cargó
-	# correctamente. Así nunca queda un castillo vacío si falla algún recurso.
-	if modelo_fortaleza != null:
-		var murallas_procedurales = castillo.get_node_or_null("Murallas") as StaticBody3D
-		if murallas_procedurales != null:
-			murallas_procedurales.visible = false
-			desactivar_colisiones_castillo_procedural_v133(murallas_procedurales)
-			desactivar_visual_directo_castillo_v133(castillo)
-		torre.visible = false
-		desactivar_colisiones_castillo_procedural_v133(torre)
-
-		# Se conserva la colisión del suelo para caminar, pero se oculta su caja visual vieja.
-		var suelo_procedural = castillo.get_node_or_null("Suelo_Procedural") as StaticBody3D
-		if suelo_procedural != null:
-			for hijo_suelo in suelo_procedural.get_children():
-				if hijo_suelo is MeshInstance3D:
-					hijo_suelo.visible = false
-		print("ECLIPSE V137: FORTALEZA GLB CONFIRMADA EN ", castillo.name)
-	else:
-		print("ECLIPSE V137: se conserva el castillo procedural como respaldo en ", castillo.name)
-		push_warning("V137: no se cargó la fortaleza GLB; se mantiene la arquitectura anterior.")
-
-	var modelo_porton = poner_modelo_castillo_v128(
-		castillo, "res://assets/models/medieval-castle-gate.glb", "Porton_GLB_V137",
-		Vector3(0, 0, 28.0), Vector3(17, 12, 5), 0.0
-	)
-	if modelo_porton != null:
-		for pieza_porton in visuales_porton:
-			if is_instance_valid(pieza_porton):
-				pieza_porton.visible = false
-
-	poner_modelo_castillo_v128(
-		castillo, "res://assets/models/medieval-bell-tower.glb", "Torre_Campana_GLB_V137",
-		Vector3(22, 0, 1), Vector3(9, 22, 9), 0.0
-	)
-	poner_modelo_castillo_v128(
-		castillo, "res://assets/models/low-poly-dungeon-entrance.glb", "Entrada_Mazmorra_GLB_V137",
-		Vector3(-22, 0, 12), Vector3(9, 7, 8), 0.0
-	)
-	poner_modelo_castillo_v128(
-		castillo, "res://assets/models/low-poly-dungeon-room.glb", "Sala_Mazmorra_GLB_V137",
-		Vector3(-22, 0, -3), Vector3(14, 8, 13), PI
-	)
-	print("ECLIPSE V137: FINALIZÓ EL INTENTO DE LOS CINCO GLB | castillo indice = ", indice, " | nodo = ", castillo.name)
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
 	objetos_mapa.append(pos)
@@ -5446,25 +5400,11 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 			muro.add_child(techo_torre)
 			techo_torre.position = Vector3(x, 18.2, z)
 			esfera(muro, Vector3(x, 20.7, z), Vector3(0.18, 0.28, 0.18), Color("#c5a15b"))
-	# Portón procedural V127 como respaldo; sus colisiones permanecen en la muralla.
+	# Entrada abierta: los pilares y el arco tienen colisión, el paso central no.
 	var visuales_porton_v128: Array[MeshInstance3D] = []
-	for lado in [-1.0, 1.0]:
-		var hoja = caja(muro, Vector3(5.8, 7.0, 0.30), Vector3(lado * 3.05, 3.55, 28.45), Color("#5b3d2b")) as MeshInstance3D
-		hoja.rotation.y = -lado * 0.16
-		visuales_porton_v128.append(hoja)
-		for y in [1.0, 3.4, 5.8]:
-			var banda_porton = caja(muro, Vector3(5.65, 0.16, 0.38), Vector3(lado * 3.05, y, 28.42), Color("#777b7d")) as MeshInstance3D
-			visuales_porton_v128.append(banda_porton)
-		for x_local in [-1.8, 0.0, 1.8]:
-			var remache_porton = esfera(muro, Vector3(lado * 3.05 + x_local, 1.8, 28.22), Vector3(0.075, 0.075, 0.06), Color("#c6a15d")) as MeshInstance3D
-			visuales_porton_v128.append(remache_porton)
-	# Pilares y arco: conservamos sus CollisionShape3D aunque se reemplacen las mallas.
-	var pilar_izquierdo_porton = caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(-7.5, 5.0, 28.0), piedra_clara, true) as MeshInstance3D
-	var pilar_derecho_porton = caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(7.5, 5.0, 28.0), piedra_clara, true) as MeshInstance3D
-	var arco_porton = caja(muro, Vector3(17.5, 1.8, 2.0), Vector3(0, 10.2, 28.0), piedra_clara, true) as MeshInstance3D
-	visuales_porton_v128.append(pilar_izquierdo_porton)
-	visuales_porton_v128.append(pilar_derecho_porton)
-	visuales_porton_v128.append(arco_porton)
+	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(-6.5, 4.5, 28.0), piedra_clara, true)
+	caja(muro, Vector3(2.4, 9.0, 2.2), Vector3(6.5, 4.5, 28.0), piedra_clara, true)
+	caja(muro, Vector3(15.4, 1.8, 2.2), Vector3(0, 10.0, 28.0), piedra_clara, true)
 
 	# V50: ventanas estrechas, cornisas y almenas de los torreones.
 	for x in [-32.0, 32.0]:
@@ -5483,18 +5423,23 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	castillo.add_child(suelo_castillo)
 	caja(suelo_castillo, Vector3(60, 0.35, 52), Vector3(0, 0.12, 0), Color("#77736b") if indice != 2 else Color("#b19a72"), true)
 
-	# Torre del homenaje en el centro, con salón y tejado elevado.
+	# Salón del trono: paredes reales, techo y entrada abierta hacia el patio.
+	# Ocupa x=-10..10, z=-24..-4. El jefe espera al fondo.
 	var torre = StaticBody3D.new()
 	torre.name = "Torre_del_Homenaje"
 	castillo.add_child(torre)
-	caja(torre, Vector3(18, 10.0, 16), Vector3(0, 5.0, -4.0), piedra_castillo.darkened(0.12), true)
-	caja(torre, Vector3(20, 1.4, 18), Vector3(0, 10.2, -4.0), piedra_clara)
-	caja(torre, Vector3(6.5, 6.0, 0.5), Vector3(0, 3.5, 4.5), piedra_clara, true)
-	# Ventanas y banderas exteriores.
-	for x in [-5.5, 5.5]:
-		caja(torre, Vector3(1.0, 1.8, 0.16), Vector3(x, 5.2, 3.62), Color("#263d4b"))
-	# V126: techo alto, torrecillas, marcos de ventana y acceso señorial del torreón central.
-	agregar_detalles_torre_homenaje_v126(torre, piedra_castillo, piedra_clara, indice)
+	caja(torre, Vector3(1.2, 8.0, 20.0), Vector3(-10, 4, -14), piedra_castillo, true)
+	caja(torre, Vector3(1.2, 8.0, 20.0), Vector3(10, 4, -14), piedra_castillo, true)
+	caja(torre, Vector3(20, 8.0, 1.2), Vector3(0, 4, -24), piedra_castillo, true)
+	caja(torre, Vector3(6.5, 8.0, 1.2), Vector3(-6.75, 4, -4), piedra_castillo, true)
+	caja(torre, Vector3(6.5, 8.0, 1.2), Vector3(6.75, 4, -4), piedra_castillo, true)
+	caja(torre, Vector3(7.0, 2.0, 1.2), Vector3(0, 7, -4), piedra_clara, true)
+	caja(torre, Vector3(21.5, 0.7, 21.5), Vector3(0, 8.3, -14), Color("#45454b"), true)
+	# Cornisas y pilares interiores; no bloquean el pasillo central.
+	for z in [-8.0, -15.0, -22.0]:
+		for x in [-8.8, 8.8]:
+			caja(torre, Vector3(0.7, 7.5, 0.7), Vector3(x, 3.75, z), piedra_clara)
+	caja(torre, Vector3(5.0, 0.25, 3.0), Vector3(0, 0.34, -21), Color("#733b42"))
 	var color_bandera = Color("#8e3544") if indice == 0 else (Color("#315b83") if indice == 1 else Color("#b58a36"))
 	caja(castillo, Vector3(0.22, 8.0, 0.22), Vector3(0, 10.0, 24.0), Color("#493a2b"))
 	caja(castillo, Vector3(3.4, 1.8, 0.12), Vector3(1.65, 12.5, 24.0), color_bandera)
@@ -5549,7 +5494,7 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	agregar_mamposteria_v63(muro, piedra_castillo, ancho, fondo)
 	aplicar_texturas_piedra_castillo_v127(castillo, piedra_castillo, piedra_clara, indice)
 	agregar_modelos_castillo_v128(castillo, torre, visuales_porton_v128, indice)
-	crear_jefe(pos + Vector3(0, 1, -20), indice)
+	crear_jefe(castillo.to_global(Vector3(0, 0.5, -19)), indice)
 
 
 # V126: detalles visuales de la torre central. Son mallas decorativas sin colisión;
