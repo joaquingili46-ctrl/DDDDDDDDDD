@@ -8996,7 +8996,7 @@ func _physics_process(delta):
 			var rumbo_anterior_agua_v125: Vector3 = animal.get_meta("rumbo_deseado_agua_v125", Vector3.ZERO)
 			var rumbo_seguro_v117: Vector3 = animal.get_meta("rumbo_seguro_fauna_v125", Vector3.ZERO)
 			var cambio_rumbo_agua_v125 = rumbo_deseado_agua_v125.length_squared() > 0.001 and (rumbo_anterior_agua_v125.length_squared() < 0.001 or rumbo_anterior_agua_v125.dot(rumbo_deseado_agua_v125) < 0.90)
-			if reloj_rumbo_agua_v125 <= 0.0 or cambio_rumbo_agua_v125 or rumbo_seguro_v117.length_squared() < 0.001:
+			if reloj_rumbo_agua_v125 <= 0.0 or cambio_rumbo_agua_v125:
 				rumbo_seguro_v117 = rumbo_fauna_evitar_agua_v117(animal.global_position, rumbo)
 				animal.set_meta("rumbo_seguro_fauna_v125", rumbo_seguro_v117)
 				animal.set_meta("rumbo_deseado_agua_v125", rumbo_deseado_agua_v125)
