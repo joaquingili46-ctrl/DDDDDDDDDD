@@ -211,6 +211,8 @@ var reloj_peligros_opt = 0.0
 var reloj_audio_opt = 0.0
 var reloj_ia_opt = 0.0
 var nodos_visibles_activos = 0
+var indice_culling_v125 = 0
+var visibles_ciclo_culling_v125 = 0
 var etiqueta_rendimiento: Label
 var mostrar_rendimiento = false
 var reloj_rendimiento = 0.0
@@ -468,7 +470,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 124 — ANIMACIONES DE FAUNA ACTIVADAS"
+			version.text = "VERSIÓN 125 — FAUNA, TERRENO Y RENDIMIENTO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -741,12 +743,29 @@ func registrar_culling_visual(nodo: Node3D, distancia: float = 180.0):
 func actualizar_culling_mundo():
 	if jugador == null:
 		return
+	if nodos_culling.is_empty():
+		indice_culling_v125 = 0
+		visibles_ciclo_culling_v125 = 0
+		nodos_visibles_activos = 0
+		return
+	# V125: repartir el trabajo entre varios frames para evitar un pico al
+	# recalcular de golpe la visibilidad de toda la vegetación y estructuras.
 	var posicion_jugador = Vector2(jugador.global_position.x, jugador.global_position.z)
-	nodos_visibles_activos = 0
-	for i in range(nodos_culling.size() - 1, -1, -1):
-		var nodo = nodos_culling[i]
+	var procesados_v125 = 0
+	while procesados_v125 < 48 and not nodos_culling.is_empty():
+		if indice_culling_v125 >= nodos_culling.size():
+			nodos_visibles_activos = visibles_ciclo_culling_v125
+			indice_culling_v125 = 0
+			visibles_ciclo_culling_v125 = 0
+			break
+		var nodo = nodos_culling[indice_culling_v125]
 		if not is_instance_valid(nodo):
-			nodos_culling.remove_at(i)
+			nodos_culling.remove_at(indice_culling_v125)
+			procesados_v125 += 1
+			if indice_culling_v125 >= nodos_culling.size():
+				nodos_visibles_activos = visibles_ciclo_culling_v125
+				indice_culling_v125 = 0
+				visibles_ciclo_culling_v125 = 0
 			continue
 		var distancia_maxima = float(nodo.get_meta("ef_distancia_culling", 180.0))
 		var posicion_nodo = Vector2(nodo.global_position.x, nodo.global_position.z)
@@ -761,7 +780,13 @@ func actualizar_culling_mundo():
 					nodo.collision_layer = 0
 					nodo.collision_mask = 0
 		if visible_cerca:
-			nodos_visibles_activos += 1
+			visibles_ciclo_culling_v125 += 1
+		indice_culling_v125 += 1
+		procesados_v125 += 1
+		if indice_culling_v125 >= nodos_culling.size():
+			nodos_visibles_activos = visibles_ciclo_culling_v125
+			indice_culling_v125 = 0
+			visibles_ciclo_culling_v125 = 0
 
 
 func cargar_opciones():
@@ -1126,6 +1151,25 @@ var texturas_terreno_cache_v106: Dictionary = {}
 var materiales_terreno_cache_v106: Dictionary = {}
 
 
+# V125: texturas de respaldo ya incluidas en el paquete de naturaleza.
+# Se usan solo cuando faltan los mapas Grass/Dirt configurados por el usuario.
+func ruta_textura_respaldo_terreno_v125(tipo: String, mapa: String) -> String:
+	var ruta = ""
+	if tipo == "grass":
+		if mapa == "albedo":
+			ruta = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/granite-cliff-end-slope_grass.jpg"
+		elif mapa == "normal":
+			ruta = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/granite-cliff-end-slope_grass_normal.jpg"
+	elif tipo == "dirt":
+		if mapa == "albedo":
+			ruta = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff_sand.jpg"
+		elif mapa == "normal":
+			ruta = "res://assets/models/Naturaleza/Naturaleza/Naturaleza/sea-cliff_sand_normal.jpg"
+	if ruta != "" and ResourceLoader.exists(ruta):
+		return ruta
+	return ""
+
+
 func buscar_archivo_textura_terreno_v106(tipo: String, mapa: String) -> String:
 	var nombre_tipo_mayus_v106 = tipo.to_upper()
 	var candidatas_carpeta_v106 = [
@@ -1149,6 +1193,10 @@ func buscar_archivo_textura_terreno_v106(tipo: String, mapa: String) -> String:
 			carpeta_raiz_v106 = candidata_v106
 			break
 	if carpeta_raiz_v106 == "":
+		var respaldo_sin_carpeta_v125 = ruta_textura_respaldo_terreno_v125(tipo, mapa)
+		if respaldo_sin_carpeta_v125 != "":
+			print("V125 TEXTURA DE RESPALDO: ", tipo, " ", mapa, " -> ", respaldo_sin_carpeta_v125)
+			return respaldo_sin_carpeta_v125
 		push_warning("V106: no existe carpeta para " + tipo + ". Revisá assets/textures/terreno/" + tipo)
 		return ""
 	print("V106 BUSCANDO: ", tipo, " en ", carpeta_raiz_v106)
@@ -1203,6 +1251,10 @@ func buscar_archivo_textura_terreno_v106(tipo: String, mapa: String) -> String:
 			if "normal" in nombre_lower_v106:
 				print("V106 MAPA NORMAL ALTERNATIVO: ", archivo_v106)
 				return archivo_v106
+	var respaldo_mapa_v125 = ruta_textura_respaldo_terreno_v125(tipo, mapa)
+	if respaldo_mapa_v125 != "":
+		print("V125 TEXTURA DE RESPALDO: ", tipo, " ", mapa, " -> ", respaldo_mapa_v125)
+		return respaldo_mapa_v125
 	push_warning("V106: no encontré " + mapa + " en " + carpeta_raiz_v106 + ". Archivos detectados: " + str(archivos_v106))
 	return ""
 
@@ -7659,6 +7711,10 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	animal.set_meta("hundiendo_v117", false)
 	animal.set_meta("tiempo_hundiendo_v117", 0.0)
 	animal.set_meta("impulso_empuje_v117", Vector3.ZERO)
+	animal.set_meta("reloj_empuje_jugador_v125", 0.0)
+	animal.set_meta("reloj_rumbo_seguro_fauna_v125", randf_range(0.0, 0.12))
+	animal.set_meta("rumbo_seguro_fauna_v125", Vector3.ZERO)
+	animal.set_meta("rumbo_deseado_agua_v125", Vector3.ZERO)
 	add_child(animal)
 
 	# V55: fauna externa; las colisiones y la IA siguen siendo las originales.
@@ -7668,7 +7724,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		"Caballo":"Horse.glb", "Burro":"Donkey.glb", "Gallina":"Chicken.glb",
 		"Gato":"Cat.glb", "Perro":"Husky.glb", "Toro":"Bull.glb",
 		"Rana":"Frog.glb", "Yeti":"Yeti.glb", "Dinosaurio":"Dino.glb",
-		"Jabali":"wild_boar.glb"
+		"Jabali":"wild_boar.glb", "Lobo":"Wolf.glb"
 	}
 	var medidas = {
 		"Vaca":Vector3(1.3,1.6,2.4), "Ciervo":Vector3(1.65,2.35,2.5),
@@ -7680,7 +7736,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		"Toro":Vector3(1.8,2.0,2.8), "Rana":Vector3(1.0,0.8,1.0),
 		"Yeti":Vector3(1.7,2.5,2.2), "Dinosaurio":Vector3(1.8,2.5,3.2),
 		# Caja visual objetivo: ancho, alto y largo aproximados del jabalí.
-		"Jabali":Vector3(1.4,1.15,1.8)
+		"Jabali":Vector3(1.4,1.15,1.8), "Lobo":Vector3(1.45,1.20,1.9)
 	}
 	if modelos.has(tipo) and poner_modelo_v55(animal, modelos[tipo], medidas[tipo]):
 		# Los GLB de fauna de este paquete usan +Z como frente; el controlador
@@ -8512,8 +8568,8 @@ func _physics_process(delta):
 	actualizar_tiburones(delta)
 	actualizar_magia(delta)
 	reloj_culling += delta
-	if reloj_culling >= 0.60:
-		reloj_culling = 0.0
+	if reloj_culling >= 0.05:
+		reloj_culling = fposmod(reloj_culling, 0.05)
 		actualizar_culling_mundo()
 	reloj_peligros_opt += delta
 	if reloj_peligros_opt >= 0.10:
@@ -8630,12 +8686,17 @@ func _physics_process(delta):
 			var choque_v117 = jugador.get_slide_collision(choque_i_v117)
 			var cuerpo_empujado_v117 = choque_v117.get_collider()
 			if cuerpo_empujado_v117 is CharacterBody3D and cuerpo_empujado_v117.has_meta("animal"):
-				var direccion_empuje_v117 = Vector3(mov.x, 0.0, mov.z)
-				if direccion_empuje_v117.length_squared() < 0.001:
-					direccion_empuje_v117 = -choque_v117.get_normal()
-				direccion_empuje_v117.y = 0.0
-				if direccion_empuje_v117.length_squared() > 0.001:
-					cuerpo_empujado_v117.set_meta("impulso_empuje_v117", direccion_empuje_v117.normalized() * 3.4 + Vector3.UP * 0.85)
+				var bloqueo_empuje_v125 = float(cuerpo_empujado_v117.get_meta("reloj_empuje_jugador_v125", 0.0))
+				if bloqueo_empuje_v125 <= 0.0:
+					var direccion_empuje_v117 = Vector3(mov.x, 0.0, mov.z)
+					if direccion_empuje_v117.length_squared() < 0.001:
+						direccion_empuje_v117 = -choque_v117.get_normal()
+					direccion_empuje_v117.y = 0.0
+					if direccion_empuje_v117.length_squared() > 0.001:
+						var tipo_empujado_v125 = str(cuerpo_empujado_v117.get_meta("tipo_animal", ""))
+						var fuerza_empuje_v125 = 1.45 if tipo_empujado_v125 == "Vaca" else 1.70
+						cuerpo_empujado_v117.set_meta("impulso_empuje_v117", direccion_empuje_v117.normalized() * fuerza_empuje_v125 + Vector3.UP * 0.06)
+						cuerpo_empujado_v117.set_meta("reloj_empuje_jugador_v125", 0.55)
 		if barco_montado and is_instance_valid(barco_actual):
 			jugador.global_position.y = 0.95
 			jugador.velocity.y = 0.0
@@ -8821,6 +8882,8 @@ func _physics_process(delta):
 			var delta_ia = delta
 			if not is_instance_valid(animal):
 				continue
+			var bloqueo_empuje_restante_v125 = maxf(0.0, float(animal.get_meta("reloj_empuje_jugador_v125", 0.0)) - delta_ia)
+			animal.set_meta("reloj_empuje_jugador_v125", bloqueo_empuje_restante_v125)
 			if bool(animal.get_meta("hundiendo_v117", false)):
 				# El animal se hunde hasta tocar el fondo físico y queda allí; no desaparece bajo el mapa.
 				animal.velocity.x = move_toward(animal.velocity.x, 0.0, delta_ia * 7.0)
@@ -8927,7 +8990,18 @@ func _physics_process(delta):
 			# V56: acelerar y girar gradualmente para evitar cambios bruscos.
 			var velocidad_actual = float(animal.get_meta("velocidad_suave_v56", 0.0))
 			velocidad_actual = move_toward(velocidad_actual, velocidad_animal, delta_ia * 2.8)
-			var rumbo_seguro_v117 = rumbo_fauna_evitar_agua_v117(animal.global_position, rumbo)
+			# V125: evitar recalcular muchas muestras de agua en cada frame por animal.
+			var reloj_rumbo_agua_v125 = maxf(0.0, float(animal.get_meta("reloj_rumbo_seguro_fauna_v125", 0.0)) - delta_ia)
+			var rumbo_deseado_agua_v125 = rumbo.normalized() if rumbo.length_squared() > 0.001 else Vector3.ZERO
+			var rumbo_anterior_agua_v125: Vector3 = animal.get_meta("rumbo_deseado_agua_v125", Vector3.ZERO)
+			var rumbo_seguro_v117: Vector3 = animal.get_meta("rumbo_seguro_fauna_v125", Vector3.ZERO)
+			var cambio_rumbo_agua_v125 = rumbo_deseado_agua_v125.length_squared() > 0.001 and (rumbo_anterior_agua_v125.length_squared() < 0.001 or rumbo_anterior_agua_v125.dot(rumbo_deseado_agua_v125) < 0.90)
+			if reloj_rumbo_agua_v125 <= 0.0 or cambio_rumbo_agua_v125 or rumbo_seguro_v117.length_squared() < 0.001:
+				rumbo_seguro_v117 = rumbo_fauna_evitar_agua_v117(animal.global_position, rumbo)
+				animal.set_meta("rumbo_seguro_fauna_v125", rumbo_seguro_v117)
+				animal.set_meta("rumbo_deseado_agua_v125", rumbo_deseado_agua_v125)
+				reloj_rumbo_agua_v125 = 0.22 + randf_range(0.0, 0.06)
+			animal.set_meta("reloj_rumbo_seguro_fauna_v125", reloj_rumbo_agua_v125)
 			if rumbo_seguro_v117.length_squared() > 0.001:
 				rumbo = rumbo_seguro_v117
 			else:
@@ -9407,13 +9481,19 @@ func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
 				for clip in reproductor.get_animation_list():
 					var nombre = str(clip).to_lower()
 					if ("idle" in nombre or "rest" in nombre or "reposo" in nombre) and not ("hitreact" in nombre or "headlow" in nombre):
-						if reposo == "" or nombre == "idle" or nombre.ends_with("|idle"):
+						if nombre == "idle" or nombre == "rest" or nombre == "reposo":
+							reposo = str(clip)
+						elif reposo == "":
 							reposo = str(clip)
 					if "gallop" in nombre or "run" in nombre or "sprint" in nombre or "jog" in nombre:
-						if correr == "" or nombre == "run" or nombre.ends_with("|run") or nombre == "gallop" or nombre.ends_with("|gallop"):
+						if nombre == "gallop" or nombre == "run" or nombre == "sprint" or nombre == "jog":
+							correr = str(clip)
+						elif correr == "":
 							correr = str(clip)
 					if "walk" in nombre or "trot" in nombre:
-						if caminar == "" or nombre == "walk" or nombre.ends_with("|walk"):
+						if nombre == "walk" or nombre == "trot":
+							caminar = str(clip)
+						elif caminar == "":
 							caminar = str(clip)
 				datos.append([reproductor, reposo, caminar, correr])
 		animal.set_meta("clips_fauna_v124", datos)
@@ -9428,7 +9508,7 @@ func animar_fauna_glb_v57(animal: Node3D, velocidad: float):
 		var elegido = reposo
 		if velocidad > 2.5 and correr != "":
 			elegido = correr
-		elif velocidad > 0.65:
+		elif velocidad > 0.18:
 			elegido = caminar if caminar != "" else correr
 		if elegido != "" and (reproductor.current_animation != elegido or not reproductor.is_playing()):
 			var clip_anim = reproductor.get_animation(elegido)
