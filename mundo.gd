@@ -472,7 +472,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 128 — CASTILLOS CON MODELOS 3D GLB"
+			version.text = "VERSIÓN 129 — MINAS CON ESCALERAS Y BOCAS ABIERTAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -4369,6 +4369,86 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		crear_recurso_especial(pos + Vector3(35, 0.20, 30), "Cristal dracónico", Color("#a77be8"))
 
 
+# V129: escalera abierta de mina, sin puerta ni plataforma de ascensor.
+func crear_escalera_abierta_mina_v129(padre: Node3D, ancho: float = 2.8, cantidad_pasos: int = 9, altura_inicio: float = 0.9, desnivel: float = 0.19, sentido_z: float = -1.0, ascendente: bool = false):
+	var madera = Color("#69472f")
+	var madera_clara = Color("#946b43")
+	var paso_z = 0.56
+	var ultima_y = altura_inicio
+	var ultima_z = 0.35
+
+	for i in range(cantidad_pasos):
+		var avance = float(i)
+		var y = altura_inicio + avance * desnivel if ascendente else altura_inicio - avance * desnivel
+		var z = sentido_z * (0.35 + avance * paso_z)
+		ultima_y = y
+		ultima_z = z
+		var escalon = caja(padre, Vector3(ancho, 0.22, 0.72), Vector3(0, y, z), madera, true) as MeshInstance3D
+		escalon.name = "Escalon_Mina_V129_%02d" % i
+		var borde = caja(padre, Vector3(ancho * 0.94, 0.07, 0.12), Vector3(0, y + 0.13, z - sentido_z * 0.27), madera_clara) as MeshInstance3D
+		borde.name = "Borde_Escalon_Mina_V129_%02d" % i
+
+		# Postes de apoyo y barandas laterales cada dos escalones.
+		if i % 2 == 0:
+			for lado in [-1.0, 1.0]:
+				caja(padre, Vector3(0.14, 1.05, 0.14), Vector3(lado * (ancho * 0.5 + 0.12), y + 0.57, z), madera)
+	
+	var y_final_baranda = ultima_y + (0.30 if ascendente else 0.30)
+	for lado in [-1.0, 1.0]:
+		var lateral = lado * (ancho * 0.5 + 0.12)
+		crear_rama_visual(
+			padre,
+			Vector3(lateral, altura_inicio + 1.02, sentido_z * 0.35),
+			Vector3(lateral, y_final_baranda + 1.02, ultima_z),
+			0.11,
+			madera_clara
+		)
+
+	# La oscuridad al final marca el hueco al que descienden los escalones.
+	var hueco = MeshInstance3D.new()
+	var forma_hueco = CylinderMesh.new()
+	forma_hueco.top_radius = ancho * 0.72
+	forma_hueco.bottom_radius = ancho * 0.72
+	forma_hueco.height = 0.045
+	forma_hueco.radial_segments = 24
+	hueco.mesh = forma_hueco
+	var material_hueco = StandardMaterial3D.new()
+	material_hueco.albedo_color = Color("#090b0d")
+	material_hueco.roughness = 1.0
+	hueco.material_override = material_hueco
+	hueco.position = Vector3(0, ultima_y - 0.34, ultima_z - sentido_z * 0.65)
+	padre.add_child(hueco)
+
+
+# V129: entrada irregular de mina. La boca está abierta y la escalera se pierde bajo tierra.
+func crear_boca_mina_abierta_v129(entrada: StaticBody3D):
+	var roca_oscura = Color("#474540")
+	var roca_clara = Color("#686259")
+	# Rocas irregulares laterales y dintel natural: no hay hojas de puerta.
+	for lado in [-1.0, 1.0]:
+		esfera(entrada, Vector3(lado * 1.82, 0.62, 0.10), Vector3(1.35, 1.35, 1.15), roca_oscura)
+		esfera(entrada, Vector3(lado * 2.15, 1.48, -0.40), Vector3(0.85, 0.92, 1.0), roca_clara)
+		esfera(entrada, Vector3(lado * 1.10, 2.52, -0.18), Vector3(1.05, 0.62, 0.95), roca_oscura)
+	esfera(entrada, Vector3(0, 3.02, -0.30), Vector3(1.65, 0.60, 1.05), roca_clara)
+	# Refuerzo de madera de mina, separado del hueco para no bloquear el paso.
+	for lado in [-1.0, 1.0]:
+		caja(entrada, Vector3(0.18, 2.75, 0.18), Vector3(lado * 1.48, 1.42, 0.32), Color("#5b3d29"))
+	crear_rama_visual(entrada, Vector3(-1.58, 2.72, 0.32), Vector3(1.58, 2.72, 0.32), 0.12, Color("#815b38"))
+	# Escalones descendentes visibles desde el exterior.
+	crear_escalera_abierta_mina_v129(entrada, 2.35, 9, 0.78, 0.18, -1.0, false)
+	var antorcha = Node3D.new()
+	antorcha.position = Vector3(2.75, 1.05, 0.05)
+	entrada.add_child(antorcha)
+	caja(antorcha, Vector3(0.12, 0.75, 0.12), Vector3.ZERO, Color("#583c2b"))
+	esfera(antorcha, Vector3(0, 0.48, 0), Vector3(0.26, 0.42, 0.26), Color("#e88a3a"))
+	var luz = OmniLight3D.new()
+	luz.position = Vector3(0, 0.60, 0)
+	luz.light_color = Color("#ffad65")
+	luz.light_energy = 0.75
+	luz.omni_range = 8.0
+	antorcha.add_child(luz)
+
+
 func crear_cueva(pos: Vector3, nombre: String):
 	var entrada = StaticBody3D.new()
 	entrada.name = nombre.replace(" ", "_")
@@ -4377,23 +4457,19 @@ func crear_cueva(pos: Vector3, nombre: String):
 	add_child(entrada)
 	registrar_culling_visual(entrada, 185.0)
 
-	# Boca oscura y arco de roca para reconocer la mina desde lejos.
-	caja(entrada, Vector3(3.8, 3.8, 0.35), Vector3(0, 1.9, -0.3), Color("#171b20"))
-	caja_cueva(entrada, Vector3(0.85, 3.2, 1.15), Vector3(-1.55, 1.6, 0), Color("#55534d"))
-	caja(entrada, Vector3(0.85, 3.2, 1.15), Vector3(1.55, 1.6, 0), Color("#55534d"))
-	caja_cueva(entrada, Vector3(3.9, 0.8, 1.2), Vector3(0, 3.25, 0), Color("#625d54"))
-	caja_cueva(entrada, Vector3(4.4, 0.22, 1.8), Vector3(0, 0.08, 0.45), Color("#95866d"))
+	# V129: hueco abierto de roca con escalera descendente; no hay puerta ni ascensor.
+	crear_boca_mina_abierta_v129(entrada)
 	var objetivo_entrada = CollisionShape3D.new()
 	var forma_entrada = BoxShape3D.new()
-	forma_entrada.size = Vector3(1.25, 1.7, 0.45)
+	forma_entrada.size = Vector3(2.0, 2.2, 1.2)
 	objetivo_entrada.shape = forma_entrada
-	objetivo_entrada.position = Vector3(0, 1.0, 0.55)
+	objetivo_entrada.position = Vector3(0, 1.15, 1.35)
 	entrada.add_child(objetivo_entrada)
 	var cartel = Label3D.new()
-	cartel.text = nombre + "\nE PARA ENTRAR"
-	cartel.font_size = 34
+	cartel.text = nombre + "\nE PARA DESCENDER"
+	cartel.font_size = 30
 	cartel.modulate = Color("#f3d69a")
-	cartel.position = Vector3(0, 4.25, 0.15)
+	cartel.position = Vector3(0, 3.85, 1.0)
 	entrada.add_child(cartel)
 	objetos_mapa.append(pos)
 
@@ -4431,24 +4507,24 @@ func crear_interior_mina():
 	cristal_luz.position = Vector3(-11, 1.8, -8)
 	sala.add_child(cristal_luz)
 
-	# Punto de salida interactivo, visible apenas entrás.
+	# V129: salida por un hueco con escalones ascendentes. Corregida la posición local del nodo.
 	var salida = StaticBody3D.new()
 	salida.name = "Salida_Mina"
-	salida.position = centro + Vector3(0, 1.0, 15)
+	salida.position = Vector3(0, 0.0, 15)
 	salida.set_meta("salida_cueva", true)
 	sala.add_child(salida)
-	caja(salida, Vector3(2.2, 2.6, 0.25), Vector3(0, 0.4, 0), Color("#274a43"))
+	crear_escalera_abierta_mina_v129(salida, 2.5, 8, 0.08, 0.22, 1.0, true)
 	var salida_col = CollisionShape3D.new()
-	var salida_forma = BoxShape3D.new()
-	salida_forma.size = Vector3(2.2, 2.5, 0.8)
+	var salida_forma = SphereShape3D.new()
+	salida_forma.radius = 1.45
 	salida_col.shape = salida_forma
-	salida_col.position.y = 0.4
+	salida_col.position = Vector3(0, 1.0, 0.7)
 	salida.add_child(salida_col)
 	var texto_salida = Label3D.new()
-	texto_salida.text = "SALIDA\nE"
-	texto_salida.font_size = 44
+	texto_salida.text = "ESCALERA A SUPERFICIE\nE"
+	texto_salida.font_size = 30
 	texto_salida.modulate = Color("#a4edc4")
-	texto_salida.position = Vector3(0, 2.1, 0.2)
+	texto_salida.position = Vector3(0, 3.0, 1.2)
 	salida.add_child(texto_salida)
 
 	# Menas de hierro/cristal: requieren un pico para extraer el mineral.
@@ -4763,24 +4839,25 @@ func crear_cofre_mina(pos: Vector3, botin: Dictionary):
 
 func crear_escalera_mina(pos: Vector3, destino: int, texto: String):
 	var escalera = StaticBody3D.new()
+	escalera.name = "Hueco_Escalera_Mina_Nivel_%d" % destino
 	escalera.position = pos
 	escalera.set_meta("escalera_mina", true)
 	escalera.set_meta("destino_mina", destino)
 	add_child(escalera)
-	for i in range(4):
-		caja(escalera, Vector3(1.7, 0.18, 0.55), Vector3(0, 0.18 * i, -0.48 * i), Color("#765238"), i == 0)
+	# Escalera amplia con barandas que desciende a un pozo oscuro.
+	crear_escalera_abierta_mina_v129(escalera, 2.8, 8, 0.95, 0.19, -1.0, false)
 	var cartel = Label3D.new()
 	cartel.text = texto + "\n[E]"
-	cartel.position = Vector3(0, 2.0, -0.5)
+	cartel.position = Vector3(0, 2.7, 1.1)
 	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	cartel.font_size = 28
+	cartel.font_size = 27
 	cartel.modulate = Color("#edcf98")
 	escalera.add_child(cartel)
 	var col = CollisionShape3D.new()
 	var forma = SphereShape3D.new()
-	forma.radius = 1.25
+	forma.radius = 1.5
 	col.shape = forma
-	col.position = Vector3(0, 0.8, 0)
+	col.position = Vector3(0, 1.0, 0.8)
 	escalera.add_child(col)
 
 
