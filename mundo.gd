@@ -470,7 +470,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 125 — FAUNA, TERRENO Y RENDIMIENTO"
+			version.text = "VERSIÓN 126 — PRADERA TEXTURIZADA Y CASTILLOS MEJORADOS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#84918a"))
@@ -2148,6 +2148,8 @@ func crear_material_transicion_bioma(color: Color) -> ShaderMaterial:
 shader_type spatial;
 render_mode cull_disabled;
 uniform vec4 tono_bioma : source_color = vec4(0.26, 0.39, 0.22, 1.0);
+uniform sampler2D textura_pasto_bioma : source_color, repeat_enable;
+uniform sampler2D textura_tierra_bioma : source_color, repeat_enable;
 uniform int cantidad_lagos_mascara_v115 = 0;
 uniform vec4 lagos_mascara_v115[16];
 varying vec3 posicion_bioma;
@@ -2167,17 +2169,30 @@ void fragment() {
 			}
 		}
 	}
-	float manchas = sin(posicion_bioma.x * 0.035 + sin(posicion_bioma.z * 0.027) * 2.0) * 0.5 + 0.5;
-	float grano = fract(sin(dot(floor(posicion_bioma.xz * 0.72), vec2(127.1, 311.7))) * 43758.5453);
-	vec3 tono = tono_bioma.rgb * (0.84 + manchas * 0.16 + grano * 0.08);
-	vec3 suelo_base = vec3(0.20, 0.31, 0.12);
-	ALBEDO = mix(suelo_base, tono, clamp(COLOR.r, 0.0, 1.0));
+	// V126: cada parche de bioma conserva el detalle de las texturas del suelo,
+	// en lugar de taparlas con una capa de color casi uniforme.
+	vec2 uv_suelo = posicion_bioma.xz * 0.16;
+	vec3 textura_pasto = texture(textura_pasto_bioma, uv_suelo).rgb;
+	vec3 textura_tierra = texture(textura_tierra_bioma, uv_suelo * 0.92).rgb;
+	float manchas = fract(sin(dot(floor(posicion_bioma.xz * 0.038), vec2(127.1, 311.7))) * 43758.5453);
+	float grano = fract(sin(dot(floor(posicion_bioma.xz * 0.72), vec2(269.5, 183.3))) * 24634.6345);
+	float mezcla_tierra = 0.08 + smoothstep(0.72, 0.94, manchas) * 0.18;
+	vec3 textura_suelo = mix(textura_pasto, textura_tierra, mezcla_tierra);
+	vec3 tono = tono_bioma.rgb * (0.92 + manchas * 0.10 + grano * 0.035);
+	vec3 color_teñido = textura_suelo * (vec3(0.86) + tono * 0.44);
+	ALBEDO = mix(textura_suelo, color_teñido, clamp(COLOR.r, 0.0, 1.0));
 	ROUGHNESS = 0.98;
 }
 """
 	var material = ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("tono_bioma", color)
+	var textura_pasto_bioma_v126 = cargar_textura_terreno_v106("grass", "albedo")
+	var textura_tierra_bioma_v126 = cargar_textura_terreno_v106("dirt", "albedo")
+	if textura_pasto_bioma_v126 != null:
+		material.set_shader_parameter("textura_pasto_bioma", textura_pasto_bioma_v126)
+	if textura_tierra_bioma_v126 != null:
+		material.set_shader_parameter("textura_tierra_bioma", textura_tierra_bioma_v126)
 	aplicar_mascara_lagos_material_v115(material)
 	materiales_compartidos[clave] = material
 	return material
@@ -5087,6 +5102,8 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	# Ventanas y banderas exteriores.
 	for x in [-5.5, 5.5]:
 		caja(torre, Vector3(1.0, 1.8, 0.16), Vector3(x, 5.2, 3.62), Color("#263d4b"))
+	# V126: techo alto, torrecillas, marcos de ventana y acceso señorial del torreón central.
+	agregar_detalles_torre_homenaje_v126(torre, piedra_castillo, piedra_clara, indice)
 	var color_bandera = Color("#8e3544") if indice == 0 else (Color("#315b83") if indice == 1 else Color("#b58a36"))
 	caja(castillo, Vector3(0.22, 8.0, 0.22), Vector3(0, 10.0, 24.0), Color("#493a2b"))
 	caja(castillo, Vector3(3.4, 1.8, 0.12), Vector3(1.65, 12.5, 24.0), color_bandera)
@@ -5140,6 +5157,97 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	# V63: mamposteria visual en lotes, sin agregar colisiones ni nodos por ladrillo.
 	agregar_mamposteria_v63(muro, piedra_castillo, ancho, fondo)
 	crear_jefe(pos + Vector3(0, 1, -20), indice)
+
+
+# V126: detalles visuales de la torre central. Son mallas decorativas sin colisión;
+# la estructura y las colisiones originales de la fortaleza se mantienen.
+func agregar_detalles_torre_homenaje_v126(torre: StaticBody3D, piedra: Color, piedra_clara: Color, indice: int):
+	var material_techo = obtener_material_visual(Color("#3d4650") if indice != 3 else Color("#46505a"), 0.9)
+	var alero = caja(torre, Vector3(21.0, 0.55, 19.0), Vector3(0, 10.72, -4.0), piedra_clara)
+	alero.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Tejado piramidal de cuatro caras, con un pequeño alero alrededor del torreón.
+	var malla_techo = CylinderMesh.new()
+	malla_techo.top_radius = 0.04
+	malla_techo.bottom_radius = 13.0
+	malla_techo.height = 5.6
+	malla_techo.radial_segments = 4
+	var techo = MeshInstance3D.new()
+	techo.name = "Tejado_Piramidal_Torre_Homenaje_V126"
+	techo.mesh = malla_techo
+	techo.material_override = material_techo
+	techo.rotation.y = PI * 0.25
+	techo.position = Vector3(0, 13.55, -4.0)
+	techo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	torre.add_child(techo)
+
+	# Pináculo metálico en la punta del tejado.
+	var mastil = MeshInstance3D.new()
+	var malla_mastil = CylinderMesh.new()
+	malla_mastil.top_radius = 0.035
+	malla_mastil.bottom_radius = 0.075
+	malla_mastil.height = 1.55
+	malla_mastil.radial_segments = 6
+	mastil.mesh = malla_mastil
+	mastil.material_override = obtener_material_visual(Color("#8b7959"), 0.58, 0.35)
+	mastil.position = Vector3(0, 17.05, -4.0)
+	mastil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	torre.add_child(mastil)
+	esfera(torre, Vector3(0, 17.92, -4.0), Vector3(0.22, 0.28, 0.22), Color("#c4a15d"))
+
+	# Pilastras que marcan las esquinas y dan profundidad a la fachada.
+	for x in [-8.35, 8.35]:
+		for z in [-11.35, 3.35]:
+			caja(torre, Vector3(0.78, 9.75, 0.78), Vector3(x, 5.05, z), piedra_clara.darkened(0.05))
+			caja(torre, Vector3(1.05, 0.45, 1.05), Vector3(x, 9.95, z), piedra_clara)
+
+	# Marcos de piedra y alféizares para las dos ventanas frontales.
+	for x in [-5.5, 5.5]:
+		for lado in [-1.0, 1.0]:
+			caja(torre, Vector3(0.18, 2.35, 0.24), Vector3(x + lado * 0.62, 5.2, 3.83), piedra_clara)
+		caja(torre, Vector3(1.42, 0.22, 0.34), Vector3(x, 4.03, 3.83), piedra_clara)
+		caja(torre, Vector3(1.42, 0.22, 0.34), Vector3(x, 6.37, 3.83), piedra_clara)
+
+	# Portón de roble decorativo sobre la entrada de la torre.
+	var madera_puerta = Color("#563a2b")
+	caja(torre, Vector3(3.4, 5.55, 0.18), Vector3(0, 3.05, 4.83), madera_puerta)
+	caja(torre, Vector3(0.16, 5.6, 0.24), Vector3(-1.05, 3.05, 4.96), Color("#a17a49"))
+	caja(torre, Vector3(0.16, 5.6, 0.24), Vector3(1.05, 3.05, 4.96), Color("#a17a49"))
+	for y in [1.15, 3.0, 4.85]:
+		caja(torre, Vector3(3.35, 0.16, 0.25), Vector3(0, y, 4.97), Color("#777b80"))
+	caja(torre, Vector3(0.18, 5.6, 0.25), Vector3(0, 3.05, 5.0), Color("#a17a49"))
+
+	# Escudo heráldico sobre el acceso, cambia de color según la fortaleza.
+	var color_escudo = Color("#8e3544") if indice == 0 else (Color("#315b83") if indice == 1 else Color("#b58a36"))
+	var placa = esfera(torre, Vector3(0, 7.65, 4.35), Vector3(0.82, 0.92, 0.16), Color("#c1a36b"))
+	placa.rotation.z = PI * 0.25
+	esfera(torre, Vector3(0, 7.65, 4.51), Vector3(0.43, 0.52, 0.08), color_escudo)
+
+	# Dos pequeñas torrecillas de cubierta con remates cónicos.
+	for x in [-6.7, 6.7]:
+		var base_torre = MeshInstance3D.new()
+		var cilindro_base = CylinderMesh.new()
+		cilindro_base.top_radius = 1.05
+		cilindro_base.bottom_radius = 1.25
+		cilindro_base.height = 2.2
+		cilindro_base.radial_segments = 8
+		base_torre.mesh = cilindro_base
+		base_torre.material_override = obtener_material_visual(piedra.darkened(0.08))
+		base_torre.position = Vector3(x, 11.75, -4.0)
+		base_torre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		torre.add_child(base_torre)
+
+		var techo_torre = MeshInstance3D.new()
+		var cono = CylinderMesh.new()
+		cono.top_radius = 0.03
+		cono.bottom_radius = 1.65
+		cono.height = 2.6
+		cono.radial_segments = 8
+		techo_torre.mesh = cono
+		techo_torre.material_override = material_techo
+		techo_torre.position = Vector3(x, 14.1, -4.0)
+		techo_torre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		torre.add_child(techo_torre)
 
 
 func crear_jefe(pos: Vector3, indice: int):
