@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 147.1  ·  ATAQUE PROPIO DEL GUARDIÁN"
+			version.text = "VERSIÓN 149  ·  ENTRADA DEL CASTILLO, TRONO Y ESPADA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6404,7 +6404,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	if entrada == null:
 		arquitectura.queue_free()
 		return false
-	_crear_colisiones_malla_castillo_v141(entrada)
+	# V149: no generar colisión trimesh en todo el Gatehouse; producía paredes invisibles dentro del arco.
 
 	# Muralla trasera: dos tramos de 10 m y uno de 5 m. El pequeño solape evita rendijas.
 	var muro_trasero_a = _poner_modelo_castillo_real_v141(arquitectura, archivo_muralla, "Muro_Trasero_10m_A", Vector3(-7.45, 0, -10))
@@ -6422,45 +6422,31 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 				arquitectura.queue_free()
 				return false
 
-	# V148: cerrar los huecos a ambos lados del acceso sin tapar las puertas.
-	var limites_entrada_v148 = AABB()
-	var primera_entrada_v148 = true
-	for nodo_v148 in entrada.find_children("*", "MeshInstance3D", true, false):
-		var malla_v148 = nodo_v148 as MeshInstance3D
-		if malla_v148 == null or malla_v148.mesh == null:
-			continue
-		var caja_v148: AABB = arquitectura.global_transform.affine_inverse() * malla_v148.global_transform * malla_v148.get_aabb()
-		if primera_entrada_v148:
-			limites_entrada_v148 = caja_v148
-			primera_entrada_v148 = false
-		else:
-			limites_entrada_v148 = limites_entrada_v148.merge(caja_v148)
-	if not primera_entrada_v148:
-		for lado_v148 in [-1.0, 1.0]:
-			var borde_v148: float = limites_entrada_v148.position.x if lado_v148 < 0 else limites_entrada_v148.end.x
-			var extremo_v148: float = lado_v148 * 12.0
-			var ancho_v148: float = (extremo_v148 - borde_v148) * lado_v148
-			if ancho_v148 > 0.05:
-				var centro_v148 = Vector3((borde_v148 + extremo_v148) * 0.5, 0, 9.5)
-				var ala_v148 = _poner_modelo_castillo_real_v141(arquitectura, archivo_muralla_corta, "Ala_Entrada_V148", centro_v148)
-				if ala_v148 != null:
-					# Ajustar el tramo a la distancia libre usando sus limites reales.
-					var caja_ala_v148 = AABB()
-					var primera_ala_v148 = true
-					for n_v148 in ala_v148.find_children("*", "MeshInstance3D", true, false):
-						var m_v148 = n_v148 as MeshInstance3D
-						if m_v148 == null or m_v148.mesh == null:
-							continue
-						var b_v148: AABB = ala_v148.global_transform.affine_inverse() * m_v148.global_transform * m_v148.get_aabb()
-						if primera_ala_v148:
-							caja_ala_v148 = b_v148
-							primera_ala_v148 = false
-						else:
-							caja_ala_v148 = caja_ala_v148.merge(b_v148)
-					if not primera_ala_v148 and caja_ala_v148.size.x > 0.01:
-						ala_v148.scale.x = (ancho_v148 + 0.12) / caja_ala_v148.size.x
-						ala_v148.position.x = centro_v148.x - caja_ala_v148.get_center().x * ala_v148.scale.x
-						_crear_colisiones_malla_castillo_v141(ala_v148)
+	# V149: prolongar el camino de adoquines hasta el exterior de la entrada.
+	for z_camino_v149 in [12.0, 16.0, 20.0]:
+		for x_camino_v149 in [-4.0, 0.0, 4.0]:
+			var losa_entrada_v149 = _poner_modelo_castillo_real_v141(
+				arquitectura, archivo_piso, "Adoquin_Entrada_V149",
+				Vector3(x_camino_v149, 0, z_camino_v149)
+			)
+			if losa_entrada_v149 == null:
+				arquitectura.queue_free()
+				return false
+	_crear_colision_caja_castillo_v141(
+		arquitectura, "Colision_Camino_Entrada_V149",
+		Vector3(12.0, 0.35, 12.0), Vector3(0, -0.18, 16.0)
+	)
+
+	# Muros Fab visibles a ambos lados del camino; continúan los laterales del castillo.
+	for lado_entrada_v149 in [-1.0, 1.0]:
+		var muro_entrada_v149 = _poner_modelo_castillo_real_v141(
+			arquitectura, archivo_muralla, "Muro_Visible_Entrada_V149",
+			Vector3(lado_entrada_v149 * 12.0, 0, 14.85), PI * 0.5
+		)
+		if muro_entrada_v149 == null:
+			arquitectura.queue_free()
+			return false
+		_crear_colisiones_malla_castillo_v141(muro_entrada_v149)
 
 	# El Gatehouse incluye sus dos torres delanteras. Solo añadimos las dos torres traseras.
 	for lado in [-1.0, 1.0]:
@@ -6488,6 +6474,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	# No hay casita ni sala cerrada: el trono queda visible al fondo del patio abierto.
 	var trono_jefe_v142 = _poner_modelo_castillo_real_v141(arquitectura, archivo_trono, "Trono_Jefe_Fab_V142", Vector3(0, 0, -7.1), 0.0)
 	if trono_jefe_v142 != null:
+		_restaurar_color_trono_v149(trono_jefe_v142)
 		castillo.set_meta("trono_instalado_v142", true)
 		castillo.set_meta("trono_jefe_id_v142", trono_jefe_v142.get_instance_id())
 	else:
@@ -6778,6 +6765,120 @@ func _reproducir_clip_glb_v146(raiz: Node, patron: String, repetir: bool = true)
 	return false
 
 
+func _restaurar_color_trono_v149(raiz: Node3D) -> void:
+	# Recupera el tono cálido de roble sin reemplazar las texturas que sí estén importadas.
+	var mallas_trono: Array[MeshInstance3D] = []
+	if raiz is MeshInstance3D:
+		mallas_trono.append(raiz as MeshInstance3D)
+	for nodo_trono in raiz.find_children("*", "MeshInstance3D", true, false):
+		var malla_trono = nodo_trono as MeshInstance3D
+		if malla_trono != null and not mallas_trono.has(malla_trono):
+			mallas_trono.append(malla_trono)
+	for malla_trono in mallas_trono:
+		if malla_trono.mesh == null:
+			continue
+		for superficie_trono in range(malla_trono.mesh.get_surface_count()):
+			var material_original = malla_trono.get_active_material(superficie_trono)
+			var material_trono: StandardMaterial3D
+			if material_original is StandardMaterial3D:
+				material_trono = (material_original as StandardMaterial3D).duplicate() as StandardMaterial3D
+			else:
+				material_trono = StandardMaterial3D.new()
+			var clave_trono = (malla_trono.name + " " + str(material_trono.resource_name)).to_lower()
+			if "metal" in clave_trono or "iron" in clave_trono or "gold" in clave_trono:
+				material_trono.albedo_color = Color("#a98750")
+				material_trono.metallic = 0.55
+			else:
+				if material_trono.albedo_texture == null:
+					material_trono.albedo_color = Color("#98643b")
+				else:
+					material_trono.albedo_color = material_trono.albedo_color * Color("#d9bd91")
+				material_trono.roughness = 0.78
+			malla_trono.set_surface_override_material(superficie_trono, material_trono)
+
+
+func _equipar_espada_guardian_v149(raiz_modelo: Node3D) -> void:
+	if raiz_modelo == null or raiz_modelo.get_node_or_null("Accesorio_Espada_Guardian_V149") != null:
+		return
+	var esqueleto_espada = _buscar_esqueleto_guardian_v147(raiz_modelo)
+	if esqueleto_espada == null:
+		return
+	var indice_mano_espada = -1
+	for i_espada in range(esqueleto_espada.get_bone_count()):
+		var nombre_mano_espada = esqueleto_espada.get_bone_name(i_espada).to_lower().replace("_", "").replace("-", "").replace(" ", "")
+		var mano_derecha_espada = ("right" in nombre_mano_espada) or nombre_mano_espada.begins_with("r") or ("armr" in nombre_mano_espada)
+		if mano_derecha_espada and "hand" in nombre_mano_espada:
+			indice_mano_espada = i_espada
+			break
+	if indice_mano_espada < 0:
+		return
+
+	var anclaje_espada = BoneAttachment3D.new()
+	anclaje_espada.name = "Accesorio_Espada_Guardian_V149"
+	anclaje_espada.bone_name = esqueleto_espada.get_bone_name(indice_mano_espada)
+	esqueleto_espada.add_child(anclaje_espada)
+	var espada = Node3D.new()
+	espada.name = "Espada_Medieval_Guardian_V149"
+	anclaje_espada.add_child(espada)
+
+	var material_hoja = StandardMaterial3D.new()
+	material_hoja.albedo_color = Color("#b8c2cc")
+	material_hoja.metallic = 0.78
+	material_hoja.roughness = 0.28
+	var hoja = MeshInstance3D.new()
+	var malla_hoja = BoxMesh.new()
+	malla_hoja.size = Vector3(0.085, 0.78, 0.035)
+	hoja.mesh = malla_hoja
+	hoja.material_override = material_hoja
+	hoja.position = Vector3(0, -0.48, 0)
+	espada.add_child(hoja)
+
+	var punta = MeshInstance3D.new()
+	var malla_punta = CylinderMesh.new()
+	malla_punta.top_radius = 0.0
+	malla_punta.bottom_radius = 0.043
+	malla_punta.height = 0.18
+	malla_punta.radial_segments = 4
+	punta.mesh = malla_punta
+	punta.material_override = material_hoja
+	punta.position = Vector3(0, -0.96, 0)
+	punta.rotation.z = PI
+	espada.add_child(punta)
+
+	var material_guardia = StandardMaterial3D.new()
+	material_guardia.albedo_color = Color("#9d7540")
+	material_guardia.metallic = 0.62
+	var guarda = MeshInstance3D.new()
+	var malla_guarda = BoxMesh.new()
+	malla_guarda.size = Vector3(0.34, 0.065, 0.09)
+	guarda.mesh = malla_guarda
+	guarda.material_override = material_guardia
+	guarda.position = Vector3(0, -0.045, 0)
+	espada.add_child(guarda)
+
+	var empunadura = MeshInstance3D.new()
+	var malla_empunadura = CylinderMesh.new()
+	malla_empunadura.top_radius = 0.045
+	malla_empunadura.bottom_radius = 0.045
+	malla_empunadura.height = 0.24
+	empunadura.mesh = malla_empunadura
+	var material_mango = StandardMaterial3D.new()
+	material_mango.albedo_color = Color("#513522")
+	material_mango.roughness = 0.82
+	empunadura.material_override = material_mango
+	empunadura.position = Vector3(0, 0.105, 0)
+	espada.add_child(empunadura)
+
+	var pomo = MeshInstance3D.new()
+	var malla_pomo = SphereMesh.new()
+	malla_pomo.radius = 0.07
+	malla_pomo.height = 0.14
+	pomo.mesh = malla_pomo
+	pomo.material_override = material_guardia
+	pomo.position = Vector3(0, 0.25, 0)
+	espada.add_child(pomo)
+
+
 func _buscar_esqueleto_guardian_v147(raiz: Node) -> Skeleton3D:
 	if raiz is Skeleton3D:
 		return raiz as Skeleton3D
@@ -6985,6 +7086,7 @@ func _crear_jefe_sentado_glb_v146(padre: Node3D, ruta: String, posicion: Vector3
 		return null
 	if not _reproducir_clip_glb_v146(sentado, "sit", true):
 		push_warning("V146.3: Man-at-Arms cargó, pero no encontré el clip Sit.")
+	_equipar_espada_guardian_v149(sentado)
 	return sentado
 
 
@@ -7050,6 +7152,8 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 			Vector3(1.55, 1.95, 0.95),
 			0.0
 		)
+	if modelo_jefe_v146 != null:
+		_equipar_espada_guardian_v149(modelo_jefe_v146)
 
 	if modelo_jefe_v146 == null:
 		esfera(jefe, Vector3(0, 1.05, 0), Vector3(1.0, 2.0, 0.85), Color("#343747"))
