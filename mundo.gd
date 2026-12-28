@@ -5974,11 +5974,11 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	# todas las piezas principales cargaron correctamente.
 	var muro_anterior = castillo.get_node_or_null("Murallas") as StaticBody3D
 	if muro_anterior != null:
-		muro_anterior.visible = false
 		desactivar_colisiones_castillo_procedural_v133(muro_anterior)
+		muro_anterior.queue_free()
 	if torre != null:
-		torre.visible = false
 		desactivar_colisiones_castillo_procedural_v133(torre)
+		torre.queue_free()
 	var suelo_anterior = castillo.get_node_or_null("Suelo_Procedural")
 	if suelo_anterior != null:
 		suelo_anterior.visible = false
