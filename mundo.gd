@@ -9204,7 +9204,14 @@ func crear_aldeano_v153(padre: Node3D, posicion: Vector3, color_ropa: Color, ind
 	aldeano.collision_mask = 0
 	padre.add_child(aldeano)
 
-	var candidatos: Array[String] = ["villager-f.glb", "villager-female.glb", "villager.glb"] if femenino else ["villager.glb", "villager-m.glb"]
+	var candidatos: Array[String] = []
+	if femenino:
+		candidatos.append("villager-f.glb")
+		candidatos.append("villager-female.glb")
+		candidatos.append("villager.glb")
+	else:
+		candidatos.append("villager.glb")
+		candidatos.append("villager-m.glb")
 	var ruta = _resolver_glb_aldea_v153(candidatos)
 	var modelo: Node3D = null
 	if not ruta.is_empty():
