@@ -532,7 +532,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 154.2  ·  ALDEAS, GLB Y CICLO 20 MIN"
+			version.text = "VERSIÓN 156  ·  ALDEAS VIVAS, CASAS Y MERCADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -9424,7 +9424,7 @@ func crear_aldeano_v153(padre: Node3D, posicion: Vector3, color_ropa: Color, ind
 	aldeano.set_meta("indice_ruta_v153", 0)
 	aldeano.set_meta("modelo_animado_v153", tiene_animacion_caminar)
 	aldeanos_v153.append(aldeano)
-	print("ECLIPSE V155: aldeano GLB creado | índice=", indice, " | femenino=", femenino, " | animación caminar=", tiene_animacion_caminar)
+	print("ECLIPSE V156: aldeano GLB creado | índice=", indice, " | femenino=", femenino, " | animación caminar=", tiene_animacion_caminar)
 	return aldeano
 
 
@@ -9588,8 +9588,8 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 	_limpiar_claro_aldea_v153(centro, 24.0)
 	_retirar_montanas_superpuestas_aldea_v156(centro)
 	var aldea = Node3D.new()
-	aldea.name = "Aldea_V155_%d" % indice
-	print("ECLIPSE V155: preparando aldea ", nombre, " en ", centro)
+	aldea.name = "Aldea_V156_%d" % indice
+	print("ECLIPSE V156: preparando aldea ", nombre, " en ", centro)
 	aldea.position = centro
 	add_child(aldea)
 	aldeas_v153.append(aldea)
