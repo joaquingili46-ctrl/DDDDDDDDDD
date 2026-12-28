@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 151  ·  MUROS DE PIEDRA Y EFECTO MÁGICO"
+			version.text = "VERSIÓN 152  ·  LATERALES DEL PORTÓN Y ESPADA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6414,32 +6414,31 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		arquitectura.queue_free()
 		return false
 
-	# V150: muros laterales visibles alineados exactamente con las colisiones que antes quedaban invisibles.
-	for lado_pared_v150 in [-1.0, 1.0]:
-		var cuerpo_pared_v150 = StaticBody3D.new()
-		cuerpo_pared_v150.name = "Muro_Lateral_Visible_V150"
-		cuerpo_pared_v150.position = Vector3(lado_pared_v150 * 12.0, 0, 0)
-		cuerpo_pared_v150.collision_layer = 1
-		cuerpo_pared_v150.collision_mask = 1
-		arquitectura.add_child(cuerpo_pared_v150)
+	# V152: dos paños cortos pegados a los laterales del arco de entrada.
+	# No son las murallas laterales largas del castillo: enmarcan solamente el portón.
+	for lado_porton_v152 in [-1.0, 1.0]:
+		var muro_porton_v152 = StaticBody3D.new()
+		muro_porton_v152.name = "Muro_Lateral_Porton_V152_Izq" if lado_porton_v152 < 0 else "Muro_Lateral_Porton_V152_Der"
+		muro_porton_v152.position = Vector3(lado_porton_v152 * 3.72, 0, 11.0)
+		muro_porton_v152.collision_layer = 1
+		muro_porton_v152.collision_mask = 1
+		arquitectura.add_child(muro_porton_v152)
 
-		var colision_pared_v150 = CollisionShape3D.new()
-		var forma_pared_v150 = BoxShape3D.new()
-		forma_pared_v150.size = Vector3(1.1, 8.5, 20.0)
-		colision_pared_v150.shape = forma_pared_v150
-		colision_pared_v150.position = Vector3(0, 4.25, 0)
-		cuerpo_pared_v150.add_child(colision_pared_v150)
+		var colision_porton_v152 = CollisionShape3D.new()
+		var forma_porton_v152 = BoxShape3D.new()
+		forma_porton_v152.size = Vector3(0.82, 4.8, 4.4)
+		colision_porton_v152.shape = forma_porton_v152
+		colision_porton_v152.position = Vector3(0, 2.4, 0)
+		muro_porton_v152.add_child(colision_porton_v152)
 
-		# Cuerpo de piedra, zócalo y remate superior.
-		caja(cuerpo_pared_v150, Vector3(1.1, 7.75, 20.0), Vector3(0, 3.88, 0), Color("#707780"))
-		caja(cuerpo_pared_v150, Vector3(1.42, 0.48, 20.25), Vector3(0, 0.28, 0), Color("#858b93"))
-		caja(cuerpo_pared_v150, Vector3(1.38, 0.34, 20.25), Vector3(0, 7.82, 0), Color("#a0a3a6"))
-
-		# Pilastras de refuerzo y almenas de silueta medieval.
-		for z_pilastra_v150 in [-9.0, 0.0, 9.0]:
-			caja(cuerpo_pared_v150, Vector3(1.48, 8.15, 1.12), Vector3(0, 4.02, z_pilastra_v150), Color("#858b92"))
-		for z_almena_v150 in [-8.8, -6.0, -3.0, 0.0, 3.0, 6.0, 8.8]:
-			caja(cuerpo_pared_v150, Vector3(1.30, 0.72, 0.92), Vector3(0, 8.30, z_almena_v150), Color("#888e96"))
+		# Muro de piedra visible, con zócalo y remate para que se lea como parte del portón.
+		caja(muro_porton_v152, Vector3(0.82, 4.35, 4.4), Vector3(0, 2.35, 0), Color("#747b83"))
+		caja(muro_porton_v152, Vector3(1.08, 0.42, 4.62), Vector3(0, 0.24, 0), Color("#92979d"))
+		caja(muro_porton_v152, Vector3(1.05, 0.34, 4.62), Vector3(0, 4.72, 0), Color("#a2a5a8"))
+		for z_refuerzo_v152 in [-1.75, 1.75]:
+			caja(muro_porton_v152, Vector3(1.0, 4.65, 0.72), Vector3(0, 2.42, z_refuerzo_v152), Color("#858b92"))
+		for y_banda_v152 in [1.35, 3.15]:
+			caja(muro_porton_v152, Vector3(0.9, 0.12, 4.48), Vector3(0, y_banda_v152, 0), Color("#626a73"))
 
 	# V149: prolongar el camino de adoquines hasta el exterior de la entrada.
 	for z_camino_v149 in [12.0, 16.0, 20.0]:
@@ -6469,7 +6468,6 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 
 	# Colisión continua y cerrada: los cuerpos no pasan entre las piezas.
 	_crear_colision_caja_castillo_v141(arquitectura, "Colision_Muralla_Trasera_V141", Vector3(25.0, 8.5, 1.1), Vector3(0, 4.25, -10.0))
-	# V150: las paredes laterales visibles ya incluyen su propia colisión.
 
 	# Puertas dobles de madera y rastrillo elevable.
 	var grupo_puertas_castillo_v142 = "puertas_castillo_principal_v142_%d" % indice
@@ -6853,6 +6851,7 @@ func _equipar_espada_guardian_v149(raiz_modelo: Node3D) -> void:
 
 	var espada = Node3D.new()
 	espada.name = "Espada_Medieval_Guardian_V149"
+	espada.set_meta("giro_base_v152", espada.rotation)
 	accesorio_espada.add_child(espada)
 
 	var material_hoja = StandardMaterial3D.new()
@@ -7049,10 +7048,20 @@ func _actualizar_ataque_propio_guardian_v147(enemigo: Node3D, delta: float) -> b
 
 	var reloj = float(enemigo.get_meta("ataque_propio_reloj_v147", 0.0)) + delta
 	var duracion = maxf(0.1, float(enemigo.get_meta("ataque_propio_duracion_v147", 0.92)))
+	var progreso = clampf(reloj / duracion, 0.0, 1.0)
 	enemigo.set_meta("ataque_propio_reloj_v147", reloj)
 
-	# El efecto mágico visual tiene duración breve. El modelo y su accesorio quedan quietos.
+	# V152: animar solamente el arma alrededor del agarre. No se rotan brazos ni torso.
+	var anticipacion = smoothstep(0.0, 0.22, progreso) * (1.0 - smoothstep(0.30, 0.46, progreso))
+	var golpe = smoothstep(0.36, 0.54, progreso) * (1.0 - smoothstep(0.60, 0.84, progreso))
+	var arma = enemigo.find_child("Espada_Medieval_Guardian_V149", true, false) as Node3D
+	if arma != null:
+		var giro_base: Vector3 = arma.get_meta("giro_base_v152", arma.rotation)
+		arma.rotation = giro_base + Vector3(0.0, 0.0, -anticipacion * 0.12 + golpe * 0.32)
+
 	if reloj >= duracion:
+		if arma != null:
+			arma.rotation = arma.get_meta("giro_base_v152", arma.rotation)
 		enemigo.set_meta("ataque_propio_activo_v147", false)
 		return false
 	return true
