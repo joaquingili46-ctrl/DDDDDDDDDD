@@ -532,7 +532,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 157  ·  MAESTRO DE MEJORAS EN LA ALDEA"
+			version.text = "VERSIÓN 158  ·  PUESTO DE MEJORAS EN TODAS LAS ALDEAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -9133,49 +9133,67 @@ func crear_puesto_comerciante_v53(padre: Node3D, color_toldo: Color, texto: Stri
 
 
 func crear_vendedor(pos: Vector3, padre: Node3D = null):
-	# V157: el maestro de mejoras puede construirse dentro de una aldea.
+	# V158: puesto abierto e independiente; no queda oculto dentro de un edificio.
 	var vendedor = StaticBody3D.new()
-	vendedor.name = "Mercader_de_Mejoras"
+	vendedor.name = "Maestro_Mejoras_Aldea_V158"
 	vendedor.position = pos
 	vendedor.set_meta("vendedor", true)
 	vendedor.set_meta("vendedor_mejoras_v155", true)
+	vendedor.set_meta("vendedor_mejoras_v158", true)
+	vendedor.collision_layer = 1
+	vendedor.collision_mask = 1
 	if padre == null:
 		add_child(vendedor)
 	else:
 		padre.add_child(vendedor)
 
-	var edificio = _resolver_glb_aldea_v153(["market-hall.glb", "timber-house.glb"])
-	if not edificio.is_empty():
-		_poner_glb_visual_v144(vendedor, edificio, "Pabellon_Mejoras_GLb_V155", Vector3(0, 0, -1.4), Vector3(10.0, 7.2, 10.0), 0.0)
-	else:
-		# Respaldo discreto si faltara el modelo de edificio.
-		caja(vendedor, Vector3(8.0, 4.2, 7.0), Vector3(0, 2.1, -1.4), Color("#75543a"))
-		var techo = caja(vendedor, Vector3(8.6, 0.35, 7.6), Vector3(0, 4.35, -1.4), Color("#4a3730"))
-		techo.rotation.z = 0.0
+	# Única colisión del puesto: apunta al comerciante para que el raycast
+	# devuelva este StaticBody3D y abra el menú correcto.
+	var col_interaccion = CollisionShape3D.new()
+	col_interaccion.name = "Interaccion_Maestro_Mejoras_V158"
+	var forma_interaccion = CapsuleShape3D.new()
+	forma_interaccion.radius = 0.62
+	forma_interaccion.height = 2.15
+	col_interaccion.shape = forma_interaccion
+	col_interaccion.position = Vector3(0, 1.08, -0.72)
+	vendedor.add_child(col_interaccion)
 
-	var mostrador = caja(vendedor, Vector3(3.3, 0.18, 1.0), Vector3(0, 0.98, 3.0), Color("#795538"), true)
-	caja(vendedor, Vector3(3.05, 0.12, 0.12), Vector3(0, 1.10, 3.48), Color("#bd965d"))
-	for x in [-1.42, 1.42]:
-		caja(vendedor, Vector3(0.12, 0.72, 0.12), Vector3(x, 0.48, 3.0), Color("#4e392b"))
-	var col = CollisionShape3D.new()
-	var forma = CapsuleShape3D.new()
-	forma.radius = 0.48
-	forma.height = 1.9
-	col.shape = forma
-	col.position = Vector3(0, 0.95, 1.95)
-	vendedor.add_child(col)
+	# Mostrador abierto, postes y techo de madera. Las piezas visuales
+	# no llevan colisión para no bloquear el rayo de interacción.
+	var madera_oscura = Color("#50382b")
+	var madera_clara = Color("#93683f")
+	var tela = Color("#873b32")
+	caja(vendedor, Vector3(3.9, 0.20, 1.05), Vector3(0, 0.98, 0.88), madera_clara, false)
+	caja(vendedor, Vector3(3.58, 0.58, 0.14), Vector3(0, 0.62, 1.37), madera_oscura, false)
+	caja(vendedor, Vector3(3.72, 0.12, 0.12), Vector3(0, 1.12, 1.45), Color("#c7a06a"), false)
+	for x in [-1.72, 1.72]:
+		for z in [-0.18, 1.03]:
+			caja(vendedor, Vector3(0.14, 2.35, 0.14), Vector3(x, 1.18, z), madera_oscura, false)
+	caja(vendedor, Vector3(4.12, 0.18, 2.30), Vector3(0, 2.42, 0.43), madera_oscura, false)
+	caja(vendedor, Vector3(4.02, 0.12, 1.92), Vector3(0, 2.55, 0.43), tela, false)
+	for franja in range(8):
+		var x_franja = -1.72 + float(franja) * 0.49
+		var color_franja = Color("#ead8b8") if franja % 2 == 0 else Color("#873b32")
+		caja(vendedor, Vector3(0.24, 0.045, 1.84), Vector3(x_franja, 2.625, 0.43), color_franja, false)
+	caja(vendedor, Vector3(3.95, 0.32, 0.14), Vector3(0, 2.34, 1.49), madera_clara, false)
+	caja(vendedor, Vector3(0.52, 0.42, 0.08), Vector3(-1.42, 2.34, 1.58), Color("#c59b58"), false)
+	caja(vendedor, Vector3(0.52, 0.42, 0.08), Vector3(1.42, 2.34, 1.58), Color("#c59b58"), false)
 
-	_poner_personaje_glb_v155(vendedor, ["merchant.glb", "merchant-f.glb", "villager.glb"], "Maestro_Mejoras_GLb_V155", Vector3(0, 0, 1.8), Vector3(1.15, 1.95, 1.15), 0.0)
+	# El personaje auxiliar ya incluye respaldo procedural si falta el GLB.
+	crear_personaje_vendedor_v53(vendedor, Color("#70483a"), Vector3(0, 0, -0.96))
+
 	var cartel = Label3D.new()
-	cartel.text = "MAESTRO DE MEJORAS"
+	cartel.name = "Cartel_Mejoras_Armas_V158"
+	cartel.text = "MEJORAS DE ARMAS"
 	cartel.font_size = 28
-	cartel.position = Vector3(0, 2.45, 3.0)
-	cartel.modulate = Color("#f0d7a9")
+	cartel.position = Vector3(0, 2.95, 1.58)
+	cartel.modulate = Color("#f4d7a0")
 	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	vendedor.add_child(cartel)
 
 	vendedores.append(vendedor)
 	objetos_mapa.append(vendedor.global_position)
+	print("ECLIPSE V158: maestro de mejoras visible e interactuable | posición=", vendedor.global_position)
 
 
 
@@ -9618,12 +9636,8 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 	_crear_casa_aldea_v153(aldea, Vector3(22.0, 0, 7.0), -0.55, indice * 10 + 3, false)
 	_crear_casa_aldea_v153(aldea, Vector3(0.0, 0, 26.0), PI, indice * 10 + 4, false)
 
-	# V157: el salón comunal de la primera aldea alberga al maestro de mejoras.
-	# Su edificio y puesto se trasladan desde el inicio; no queda una casita duplicada.
-	if indice == 0:
-		crear_vendedor(Vector3(0.0, 0, -27.0), aldea)
-	else:
-		_crear_casa_aldea_v153(aldea, Vector3(0.0, 0, -27.0), 0.0, indice * 10 + 5, true)
+	# V158: el Market Hall se conserva en todas las aldeas como edificio comunal.
+	_crear_casa_aldea_v153(aldea, Vector3(0.0, 0, -27.0), 0.0, indice * 10 + 5, true)
 
 	# V154.5: usar el pozo GLB si está en el paquete; mantener respaldo si no aparece.
 	var pozo_glb_v154 = _colocar_prop_aldea_v154(
@@ -9646,8 +9660,9 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	aldea.add_child(cartel)
 
-	# Solo un comerciante por aldea; todos ofrecen comida y provisiones.
+	# V158: cada aldea tiene puestos separados de provisiones y mejoras.
 	crear_vendedor_aldea_v155(aldea, Vector3(8.0, 0, 6.0), "Mercader de " + nombre, color, indice % 2 == 1)
+	crear_vendedor(Vector3(-9.0, 0, -7.0), aldea)
 
 	# V154.5: decoración del pack low-poly, repartida sin saturar la plaza.
 	_colocar_prop_aldea_v154(aldea, ["barrel", "wooden-barrel", "barrel-oak"], "Barril_Aldea_V156_%d" % indice, Vector3(-14.0, 0, 9.0), Vector3(1.0, 1.35, 1.0), 0.0)
