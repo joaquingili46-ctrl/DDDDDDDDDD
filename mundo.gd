@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 142.0  ·  TRONO Y GUARDIÁN"
+			version.text = "VERSIÓN 142.1  ·  TRONO Y GUARDIÁN"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6150,7 +6150,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		suelo_anterior.queue_free()
 	desactivar_visual_directo_castillo_v133(castillo)
 
-	print("ECLIPSE V141: castillo Fab a escala real | murallas unidas | puertas interactivas | sala de guardia")
+	print("ECLIPSE V142: Gatehouse despejado | torres sin superponer | patio abierto | trono y jefe dormido")
 	return true
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
@@ -6490,16 +6490,17 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 
 	var trono_instalado = is_instance_valid(castillo) and bool(castillo.get_meta("trono_instalado_v142", false))
 	var visual_sentado: Node3D = null
+	var arquitectura_jefe_v142: Node3D = null
 	if trono_instalado:
+		arquitectura_jefe_v142 = castillo.get_node_or_null("Arquitectura_Fab_V141") as Node3D
+	if trono_instalado and is_instance_valid(arquitectura_jefe_v142):
 		jefe.set_meta("dormido_castillo_v142", true)
 		jefe.set_meta("posicion_despertar_v142", pos)
 		jefe.visible = false
 		jefe.collision_layer = 0
 		jefe.collision_mask = 0
-		var arquitectura = castillo.get_node_or_null("Arquitectura_Fab_V141") as Node3D
-		if arquitectura != null:
-			visual_sentado = crear_jefe_sentado_v142(arquitectura, Vector3(0, 0, -7.1), indice)
-			jefe.set_meta("sentado_visual_id_v142", visual_sentado.get_instance_id())
+		visual_sentado = crear_jefe_sentado_v142(arquitectura_jefe_v142, Vector3(0, 0, -7.1), indice)
+		jefe.set_meta("sentado_visual_id_v142", visual_sentado.get_instance_id())
 	else:
 		jefe.set_meta("dormido_castillo_v142", false)
 
