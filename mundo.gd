@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 145.1  ·  CASTILLO RECONSTRUIDO"
+			version.text = "VERSIÓN 146.0  ·  CASTILLO FAB Y GUARDIÁN ANIMADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6368,126 +6368,105 @@ func _crear_rastrillo_procedural_v144(padre: Node3D, posicion: Vector3) -> Anima
 
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int) -> bool:
 	var carpeta = "res://assets/models/castillo_fab/"
+	var archivo_porton = carpeta + "SM_F16_Gatehouse_Block.glb"
+	var archivo_muralla = carpeta + "SM_F16_Curtain_Wall_10m.glb"
+	var archivo_muralla_corta = carpeta + "SM_F16_Curtain_Wall_5m.glb"
+	var archivo_torre = carpeta + "SM_F16_Tower_Round_r400.glb"
+	var archivo_trono = "res://assets/models/trono/oak-throne.glb"
 	var archivo_piso = carpeta + "SM_F16_Ground_Cobbles_4m.glb"
 	var archivo_puerta_izq = carpeta + "SM_F16_Gate_Leaf_Oak_Left.glb"
 	var archivo_puerta_der = carpeta + "SM_F16_Gate_Leaf_Oak_Right.glb"
 	var archivo_rastrillo = carpeta + "SM_F16_Portcullis_Oak_Iron.glb"
-	var archivo_trono = "res://assets/models/trono/oak-throne.glb"
+
+	for archivo in [archivo_porton, archivo_muralla, archivo_muralla_corta, archivo_torre, archivo_piso, archivo_puerta_izq, archivo_puerta_der, archivo_rastrillo]:
+		var ruta_comprobada = buscar_modelo_castillo_v128(archivo)
+		if ruta_comprobada.is_empty() or not ResourceLoader.exists(ruta_comprobada):
+			push_warning("V141: falta un modelo esencial; se conserva la fortaleza anterior: " + archivo)
+			return false
 
 	var arquitectura = Node3D.new()
-	arquitectura.name = "Arquitectura_Limpia_V145"
+	arquitectura.name = "Arquitectura_Fab_V141"
 	castillo.add_child(arquitectura)
 
-	var piedra = Color("#4e5864") if indice != 3 else Color("#665848")
-	var piedra_clara = Color("#737d87") if indice != 3 else Color("#91806a")
-	var piedra_sombra = Color("#353f49") if indice != 3 else Color("#4c4034")
+	# Patio a escala real: 24 x 20 m.
+	for fila in range(5):
+		for columna in range(6):
+			var x_piso = -10.0 + float(columna) * 4.0
+			var z_piso = -8.0 + float(fila) * 4.0
+			var baldosa = _poner_modelo_castillo_real_v141(arquitectura, archivo_piso, "Adoquin_Fab_V141", Vector3(x_piso, 0, z_piso))
+			if baldosa == null:
+				arquitectura.queue_free()
+				return false
+	_crear_colision_caja_castillo_v141(arquitectura, "Colision_Patio_Fab_V141", Vector3(24.0, 0.35, 20.0), Vector3(0, -0.18, 0))
 
-	# Patio sin objetos heredados: los adoquines se colocan una sola vez.
-	var ruta_piso_v145 = buscar_modelo_castillo_v128(archivo_piso)
-	var piso_glb_v145 = not ruta_piso_v145.is_empty() and ResourceLoader.exists(ruta_piso_v145)
-	if piso_glb_v145:
-		for fila in range(6):
-			for columna in range(8):
-				var x_piso = -14.0 + float(columna) * 4.0
-				var z_piso = -10.0 + float(fila) * 4.0
-				var baldosa = _poner_modelo_castillo_real_v141(arquitectura, ruta_piso_v145, "Adoquin_V145", Vector3(x_piso, 0, z_piso))
-				if baldosa == null:
-					caja(arquitectura, Vector3(4.0, 0.18, 4.0), Vector3(x_piso, -0.08, z_piso), piedra_sombra)
-	else:
-		caja(arquitectura, Vector3(36.0, 0.24, 26.0), Vector3(0, -0.12, 0), piedra_sombra)
-	_crear_colision_caja_castillo_v141(arquitectura, "Colision_Patio_V145", Vector3(36.0, 0.4, 26.0), Vector3(0, -0.2, 0))
+	# Gatehouse al frente, sin reajustar su escala original.
+	var entrada = _poner_modelo_castillo_real_v141(arquitectura, archivo_porton, "Gatehouse_Fab_V141", Vector3(0, 0, 9.5))
+	if entrada == null:
+		arquitectura.queue_free()
+		return false
+	_crear_colisiones_malla_castillo_v141(entrada)
 
-	# Muralla de fondo y laterales continuos.
-	_crear_tramo_muralla_v143(arquitectura, "Trasera_V145", Vector3(36.0, 9.4, 1.8), Vector3(0, 4.7, -12.8), piedra, piedra_clara)
-	_crear_tramo_muralla_v143(arquitectura, "Lateral_Izquierda_V145", Vector3(1.8, 9.4, 26.0), Vector3(-18.0, 4.7, 0), piedra, piedra_clara)
-	_crear_tramo_muralla_v143(arquitectura, "Lateral_Derecha_V145", Vector3(1.8, 9.4, 26.0), Vector3(18.0, 4.7, 0), piedra, piedra_clara)
+	# Muralla trasera: dos tramos de 10 m y uno de 5 m. El pequeño solape evita rendijas.
+	var muro_trasero_a = _poner_modelo_castillo_real_v141(arquitectura, archivo_muralla, "Muro_Trasero_10m_A", Vector3(-7.45, 0, -10))
+	var muro_trasero_b = _poner_modelo_castillo_real_v141(arquitectura, archivo_muralla_corta, "Muro_Trasero_5m", Vector3(0, 0, -10))
+	var muro_trasero_c = _poner_modelo_castillo_real_v141(arquitectura, archivo_muralla, "Muro_Trasero_10m_B", Vector3(7.45, 0, -10))
+	if muro_trasero_a == null or muro_trasero_b == null or muro_trasero_c == null:
+		arquitectura.queue_free()
+		return false
 
-	# La fachada se divide lejos del portal: no hay ningún bloque en el centro.
-	_crear_tramo_muralla_v143(arquitectura, "Frontal_Izquierda_V145", Vector3(11.0, 9.4, 1.8), Vector3(-12.5, 4.7, 12.8), piedra, piedra_clara)
-	_crear_tramo_muralla_v143(arquitectura, "Frontal_Derecha_V145", Vector3(11.0, 9.4, 1.8), Vector3(12.5, 4.7, 12.8), piedra, piedra_clara)
-
-	for x in [-17.0, 17.0]:
-		for z in [-12.8, 12.8]:
-			_crear_torre_piedra_v143(arquitectura, x, z, piedra_sombra, piedra_clara)
-
-	# Pasillito de entrada de cinco metros: dos laterales, pilares y arco por arriba.
+	# Laterales cerrados y continuos: dos módulos de 10 m por lado.
 	for lado in [-1.0, 1.0]:
-		var x_lateral = lado * 5.25
-		var pared_pasillo = caja(arquitectura, Vector3(0.85, 6.2, 5.2), Vector3(x_lateral, 3.1, 11.2), piedra)
-		var material_pasillo_v145 = obtener_material_visual(piedra, 0.96, 0.0)
-		material_pasillo_v145.specular = 0.10
-		pared_pasillo.material_override = material_pasillo_v145
-		_crear_colision_caja_castillo_v141(arquitectura, "Colision_Pasillo_V145", Vector3(0.85, 6.2, 5.2), Vector3(x_lateral, 3.1, 11.2))
-		caja(arquitectura, Vector3(1.15, 0.38, 5.4), Vector3(x_lateral, 6.25, 11.2), piedra_clara)
-		caja(arquitectura, Vector3(1.2, 0.5, 2.5), Vector3(x_lateral, 0.25, 11.2), piedra_sombra)
+		for z_lateral in [-4.85, 4.85]:
+			var lateral = _poner_modelo_castillo_real_v141(arquitectura, archivo_muralla, "Muro_Lateral_10m", Vector3(lado * 12.0, 0, z_lateral), PI * 0.5)
+			if lateral == null:
+				arquitectura.queue_free()
+				return false
 
-	# Pilares frontales y arco de dovelas. El centro queda totalmente libre.
+	# El Gatehouse ya forma el frente de la fortaleza; no se superponen módulos delante del arco.
+
+	# El Gatehouse incluye sus dos torres delanteras. Solo añadimos las dos torres traseras.
 	for lado in [-1.0, 1.0]:
-		var x_pilar = lado * 4.65
-		caja(arquitectura, Vector3(1.35, 6.6, 2.3), Vector3(x_pilar, 3.3, 12.8), piedra_clara)
-		_crear_colision_caja_castillo_v141(arquitectura, "Colision_Pilar_Portal_V145", Vector3(1.35, 6.6, 2.3), Vector3(x_pilar, 3.3, 12.8))
-		caja(arquitectura, Vector3(1.75, 0.55, 2.55), Vector3(x_pilar, 0.34, 12.8), piedra_sombra)
+		var pos_torre_trasera_v142 = Vector3(lado * 10.0, 0, -9.0)
+		var torre_trasera_v142 = _poner_modelo_castillo_real_v141(arquitectura, archivo_torre, "Torre_Trasera_Fab_V142", pos_torre_trasera_v142)
+		if torre_trasera_v142 == null:
+			arquitectura.queue_free()
+			return false
+		_crear_colision_torre_castillo_v141(arquitectura, pos_torre_trasera_v142, 3.1, 11.0)
 
-	for i in range(13):
-		var angulo_arco = PI * float(i) / 12.0
-		var posicion_arco = Vector3(4.65 * cos(angulo_arco), 3.6 + 4.65 * sin(angulo_arco), 12.8)
-		var dovela = caja(arquitectura, Vector3(1.18, 0.92, 2.4), posicion_arco, piedra_clara if i % 2 == 0 else piedra)
-		dovela.rotation.z = angulo_arco + PI * 0.5
+	# Colisión continua y cerrada: los cuerpos no pasan entre las piezas.
+	_crear_colision_caja_castillo_v141(arquitectura, "Colision_Muralla_Trasera_V141", Vector3(25.0, 8.5, 1.1), Vector3(0, 4.25, -10.0))
+	for lado in [-1.0, 1.0]:
+		_crear_colision_caja_castillo_v141(arquitectura, "Colision_Muralla_Lateral_V141", Vector3(1.1, 8.5, 20.0), Vector3(lado * 12.0, 4.25, 0))
 
-	# Las puertas vuelven a la posición del pasillo anterior, no quedan delante del arco.
-	var grupo_puertas_castillo_v145 = "puertas_castillo_principal_v142_%d" % indice
-	var puerta_izquierda = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_izq, "Puerta_Castillo_Izquierda", Vector3(-2.1, 0, 11.0), 2.2, 4.0, Vector3(1.05, 2.0, 0), -1.28, grupo_puertas_castillo_v145, indice)
-	if puerta_izquierda == null:
-		puerta_izquierda = _crear_puerta_procedural_v144(arquitectura, "Puerta_Castillo_Izquierda_Procedural", Vector3(-2.1, 0, 11.0), 1.05, -1.28, grupo_puertas_castillo_v145, indice)
-	var puerta_derecha = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_der, "Puerta_Castillo_Derecha", Vector3(2.1, 0, 11.0), 2.2, 4.0, Vector3(-1.05, 2.0, 0), 1.28, grupo_puertas_castillo_v145, indice)
-	if puerta_derecha == null:
-		puerta_derecha = _crear_puerta_procedural_v144(arquitectura, "Puerta_Castillo_Derecha_Procedural", Vector3(2.1, 0, 11.0), -1.05, 1.28, grupo_puertas_castillo_v145, indice)
+	# Puertas dobles de madera y rastrillo elevable.
+	var grupo_puertas_castillo_v142 = "puertas_castillo_principal_v142_%d" % indice
+	var puerta_izquierda = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_izq, "Puerta_Castillo_Izquierda", Vector3(-2.1, 0, 11.0), 2.2, 4.0, Vector3(1.05, 2.0, 0), -1.28, grupo_puertas_castillo_v142, indice)
+	var puerta_derecha = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_der, "Puerta_Castillo_Derecha", Vector3(2.1, 0, 11.0), 2.2, 4.0, Vector3(-1.05, 2.0, 0), 1.28, grupo_puertas_castillo_v142, indice)
 	var rastrillo = _crear_porton_vertical_castillo_v141(arquitectura, archivo_rastrillo, Vector3(0, 0, 11.25))
-	if rastrillo == null:
-		rastrillo = _crear_rastrillo_procedural_v144(arquitectura, Vector3(0, 0, 11.25))
+	if puerta_izquierda == null or puerta_derecha == null or rastrillo == null:
+		arquitectura.queue_free()
+		return false
 
-	# Trono al fondo, girado hacia el pasillo de acceso.
-	var ruta_trono_v145 = buscar_modelo_castillo_v128(archivo_trono)
-	var trono_jefe_v145: Node3D = null
-	if not ruta_trono_v145.is_empty() and ResourceLoader.exists(ruta_trono_v145):
-		trono_jefe_v145 = _poner_modelo_castillo_real_v141(arquitectura, ruta_trono_v145, "Trono_Jefe_V145", Vector3(0, 0, -7.1), 0.0)
-	if trono_jefe_v145 != null:
-		var madera_trono = StandardMaterial3D.new()
-		madera_trono.albedo_color = Color("#563724")
-		madera_trono.roughness = 0.82
-		madera_trono.specular = 0.16
-		for nodo_malla_trono in trono_jefe_v145.find_children("*", "MeshInstance3D", true, false):
-			var malla_trono = nodo_malla_trono as MeshInstance3D
-			if malla_trono != null:
-				malla_trono.material_override = madera_trono
-				malla_trono.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		caja(trono_jefe_v145, Vector3(1.12, 0.16, 0.88), Vector3(0, 0.78, 0.02), Color("#762b38"))
-		caja(trono_jefe_v145, Vector3(0.82, 0.9, 0.14), Vector3(0, 1.38, -0.34), Color("#762b38"))
-		for lado in [-1.0, 1.0]:
-			caja(trono_jefe_v145, Vector3(0.12, 0.12, 0.82), Vector3(lado * 0.55, 1.08, 0.02), Color("#c49b4d"))
-		caja(trono_jefe_v145, Vector3(0.9, 0.08, 0.1), Vector3(0, 1.92, -0.4), Color("#d4ad62"))
-		esfera(trono_jefe_v145, Vector3(0, 2.04, -0.4), Vector3(0.18, 0.2, 0.16), Color("#e0bb70"))
+	# No hay casita ni sala cerrada: el trono queda visible al fondo del patio abierto.
+	var trono_jefe_v142 = _poner_modelo_castillo_real_v141(arquitectura, archivo_trono, "Trono_Jefe_Fab_V142", Vector3(0, 0, -7.1), 0.0)
+	if trono_jefe_v142 != null:
+		castillo.set_meta("trono_instalado_v142", true)
+		castillo.set_meta("trono_jefe_id_v142", trono_jefe_v142.get_instance_id())
 	else:
-		caja(arquitectura, Vector3(1.9, 0.45, 1.35), Vector3(0, 0.48, -7.1), Color("#563724"))
-		caja(arquitectura, Vector3(1.9, 2.2, 0.32), Vector3(0, 1.72, -7.68), Color("#563724"))
-		caja(arquitectura, Vector3(1.55, 0.18, 1.08), Vector3(0, 0.82, -7.1), Color("#762b38"))
-		for lado in [-1.0, 1.0]:
-			caja(arquitectura, Vector3(0.22, 1.45, 1.05), Vector3(lado * 0.92, 1.18, -7.1), Color("#c49b4d"))
-	castillo.set_meta("trono_instalado_v142", true)
-	castillo.set_meta("trono_jefe_id_v142", trono_jefe_v145.get_instance_id() if trono_jefe_v145 != null else 0)
+		castillo.set_meta("trono_instalado_v142", false)
+		push_warning("V142: falta res://assets/models/trono/oak-throne.glb; descargá Oak Throne para ver el asiento del jefe.")
 
-	# Dos fogatas de piedra y leña en lugar de los braseros esféricos anteriores.
+	# Fogatas GLB y cofre único integrados en el patio Fab.
 	for punto_fuego in [Vector3(-7.0, 0, -3.5), Vector3(7.0, 0, -3.5)]:
 		var fogata = StaticBody3D.new()
-		fogata.name = "Fogata_Castillo_V145"
+		fogata.name = "Fogata_Castillo_Fab_V146"
 		fogata.position = punto_fuego
 		arquitectura.add_child(fogata)
 		_crear_visual_fogata_glb_v144(fogata, 0.9, 7.0)
 		registrar_peligro_fuego(fogata, 2.8, 9.0)
 
-	# Un solo cofre del castillo; no se crea el cofre cuadrado de la versión anterior.
 	var cofre_castillo = StaticBody3D.new()
-	cofre_castillo.name = "Cofre_Tesoro_Castillo_V145"
+	cofre_castillo.name = "Cofre_Tesoro_Castillo_Fab_V146"
 	cofre_castillo.position = Vector3(8.0, 0, -1.5)
 	cofre_castillo.set_meta("cofre", true)
 	cofre_castillo.set_meta("cofre_castillo_indice_v139", indice)
@@ -6507,12 +6486,12 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	cartel_cofre.modulate = Color("#e8cf8f")
 	cofre_castillo.add_child(cartel_cofre)
 
-	# La arquitectura antigua ya no se crea; esta limpieza también protege partidas regeneradas.
+	# Reemplazar la arquitectura vieja solo después de confirmar las piezas principales.
 	var muro_anterior = castillo.get_node_or_null("Murallas") as StaticBody3D
 	if muro_anterior != null:
 		desactivar_colisiones_castillo_procedural_v133(muro_anterior)
 		muro_anterior.queue_free()
-	if torre != null and is_instance_valid(torre):
+	if torre != null:
 		desactivar_colisiones_castillo_procedural_v133(torre)
 		torre.queue_free()
 	var suelo_anterior = castillo.get_node_or_null("Suelo_Procedural")
@@ -6520,9 +6499,8 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		suelo_anterior.queue_free()
 	desactivar_visual_directo_castillo_v133(castillo)
 
-	print("ECLIPSE V145: castillo limpio | pasillo recuperado | sin bloques heredados | cofre y fogatas GLB")
+	print("ECLIPSE V146: Gatehouse y murallas Fab GLB restaurados | pasillo y patio abierto | props integrados")
 	return true
-
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
 	objetos_mapa.append(pos)
@@ -6539,7 +6517,9 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	# Toda la arquitectura aparece una sola vez desde agregar_modelos_castillo_v128().
 	var torre_antigua: StaticBody3D = null
 	var visuales_porton_v145: Array[MeshInstance3D] = []
-	agregar_modelos_castillo_v128(castillo, torre_antigua, visuales_porton_v145, indice)
+	var castillo_fab_cargado_v146 = agregar_modelos_castillo_v128(castillo, torre_antigua, visuales_porton_v145, indice)
+	if not castillo_fab_cargado_v146:
+		push_error("V146: no se pudo montar el castillo Fab. Revisá los GLB de assets/models/castillo_fab.")
 
 	var posicion_jefe_v145 = castillo.to_global(Vector3(0, 0.0, -7.1))
 	crear_jefe(posicion_jefe_v145, indice, castillo)
@@ -6706,6 +6686,28 @@ func _despertar_jefe_castillo_v142(indice: int) -> void:
 		return
 
 
+func reproducir_animacion_enemigo_v146(enemigo: Node3D, patrones: Array[String], repetir: bool = false) -> float:
+	var raiz_modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V144")
+	if raiz_modelo == null:
+		raiz_modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V145")
+	if raiz_modelo == null:
+		return 0.0
+
+	var reproductores: Array[AnimationPlayer] = []
+	recopilar_animadores_fauna_v123(raiz_modelo, reproductores)
+	for patron in patrones:
+		for reproductor in reproductores:
+			for clip in reproductor.get_animation_list():
+				if patron in str(clip).to_lower():
+					var animacion = reproductor.get_animation(clip)
+					if animacion == null:
+						continue
+					animacion.loop_mode = Animation.LOOP_LINEAR if repetir else Animation.LOOP_NONE
+					reproductor.play(str(clip), 0.12)
+					return animacion.length
+	return 0.0
+
+
 func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> CharacterBody3D:
 	var jefe = CharacterBody3D.new()
 	jefe.collision_layer = 1
@@ -6724,6 +6726,8 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 		arquitectura_jefe_v145 = castillo.get_node_or_null("Arquitectura_Limpia_V143") as Node3D
 		if arquitectura_jefe_v145 == null:
 			arquitectura_jefe_v145 = castillo.get_node_or_null("Arquitectura_Limpia_V145") as Node3D
+		if arquitectura_jefe_v145 == null:
+			arquitectura_jefe_v145 = castillo.get_node_or_null("Arquitectura_Fab_V141") as Node3D
 
 	var trono_instalado = is_instance_valid(castillo) and bool(castillo.get_meta("trono_instalado_v142", false))
 	var visual_sentado: Node3D = null
@@ -6740,10 +6744,7 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	jefe.global_position = pos
 
 	var ruta_jefe_v145 = _resolver_modelo_glb_v145([
-		"armored-demon-lord.glb",
-		"armored demon lord.glb",
-		"Demon.glb",
-		"Blue Demon.glb"
+		"cartoon-zombie-character.glb"
 	])
 	var modelo_jefe_v145: Node3D = null
 	if not ruta_jefe_v145.is_empty():
@@ -6752,7 +6753,7 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 			ruta_jefe_v145,
 			"Modelo_Guardian_GLb_V144",
 			Vector3.ZERO,
-			Vector3(2.8, 3.1, 1.4),
+			Vector3(1.55, 1.95, 0.78),
 			0.0
 		)
 
@@ -10666,20 +10667,39 @@ func _physics_process(delta):
 			direccion.y = 0
 			var distancia = direccion.length()
 
+			var bloqueo_ataque_v146 = maxf(0.0, float(enemigo.get_meta("bloqueo_ataque_v146", 0.0)) - delta)
+			var animacion_ataque_v146 = maxf(0.0, float(enemigo.get_meta("animacion_ataque_v146", 0.0)) - delta)
 			if distancia < 1.3:
-				if tiempo_proteccion_reaparicion <= 0.0:
-					vida -= delta * 7
-					mostrar_flash_danio(delta * 7)
-					if reloj_sonido_enemigo <= 0.0:
-						reproducir_sonido("sonido_danio", -9.0)
-						reloj_sonido_enemigo = 1.0
 				enemigo.velocity.x = 0
 				enemigo.velocity.z = 0
+				if enemigo.has_meta("jefe"):
+					if bloqueo_ataque_v146 <= 0.0:
+						if tiempo_proteccion_reaparicion <= 0.0:
+							vida = maxf(0.0, vida - 13.0)
+							mostrar_flash_danio(13.0)
+							if vida <= 0.0:
+								iniciar_muerte()
+								return
+						var duracion_ataque_v146 = reproducir_animacion_enemigo_v146(enemigo, ["fight", "attack", "punch", "strike"], false)
+						animacion_ataque_v146 = maxf(0.45, duracion_ataque_v146)
+						bloqueo_ataque_v146 = maxf(1.15, duracion_ataque_v146)
+						enemigo.set_meta("bloqueo_ataque_v146", bloqueo_ataque_v146)
+						enemigo.set_meta("animacion_ataque_v146", animacion_ataque_v146)
+						mostrar_aviso("¡El guardián te golpeó!")
+				else:
+					if tiempo_proteccion_reaparicion <= 0.0:
+						vida = maxf(0.0, vida - delta * 7.0)
+						mostrar_flash_danio(delta * 7.0)
+						if reloj_sonido_enemigo <= 0.0:
+							reproducir_sonido("sonido_danio", -9.0)
+							reloj_sonido_enemigo = 1.0
 			else:
 				direccion = direccion.normalized()
 				var rapidez_enemigo = min(1.6 + noches * 0.12, 3.0)
 				enemigo.velocity.x = direccion.x * rapidez_enemigo
 				enemigo.velocity.z = direccion.z * rapidez_enemigo
+				enemigo.set_meta("bloqueo_ataque_v146", bloqueo_ataque_v146)
+				enemigo.set_meta("animacion_ataque_v146", animacion_ataque_v146)
 
 			if not enemigo.is_on_floor():
 				enemigo.velocity.y -= 9.8 * delta
@@ -10690,6 +10710,10 @@ func _physics_process(delta):
 				var offset_giro_v145 = float(enemigo.get_meta("offset_giro_modelo_v145", 0.0))
 				var rumbo_jefe_v145 = atan2(-enemigo.velocity.x, -enemigo.velocity.z) + offset_giro_v145
 				enemigo.rotation.y = lerp_angle(enemigo.rotation.y, rumbo_jefe_v145, clampf(delta * 7.0, 0.0, 1.0))
+			if animacion_ataque_v146 <= 0.0:
+				animar_fauna_glb_v57(enemigo, rapidez_jefe_v145)
+			else:
+				enemigo.set_meta("animacion_ataque_v146", animacion_ataque_v146)
 			animar_fauna_glb_v57(enemigo, rapidez_jefe_v145)
 
 		for animal in animales:
