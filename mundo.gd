@@ -7147,7 +7147,7 @@ func _crear_destello_ataque_guardian_v147(enemigo: Node3D) -> void:
 	tween.tween_callback(Callable(destello, "queue_free"))
 
 
-func reproducir_animacion_enemigo_v146(enemigo: Node3D, patrones: Array[String], repetir: bool = false) -> float:
+func reproducir_animacion_enemigo_v146(enemigo: Node3D, patrones: Array, repetir: bool = false) -> float:
 	if not is_instance_valid(enemigo):
 		return 0.0
 
@@ -9130,9 +9130,9 @@ func crear_vendedor(pos: Vector3):
 
 
 
-func _resolver_glb_aldea_v153(candidatos: Array[String]) -> String:
+func _resolver_glb_aldea_v153(candidatos: Array) -> String:
 	for candidato in candidatos:
-		var clave = candidato.to_lower()
+		var clave = str(candidato).to_lower()
 		if cache_glb_aldea_v153.has(clave):
 			var ruta_cacheada = str(cache_glb_aldea_v153[clave])
 			if not ruta_cacheada.is_empty():
