@@ -6737,7 +6737,6 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 		for x in [-0.22, 0.22]:
 			esfera(jefe, Vector3(x, 2.2, -0.34), Vector3(0.14, 0.14, 0.1), Color("#ffbd55"))
 		esfera(jefe, Vector3(0, 1.55, -0.52), Vector3(0.3, 0.8, 0.12), Color("#8b303d"))
-		detallar_enemigo_v49(jefe, true, false)
 
 	var col = CollisionShape3D.new()
 	var shape = CapsuleShape3D.new()
