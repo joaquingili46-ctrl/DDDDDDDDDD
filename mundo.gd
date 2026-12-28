@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 145.0  ·  CASTILLO Y MODELOS CORREGIDOS"
+			version.text = "VERSIÓN 145.1  ·  CASTILLO RECONSTRUIDO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6050,23 +6050,23 @@ func _crear_tramo_muralla_v143(padre: Node3D, nombre: String, tamano: Vector3, p
 	var largo_horizontal = tamano.x >= tamano.z
 	var largo = tamano.x if largo_horizontal else tamano.z
 	var profundo = tamano.z if largo_horizontal else tamano.x
-	var cursos = int(floor(tamano.y / 1.15))
+	var cursos = int(floor(tamano.y / 1.7))
 	for fila in range(1, cursos):
-		var y = posicion.y - tamano.y * 0.5 + float(fila) * 1.15
+		var y = posicion.y - tamano.y * 0.5 + float(fila) * 1.7
 		var junta = caja(padre, Vector3(tamano.x + 0.025, 0.035, tamano.z + 0.025), Vector3(posicion.x, y, posicion.z), piedra.darkened(0.20))
 		junta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	var cantidad_juntas = int(floor(largo / 2.8))
+	var cantidad_juntas = int(floor(largo / 5.0))
 	for fila in range(cursos):
-		var y_centro = posicion.y - tamano.y * 0.5 + (float(fila) + 0.5) * 1.15
+		var y_centro = posicion.y - tamano.y * 0.5 + (float(fila) + 0.5) * 1.7
 		var alternar = 1.4 if fila % 2 == 1 else 0.0
 		for i in range(1, cantidad_juntas):
-			var d = -largo * 0.5 + float(i) * 2.8 + alternar
+			var d = -largo * 0.5 + float(i) * 5.0 + alternar
 			if absf(d) >= largo * 0.5 - 0.7:
 				continue
 			var pos_junta = posicion + (Vector3(d, 0, 0) if largo_horizontal else Vector3(0, 0, d))
 			pos_junta.y = y_centro
-			var tam_junta = Vector3(0.035, 1.02, profundo + 0.03) if largo_horizontal else Vector3(profundo + 0.03, 1.02, 0.035)
+			var tam_junta = Vector3(0.035, 1.55, profundo + 0.03) if largo_horizontal else Vector3(profundo + 0.03, 1.55, 0.035)
 			var junta_vertical = caja(padre, tam_junta, pos_junta, piedra.darkened(0.16))
 			junta_vertical.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
