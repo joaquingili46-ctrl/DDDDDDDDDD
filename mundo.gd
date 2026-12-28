@@ -11937,7 +11937,7 @@ func crear_paisajes_v39():
 			if Vector2(p.x - centro_castillo_v141.x, p.z - centro_castillo_v141.z).length() < 58.0:
 				cerca_castillo_v141 = true
 				break
-		if not libre or esta_en_lago_o_rio(p) or esta_cerca_de_montana_v102(p, 18.0) or cerca_castillo_v141 or esta_en_reserva_aldea_v155(p, 0.0):
+		if not libre or esta_en_lago_o_rio(p) or esta_cerca_de_montana_v102(p, 18.0) or cerca_castillo_v141 or esta_en_reserva_aldea_v155(p, 30.0):
 			continue
 		var radio_colina_v102 = 20.0 + float(creadas % 4) * 3.0
 		var alto_colina_v102 = 8.0 + float(creadas % 4) * 2.0
