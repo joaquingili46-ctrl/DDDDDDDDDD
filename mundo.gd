@@ -9144,8 +9144,8 @@ func _indexar_glb_decoracion_aldea_v154(ruta: String, salida: Array) -> void:
 			var ruta_completa = ruta.path_join(nombre)
 			if directorio.current_is_dir():
 				_indexar_glb_decoracion_aldea_v154(ruta_completa, salida)
-		elif nombre.get_extension().to_lower() in ["glb", "gltf"]:
-			salida.append(ruta_completa)
+			elif nombre.get_extension().to_lower() in ["glb", "gltf"]:
+				salida.append(ruta_completa)
 		nombre = directorio.get_next()
 	directorio.list_dir_end()
 
