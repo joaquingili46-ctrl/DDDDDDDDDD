@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 149.1  ·  CASTILLO Y GUARDIÁN"
+			version.text = "VERSIÓN 150  ·  MUROS VISIBLES Y ATAQUE AJUSTADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6414,13 +6414,32 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		arquitectura.queue_free()
 		return false
 
-	# Laterales cerrados y continuos: dos módulos de 10 m por lado.
-	for lado in [-1.0, 1.0]:
-		for z_lateral in [-4.85, 4.85]:
-			var lateral = _poner_modelo_castillo_real_v141(arquitectura, archivo_muralla, "Muro_Lateral_10m", Vector3(lado * 12.0, 0, z_lateral), PI * 0.5)
-			if lateral == null:
-				arquitectura.queue_free()
-				return false
+	# V150: muros laterales visibles alineados exactamente con las colisiones que antes quedaban invisibles.
+	for lado_pared_v150 in [-1.0, 1.0]:
+		var cuerpo_pared_v150 = StaticBody3D.new()
+		cuerpo_pared_v150.name = "Muro_Lateral_Visible_V150"
+		cuerpo_pared_v150.position = Vector3(lado_pared_v150 * 12.0, 0, 0)
+		cuerpo_pared_v150.collision_layer = 1
+		cuerpo_pared_v150.collision_mask = 1
+		arquitectura.add_child(cuerpo_pared_v150)
+
+		var colision_pared_v150 = CollisionShape3D.new()
+		var forma_pared_v150 = BoxShape3D.new()
+		forma_pared_v150.size = Vector3(1.1, 8.5, 20.0)
+		colision_pared_v150.shape = forma_pared_v150
+		colision_pared_v150.position = Vector3(0, 4.25, 0)
+		cuerpo_pared_v150.add_child(colision_pared_v150)
+
+		# Cuerpo de piedra, zócalo y remate superior.
+		caja(cuerpo_pared_v150, Vector3(1.1, 7.75, 20.0), Vector3(0, 3.88, 0), Color("#707780"))
+		caja(cuerpo_pared_v150, Vector3(1.42, 0.48, 20.25), Vector3(0, 0.28, 0), Color("#858b93"))
+		caja(cuerpo_pared_v150, Vector3(1.38, 0.34, 20.25), Vector3(0, 7.82, 0), Color("#a0a3a6"))
+
+		# Pilastras de refuerzo y almenas de silueta medieval.
+		for z_pilastra_v150 in [-9.0, 0.0, 9.0]:
+			caja(cuerpo_pared_v150, Vector3(1.48, 8.15, 1.12), Vector3(0, 4.02, z_pilastra_v150), Color("#858b92"))
+		for z_almena_v150 in [-8.8, -6.0, -3.0, 0.0, 3.0, 6.0, 8.8]:
+			caja(cuerpo_pared_v150, Vector3(1.30, 0.72, 0.92), Vector3(0, 8.30, z_almena_v150), Color("#888e96"))
 
 	# V149: prolongar el camino de adoquines hasta el exterior de la entrada.
 	for z_camino_v149 in [12.0, 16.0, 20.0]:
@@ -6437,16 +6456,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		Vector3(12.0, 0.35, 12.0), Vector3(0, -0.18, 16.0)
 	)
 
-	# Muros Fab visibles a ambos lados del camino; continúan los laterales del castillo.
-	for lado_entrada_v149 in [-1.0, 1.0]:
-		var muro_entrada_v149 = _poner_modelo_castillo_real_v141(
-			arquitectura, archivo_muralla, "Muro_Visible_Entrada_V149",
-			Vector3(lado_entrada_v149 * 12.0, 0, 14.85), PI * 0.5
-		)
-		if muro_entrada_v149 == null:
-			arquitectura.queue_free()
-			return false
-		_crear_colisiones_malla_castillo_v141(muro_entrada_v149)
+	# V150: se elimina el tramo GLB mal ubicado; los laterales visibles se reconstruyen en su posición de colisión.
 
 	# El Gatehouse incluye sus dos torres delanteras. Solo añadimos las dos torres traseras.
 	for lado in [-1.0, 1.0]:
@@ -6801,45 +6811,50 @@ func _restaurar_color_trono_v149(raiz: Node3D) -> void:
 func _equipar_espada_guardian_v149(raiz_modelo: Node3D) -> void:
 	if raiz_modelo == null:
 		return
-	var existente = raiz_modelo.find_child("Accesorio_Espada_Guardian_V149", true, false)
-	if existente != null:
+	if raiz_modelo.find_child("Accesorio_Espada_Guardian_V149", true, false) != null:
 		return
 
-	var padre_espada: Node3D = raiz_modelo
-	var posicion_espada = Vector3(0.43, 1.02, -0.20)
 	var esqueleto_espada = _buscar_esqueleto_guardian_v147(raiz_modelo)
 	var indice_mano_espada = -1
+	var indice_antebrazo_espada = -1
 	if esqueleto_espada != null:
 		for i_espada in range(esqueleto_espada.get_bone_count()):
-			var nombre_mano_espada = esqueleto_espada.get_bone_name(i_espada).to_lower().replace("_", "").replace("-", "").replace(":", "").replace(" ", "")
-			var mano_derecha_espada = ("right" in nombre_mano_espada) or nombre_mano_espada.begins_with("r") or ("armr" in nombre_mano_espada)
-			if mano_derecha_espada and "hand" in nombre_mano_espada:
+			var nombre_espada = esqueleto_espada.get_bone_name(i_espada).to_lower()
+			var nombre_normalizado = nombre_espada.replace("_", "").replace("-", "").replace(":", "").replace(" ", "").replace(".", "")
+			if not _es_hueso_derecho_guardian_v150(nombre_espada):
+				continue
+			if "hand" in nombre_normalizado and indice_mano_espada < 0:
 				indice_mano_espada = i_espada
-				break
+			elif ("forearm" in nombre_normalizado or "lowerarm" in nombre_normalizado) and indice_antebrazo_espada < 0:
+				indice_antebrazo_espada = i_espada
+
+	var accesorio_espada = Node3D.new()
+	accesorio_espada.name = "Accesorio_Espada_Guardian_V149"
+	var padre_espada: Node3D = raiz_modelo
 	if esqueleto_espada != null and indice_mano_espada >= 0:
-		var anclaje_espada = BoneAttachment3D.new()
-		anclaje_espada.name = "Accesorio_Espada_Guardian_V149"
-		anclaje_espada.bone_name = esqueleto_espada.get_bone_name(indice_mano_espada)
-		esqueleto_espada.add_child(anclaje_espada)
-		padre_espada = anclaje_espada
-		posicion_espada = Vector3(0, -0.04, 0)
-		print("ECLIPSE V149.1: espada vinculada al hueso ", anclaje_espada.bone_name)
+		var anclaje = BoneAttachment3D.new()
+		anclaje.bone_name = esqueleto_espada.get_bone_name(indice_mano_espada)
+		esqueleto_espada.add_child(anclaje)
+		padre_espada = anclaje
+		accesorio_espada.position = Vector3(0, -0.04, 0)
+		print("ECLIPSE V150: espada unida a la mano derecha: ", anclaje.bone_name)
+	elif esqueleto_espada != null and indice_antebrazo_espada >= 0:
+		var anclaje = BoneAttachment3D.new()
+		anclaje.bone_name = esqueleto_espada.get_bone_name(indice_antebrazo_espada)
+		esqueleto_espada.add_child(anclaje)
+		padre_espada = anclaje
+		accesorio_espada.position = Vector3(0, -0.28, 0)
+		print("ECLIPSE V150: espada unida al antebrazo derecho: ", anclaje.bone_name)
 	else:
-		# Respaldo visible: si el GLB no expone la mano con un nombre reconocible,
-		# la espada se coloca junto al brazo derecho del guardián.
-		var accesorio_respaldo = Node3D.new()
-		accesorio_respaldo.name = "Accesorio_Espada_Guardian_V149"
-		accesorio_respaldo.position = posicion_espada
-		accesorio_respaldo.rotation.z = -0.22
-		raiz_modelo.add_child(accesorio_respaldo)
-		padre_espada = accesorio_respaldo
-		posicion_espada = Vector3.ZERO
-		print("ECLIPSE V149.1: espada colocada con anclaje visual de respaldo.")
+		# Respaldo estático alejado del centro; el ataque no animará un brazo ambiguo.
+		accesorio_espada.position = Vector3(0.52, 1.02, -0.12)
+		accesorio_espada.rotation.z = -0.18
+		print("ECLIPSE V150: no se reconoció la mano derecha; espada en respaldo seguro.")
+	padre_espada.add_child(accesorio_espada)
 
 	var espada = Node3D.new()
 	espada.name = "Espada_Medieval_Guardian_V149"
-	espada.position = posicion_espada
-	padre_espada.add_child(espada)
+	accesorio_espada.add_child(espada)
 
 	var material_hoja = StandardMaterial3D.new()
 	material_hoja.albedo_color = Color("#b8c2cc")
@@ -6899,6 +6914,14 @@ func _equipar_espada_guardian_v149(raiz_modelo: Node3D) -> void:
 	espada.add_child(pomo)
 
 
+func _es_hueso_derecho_guardian_v150(nombre_original: String) -> bool:
+	var nombre = nombre_original.to_lower()
+	nombre = nombre.replace("_", "").replace("-", "").replace(":", "").replace(" ", "").replace(".", "")
+	if "left" in nombre or nombre.begins_with("l") or nombre.ends_with("l"):
+		return false
+	return ("right" in nombre) or nombre.begins_with("r") or nombre.ends_with("r") or ("armr" in nombre) or ("handr" in nombre)
+
+
 func _buscar_esqueleto_guardian_v147(raiz: Node) -> Skeleton3D:
 	if raiz is Skeleton3D:
 		return raiz as Skeleton3D
@@ -6913,12 +6936,11 @@ func _preparar_huesos_ataque_guardian_v147(enemigo: Node3D) -> bool:
 	var modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V144") as Node3D
 	if modelo == null:
 		return false
-	# Guardamos la transformacion incluso si el GLB no expone los huesos esperados.
 	enemigo.set_meta("ataque_modelo_base_pos_v147", modelo.position)
 	enemigo.set_meta("ataque_modelo_base_rot_v147", modelo.rotation)
 	var esqueleto = _buscar_esqueleto_guardian_v147(modelo)
 	if esqueleto == null:
-		push_warning("V147: Man-at-Arms no contiene un Skeleton3D visible para la animación propia.")
+		push_warning("V150: Man-at-Arms no contiene un Skeleton3D para animar el brazo de la espada.")
 		return false
 
 	var brazo_superior = -1
@@ -6926,43 +6948,31 @@ func _preparar_huesos_ataque_guardian_v147(enemigo: Node3D) -> bool:
 	var torso = -1
 	var mano = -1
 	for i in range(esqueleto.get_bone_count()):
-		var nombre = esqueleto.get_bone_name(i).to_lower()
-		nombre = nombre.replace("_", "").replace("-", "").replace(":", "").replace(" ", "").replace(".", "")
-		var lado_derecho = ("right" in nombre) or nombre.begins_with("r") or ("armr" in nombre)
-		if lado_derecho and ("upperarm" in nombre or ("arm" in nombre and not ("fore" in nombre or "lower" in nombre or "hand" in nombre))):
-			if brazo_superior < 0:
-				brazo_superior = i
-		elif lado_derecho and ("forearm" in nombre or "lowerarm" in nombre):
-			if antebrazo < 0:
-				antebrazo = i
-		elif lado_derecho and "hand" in nombre:
-			if mano < 0:
-				mano = i
+		var nombre_original = esqueleto.get_bone_name(i)
+		var nombre = nombre_original.to_lower().replace("_", "").replace("-", "").replace(":", "").replace(" ", "").replace(".", "")
+		if not _es_hueso_derecho_guardian_v150(nombre_original):
+			continue
+		if ("upperarm" in nombre or ("arm" in nombre and not ("fore" in nombre or "lower" in nombre or "hand" in nombre))) and brazo_superior < 0:
+			brazo_superior = i
+		elif ("forearm" in nombre or "lowerarm" in nombre) and antebrazo < 0:
+			antebrazo = i
+		elif "hand" in nombre and mano < 0:
+			mano = i
 		if ("spine" in nombre or "chest" in nombre or "upperbody" in nombre) and torso < 0:
 			torso = i
 
-	# En esqueletos con nombres simples (Arm_R, ForeArm_R), buscamos una alternativa.
-	if brazo_superior < 0:
-		for i in range(esqueleto.get_bone_count()):
-			var nombre = esqueleto.get_bone_name(i).to_lower().replace("_", "").replace("-", "").replace(" ", "")
-			if "arm" in nombre and not ("fore" in nombre or "lower" in nombre or "hand" in nombre):
-				brazo_superior = i
-				break
-
+	# Nunca elegir el primer brazo disponible: podía ser el izquierdo y cruzar la espada por el pecho.
 	var poses_base: Dictionary = {}
 	if brazo_superior >= 0:
 		poses_base["brazo"] = {"indice": brazo_superior, "rotacion": esqueleto.get_bone_pose_rotation(brazo_superior)}
 	if antebrazo >= 0:
 		poses_base["antebrazo"] = {"indice": antebrazo, "rotacion": esqueleto.get_bone_pose_rotation(antebrazo)}
-	if torso >= 0:
-		poses_base["torso"] = {"indice": torso, "rotacion": esqueleto.get_bone_pose_rotation(torso)}
 	if mano >= 0:
 		poses_base["mano"] = {"indice": mano, "rotacion": esqueleto.get_bone_pose_rotation(mano)}
-
 	if poses_base.is_empty():
+		push_warning("V150: no se identificó con seguridad el brazo derecho; se evita una animación que cruce el cuerpo.")
 		return false
 
-	# Detenemos solo los clips del personaje durante el ataque para que no pisen la pose propia.
 	var reproductores: Array[AnimationPlayer] = []
 	recopilar_animadores_fauna_v123(modelo, reproductores)
 	for reproductor in reproductores:
@@ -6972,6 +6982,7 @@ func _preparar_huesos_ataque_guardian_v147(enemigo: Node3D) -> bool:
 	enemigo.set_meta("ataque_huesos_base_v147", poses_base)
 	enemigo.set_meta("ataque_modelo_base_pos_v147", modelo.position)
 	enemigo.set_meta("ataque_modelo_base_rot_v147", modelo.rotation)
+	print("ECLIPSE V150: ataque ligado solo a huesos derechos | brazo=", brazo_superior, " antebrazo=", antebrazo, " mano=", mano)
 	return true
 
 
@@ -7043,12 +7054,11 @@ func _actualizar_ataque_propio_guardian_v147(enemigo: Node3D, delta: float) -> b
 	var progreso = clampf(reloj / duracion, 0.0, 1.0)
 	enemigo.set_meta("ataque_propio_reloj_v147", reloj)
 
-	# Tres fases: anticipación, golpe con energía y recuperación.
-	var anticipacion = smoothstep(0.0, 0.24, progreso) * (1.0 - smoothstep(0.32, 0.50, progreso))
-	var golpe = smoothstep(0.30, 0.49, progreso) * (1.0 - smoothstep(0.55, 0.82, progreso))
-	var torso_activacion = anticipacion * 0.20 - golpe * 0.28
-	var brazo_activacion = -anticipacion * 0.85 + golpe * 1.35
-	var codo_activacion = -anticipacion * 0.25 + golpe * 0.85
+	# V150: golpe corto de un solo brazo, sin torsión del torso ni barrido por el pecho.
+	var anticipacion = smoothstep(0.0, 0.22, progreso) * (1.0 - smoothstep(0.32, 0.46, progreso))
+	var golpe = smoothstep(0.34, 0.52, progreso) * (1.0 - smoothstep(0.58, 0.82, progreso))
+	var brazo_activacion = -anticipacion * 0.12 + golpe * 0.34
+	var codo_activacion = -anticipacion * 0.08 + golpe * 0.25
 
 	var esqueleto = enemigo.get_meta("ataque_esqueleto_v147", null) as Skeleton3D
 	var poses_base: Dictionary = enemigo.get_meta("ataque_huesos_base_v147", {})
@@ -7066,18 +7076,10 @@ func _actualizar_ataque_propio_guardian_v147(enemigo: Node3D, delta: float) -> b
 				"antebrazo":
 					rotacion_extra = Quaternion(Vector3.RIGHT, codo_activacion)
 				"mano":
-					rotacion_extra = Quaternion(Vector3.FORWARD, -golpe * 0.18)
-				"torso":
-					rotacion_extra = Quaternion(Vector3.UP, torso_activacion)
+					rotacion_extra = Quaternion(Vector3.FORWARD, -golpe * 0.045)
 			esqueleto.set_bone_pose_rotation(indice_hueso, rotacion_base * rotacion_extra)
 
-	var modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V144") as Node3D
-	if modelo != null:
-		var pos_base: Vector3 = enemigo.get_meta("ataque_modelo_base_pos_v147", modelo.position)
-		var rot_base: Vector3 = enemigo.get_meta("ataque_modelo_base_rot_v147", modelo.rotation)
-		modelo.position = pos_base + Vector3(0, 0, -0.20 * golpe)
-		modelo.rotation = rot_base + Vector3(-0.11 * golpe + 0.05 * anticipacion, 0, 0)
-
+	# No mover ni girar el modelo completo: la espada permanece con la mano, no atraviesa el torso.
 	if reloj >= duracion:
 		for clave in poses_base.keys():
 			var dato: Dictionary = poses_base[clave]
@@ -7085,9 +7087,6 @@ func _actualizar_ataque_propio_guardian_v147(enemigo: Node3D, delta: float) -> b
 			var rotacion_base: Quaternion = dato.get("rotacion", Quaternion.IDENTITY)
 			if is_instance_valid(esqueleto) and indice_hueso >= 0 and indice_hueso < esqueleto.get_bone_count():
 				esqueleto.set_bone_pose_rotation(indice_hueso, rotacion_base)
-		if modelo != null:
-			modelo.position = enemigo.get_meta("ataque_modelo_base_pos_v147", modelo.position)
-			modelo.rotation = enemigo.get_meta("ataque_modelo_base_rot_v147", modelo.rotation)
 		enemigo.set_meta("ataque_propio_activo_v147", false)
 		return false
 	return true
