@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 140.0  ·  CASTILLO MODULAR FAB"
+			version.text = "VERSIÓN 140.0  ·  CASTILLO FAB · PARTIDAS LOCALES"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -5900,7 +5900,7 @@ func _crear_colisiones_malla_castillo_v140(raiz: Node3D):
 			malla.create_trimesh_collision()
 
 
-func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int):
+func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int) -> bool:
 	var carpeta = "res://assets/models/castillo_fab/"
 	var archivo_porton = carpeta + "SM_F16_Gatehouse_Block.glb"
 	var archivo_muralla = carpeta + "SM_F16_Curtain_Wall_10m.glb"
@@ -5913,7 +5913,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		var ruta_comprobada = buscar_modelo_castillo_v128(archivo)
 		if ruta_comprobada.is_empty() or not ResourceLoader.exists(ruta_comprobada):
 			push_warning("V140: falta un modelo esencial; se conserva la fortaleza anterior: " + archivo)
-			return
+			return false
 
 	var arquitectura = Node3D.new()
 	arquitectura.name = "Arquitectura_Fab_V140"
@@ -5923,7 +5923,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	var porton = poner_modelo_castillo_v128(arquitectura, archivo_porton, "Entrada_Fab", Vector3(0, 0, 26), Vector3(16, 12, 16))
 	if porton == null:
 		arquitectura.queue_free()
-		return
+		return false
 	_crear_colisiones_malla_castillo_v140(porton)
 
 	# Muralla trasera: seis módulos de diez metros.
@@ -5964,10 +5964,10 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	var calzada = poner_modelo_castillo_v128(arquitectura, carpeta + "SM_F16_Gate_Causeway_Stone.glb", "Calzada_Entrada_Fab", Vector3(0, 0, 37), Vector3(10, 1.5, 12))
 
 	# Sala del trono descargada por separado: reemplaza la habitación improvisada.
-	var sala_trono = poner_modelo_castillo_v128(arquitectura, archivo_trono, "Sala_Trono_GL B".replace(" ", ""), Vector3(0, 0, -14), Vector3(20, 11, 22))
+	var sala_trono = poner_modelo_castillo_v128(arquitectura, archivo_trono, "Sala_Trono_GLB", Vector3(0, 0, -14), Vector3(20, 11, 22))
 	if sala_trono == null:
 		arquitectura.queue_free()
-		return
+		return false
 	_crear_colisiones_malla_castillo_v140(sala_trono)
 
 	# La arquitectura visual y las colisiones viejas se sustituyen solo cuando
@@ -5999,6 +5999,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 			_agregar_colision_torre_castillo_v140(arquitectura, Vector3(x, 9, z))
 
 	print("ECLIPSE V140: castillo modular Fab cargado | fortaleza = ", castillo.name, " | calzada = ", calzada != null)
+	return true
 
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
@@ -6155,10 +6156,12 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	cartel_cofre.font_size = 26
 	cofre_castillo.add_child(cartel_cofre)
 
-	# V63: mamposteria visual en lotes, sin agregar colisiones ni nodos por ladrillo.
-	agregar_mamposteria_v63(muro, piedra_castillo, ancho, fondo)
-	aplicar_texturas_piedra_castillo_v127(castillo, piedra_castillo, piedra_clara, indice)
-	agregar_modelos_castillo_v128(castillo, torre, visuales_porton_v128, indice)
+	# La mamposteria y las texturas antiguas solo se generan como respaldo.
+	# Si los GLB de Fab cargan, se evita procesar y dibujar la arquitectura procedural.
+	var castillo_fab_cargado = agregar_modelos_castillo_v128(castillo, torre, visuales_porton_v128, indice)
+	if not castillo_fab_cargado:
+		agregar_mamposteria_v63(muro, piedra_castillo, ancho, fondo)
+		aplicar_texturas_piedra_castillo_v127(castillo, piedra_castillo, piedra_clara, indice)
 	crear_jefe(castillo.to_global(Vector3(0, 0.5, -19)), indice)
 
 
