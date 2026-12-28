@@ -9164,7 +9164,7 @@ func crear_vendedor(pos: Vector3):
 	col.position = Vector3(0, 0.95, 1.95)
 	vendedor.add_child(col)
 
-	_poner_personaje_glb_v155(vendedor, ["merchant.glb", "merchant-f.glb", "villager.glb"], "Maestro_Mejoras_GLb_V155", Vector3(0, 0, 1.8), Vector3(1.15, 1.95, 1.15), PI)
+	_poner_personaje_glb_v155(vendedor, ["merchant.glb", "merchant-f.glb", "villager.glb"], "Maestro_Mejoras_GLb_V155", Vector3(0, 0, 1.8), Vector3(1.15, 1.95, 1.15), 0.0)
 	var cartel = Label3D.new()
 	cartel.text = "MAESTRO DE MEJORAS"
 	cartel.font_size = 28
@@ -9285,55 +9285,109 @@ func _poner_personaje_glb_v155(padre: Node3D, candidatos: Array, nombre: String,
 
 
 
+# V156: conserva las colisiones incluidas en el GLB; si faltan, crea colisión desde sus mallas.
+func _asegurar_colision_glb_edificio_v156(raiz_modelo: Node3D) -> void:
+	if raiz_modelo == null:
+		return
+	var colisiones_importadas = raiz_modelo.find_children("*", "CollisionShape3D", true, false)
+	if colisiones_importadas.size() > 0:
+		print("ECLIPSE V156: edificio GLB conserva sus colisiones importadas: ", colisiones_importadas.size())
+		return
+
+	var mallas_edificio: Array[MeshInstance3D] = []
+	if raiz_modelo is MeshInstance3D:
+		mallas_edificio.append(raiz_modelo as MeshInstance3D)
+	for nodo_edificio in raiz_modelo.find_children("*", "MeshInstance3D", true, false):
+		var malla_edificio = nodo_edificio as MeshInstance3D
+		if malla_edificio != null and malla_edificio.mesh != null and not mallas_edificio.has(malla_edificio):
+			mallas_edificio.append(malla_edificio)
+
+	var cuerpo_colision = StaticBody3D.new()
+	cuerpo_colision.name = "Colision_Geometria_GLB_V156"
+	cuerpo_colision.collision_layer = 1
+	cuerpo_colision.collision_mask = 1
+	var cantidad_colisiones = 0
+	for malla_edificio in mallas_edificio:
+		if malla_edificio.mesh == null:
+			continue
+		var caras_edificio = malla_edificio.mesh.get_faces()
+		if caras_edificio.size() < 3:
+			continue
+		var transformacion_local: Transform3D = raiz_modelo.global_transform.affine_inverse() * malla_edificio.global_transform
+		var vertices_colision := PackedVector3Array()
+		for vertice_edificio in caras_edificio:
+			vertices_colision.append(transformacion_local * vertice_edificio)
+		if vertices_colision.size() < 3:
+			continue
+		var forma_edificio = ConcavePolygonShape3D.new()
+		forma_edificio.set_faces(vertices_colision)
+		forma_edificio.backface_collision = true
+		var colision_edificio = CollisionShape3D.new()
+		colision_edificio.name = "Colision_Malla_%02d_V156" % cantidad_colisiones
+		colision_edificio.shape = forma_edificio
+		cuerpo_colision.add_child(colision_edificio)
+		cantidad_colisiones += 1
+
+	if cantidad_colisiones > 0:
+		raiz_modelo.add_child(cuerpo_colision)
+		print("ECLIPSE V156: colisión por geometría GLB creada: ", cantidad_colisiones, " mallas")
+	else:
+		cuerpo_colision.free()
+		push_warning("ECLIPSE V156: el edificio GLB no permitió generar colisiones.")
+
+
 func _crear_casa_aldea_v153(padre: Node3D, posicion: Vector3, giro: float, indice: int, mercado: bool = false) -> void:
-	var candidatos: Array[String] = ["timber-house.glb", "timber_house.glb"]
+	var candidatos: Array = ["timber-house.glb", "timber_house.glb"]
 	if mercado:
-		candidatos = ["market-hall.glb", "market_hall.glb", "timber-house.glb"]
+		candidatos = ["market-hall.glb", "market_hall.glb"]
 	var ruta = _resolver_glb_aldea_v153(candidatos)
 	var tamano_objetivo = Vector3(10.5, 8.0, 10.5) if mercado else Vector3(8.5, 7.5, 8.5)
-	var nombre_nodo = "Edificio_Aldea_GLb_V153_%d" % indice
+	var nombre_nodo = "Edificio_Aldea_GLb_V156_%d" % indice
 	var modelo: Node3D = null
 	if not ruta.is_empty():
 		modelo = _poner_glb_visual_v144(padre, ruta, nombre_nodo, posicion, tamano_objetivo, giro)
 
-	if modelo == null:
-		# Respaldo visual si todavía no se copiaron las casas GLB a assets/models.
-		var casa = Node3D.new()
-		casa.name = "Casa_Aldea_Procedural_V153_%d" % indice
-		casa.position = posicion
-		casa.rotation.y = giro
-		padre.add_child(casa)
-		var madera = Color("#79583d") if indice % 2 == 0 else Color("#846044")
-		var techo = Color("#4b3930") if indice % 2 == 0 else Color("#5c4434")
-		caja(casa, Vector3(6.4, 3.2, 5.8), Vector3(0, 1.65, 0), madera)
-		var pared_frente = caja(casa, Vector3(2.15, 2.9, 0.18), Vector3(-2.1, 1.5, 2.9), madera.darkened(0.08))
-		caja(casa, Vector3(2.15, 2.9, 0.18), Vector3(2.1, 1.5, 2.9), madera.darkened(0.08))
-		caja(casa, Vector3(0.18, 3.2, 5.8), Vector3(-3.2, 1.65, 0), madera.darkened(0.05))
-		caja(casa, Vector3(0.18, 3.2, 5.8), Vector3(3.2, 1.65, 0), madera.darkened(0.05))
-		caja(casa, Vector3(6.5, 0.22, 6.0), Vector3(0, 3.35, 0), techo)
-		var techo_izq = caja(casa, Vector3(3.65, 0.22, 6.5), Vector3(-1.55, 4.05, 0), techo.lightened(0.08))
-		techo_izq.rotation.z = 0.42
-		var techo_der = caja(casa, Vector3(3.65, 0.22, 6.5), Vector3(1.55, 4.05, 0), techo)
-		techo_der.rotation.z = -0.42
-		caja(casa, Vector3(1.15, 2.25, 0.12), Vector3(0, 1.16, 2.98), Color("#493021"))
-		for lado in [-1.0, 1.0]:
-			caja(casa, Vector3(0.10, 1.0, 0.10), Vector3(lado * 2.25, 1.75, 3.02), Color("#b18a5a"))
-		# Una chimenea hace que cada casa se lea como una vivienda.
-		caja(casa, Vector3(0.72, 2.2, 0.72), Vector3(2.1, 4.1, -1.8), Color("#68615b"))
-		caja(casa, Vector3(0.9, 0.18, 0.9), Vector3(2.1, 5.2, -1.8), Color("#474747"))
+	if modelo != null:
+		_asegurar_colision_glb_edificio_v156(modelo)
+		modelo.set_meta("edificio_aldea_v156", true)
+		modelo.set_meta("edificio_transitable_v156", mercado)
+		print("ECLIPSE V156: edificio colocado | mercado=", mercado, " | ruta=", ruta)
+		return
 
-	# Colisión simple y barata, independiente de los materiales del GLB.
-	var bloque_casa = StaticBody3D.new()
-	bloque_casa.name = "Colision_Casa_Aldea_V153"
-	bloque_casa.position = posicion
-	bloque_casa.rotation.y = giro
-	padre.add_child(bloque_casa)
-	var forma_casa = CollisionShape3D.new()
-	var caja_casa = BoxShape3D.new()
-	caja_casa.size = Vector3(7.0, 3.5, 6.0)
-	forma_casa.shape = caja_casa
-	forma_casa.position.y = 1.75
-	bloque_casa.add_child(forma_casa)
+	# Respaldo solo si falta el GLB: vivienda con entrada libre y paredes físicas.
+	var casa = Node3D.new()
+	casa.name = "Casa_Aldea_Respaldo_V156_%d" % indice
+	casa.position = posicion
+	casa.rotation.y = giro
+	padre.add_child(casa)
+	var madera = Color("#79583d") if indice % 2 == 0 else Color("#846044")
+	var techo = Color("#4b3930") if indice % 2 == 0 else Color("#5c4434")
+	caja(casa, Vector3(6.4, 0.22, 5.8), Vector3(0, 0.12, 0), madera)
+	caja(casa, Vector3(0.18, 3.2, 5.8), Vector3(-3.2, 1.65, 0), madera)
+	caja(casa, Vector3(0.18, 3.2, 5.8), Vector3(3.2, 1.65, 0), madera)
+	caja(casa, Vector3(6.4, 3.2, 0.18), Vector3(0, 1.65, -2.9), madera)
+	caja(casa, Vector3(2.15, 2.9, 0.18), Vector3(-2.1, 1.5, 2.9), madera)
+	caja(casa, Vector3(2.15, 2.9, 0.18), Vector3(2.1, 1.5, 2.9), madera)
+	var techo_izq = caja(casa, Vector3(3.65, 0.22, 6.5), Vector3(-1.55, 4.05, 0), techo)
+	techo_izq.rotation.z = 0.42
+	var techo_der = caja(casa, Vector3(3.65, 0.22, 6.5), Vector3(1.55, 4.05, 0), techo)
+	techo_der.rotation.z = -0.42
+	var cuerpo_respaldo = StaticBody3D.new()
+	cuerpo_respaldo.name = "Colision_Casa_Respaldo_V156"
+	casa.add_child(cuerpo_respaldo)
+	for dato_pared in [
+		[Vector3(0.18, 3.2, 5.8), Vector3(-3.2, 1.65, 0)],
+		[Vector3(0.18, 3.2, 5.8), Vector3(3.2, 1.65, 0)],
+		[Vector3(6.4, 3.2, 0.18), Vector3(0, 1.65, -2.9)],
+		[Vector3(2.15, 2.9, 0.18), Vector3(-2.1, 1.5, 2.9)],
+		[Vector3(2.15, 2.9, 0.18), Vector3(2.1, 1.5, 2.9)]
+	]:
+		var forma_respaldo = BoxShape3D.new()
+		forma_respaldo.size = dato_pared[0]
+		var col_respaldo = CollisionShape3D.new()
+		col_respaldo.shape = forma_respaldo
+		col_respaldo.position = dato_pared[1]
+		cuerpo_respaldo.add_child(col_respaldo)
 
 
 func crear_aldeano_v153(padre: Node3D, posicion: Vector3, color_ropa: Color, indice: int, femenino: bool = false) -> CharacterBody3D:
@@ -9347,7 +9401,7 @@ func crear_aldeano_v153(padre: Node3D, posicion: Vector3, color_ropa: Color, ind
 	var candidatos: Array = ["villager-f.glb", "villager-female.glb", "villager.glb"] if femenino else ["villager.glb", "villager-m.glb"]
 	if not femenino:
 		candidatos.append("merchant.glb")
-	var modelo = _poner_personaje_glb_v155(aldeano, candidatos, "Modelo_Aldeano_GLb_V155", Vector3.ZERO, Vector3(0.95, 1.95, 0.95), 0.0)
+	var modelo = _poner_personaje_glb_v155(aldeano, candidatos, "Modelo_Aldeano_GLb_V155", Vector3.ZERO, Vector3(0.95, 1.95, 0.95), PI)
 	if modelo == null:
 		aldeano.visible = false
 		push_warning("ECLIPSE V155: aldeano oculto porque no se encontró/cargó su GLB. Revisar nombres en assets/models/aldeanos.")
@@ -9437,6 +9491,35 @@ func _limpiar_claro_aldea_v153(centro: Vector3, radio: float = 17.0) -> void:
 			punto.queue_free()
 
 
+func _retirar_montanas_superpuestas_aldea_v156(centro: Vector3) -> void:
+	var centros_eliminados: Array[Vector3] = []
+	for hijo_montana in get_children():
+		if not (hijo_montana is StaticBody3D):
+			continue
+		if str(hijo_montana.name) != "Montana_Redondeada_Cerrada_V105":
+			continue
+		var posicion_montana: Vector3 = hijo_montana.global_position
+		var radio_montana = 24.0
+		for zona_montana in zonas_montana_v102:
+			var centro_zona: Vector3 = zona_montana.get("centro", Vector3.ZERO)
+			if Vector2(posicion_montana.x - centro_zona.x, posicion_montana.z - centro_zona.z).length() < 0.75:
+				radio_montana = float(zona_montana.get("radio", 24.0))
+				break
+		var distancia_aldea = Vector2(posicion_montana.x - centro.x, posicion_montana.z - centro.z).length()
+		if distancia_aldea < radio_montana + 34.0:
+			centros_eliminados.append(posicion_montana)
+			hijo_montana.queue_free()
+			print("ECLIPSE V156: relieve superpuesto retirado junto a aldea | montaña=", posicion_montana)
+
+	if not centros_eliminados.is_empty():
+		for indice_zona in range(zonas_montana_v102.size() - 1, -1, -1):
+			var centro_zona: Vector3 = zonas_montana_v102[indice_zona].get("centro", Vector3.ZERO)
+			for centro_eliminado in centros_eliminados:
+				if Vector2(centro_zona.x - centro_eliminado.x, centro_zona.z - centro_eliminado.z).length() < 0.75:
+					zonas_montana_v102.remove_at(indice_zona)
+					break
+
+
 func crear_vendedor_aldea_v155(padre: Node3D, posicion: Vector3, nombre: String, color: Color, femenino: bool = false) -> StaticBody3D:
 	var vendedor = StaticBody3D.new()
 	vendedor.name = nombre.replace(" ", "_")
@@ -9450,28 +9533,48 @@ func crear_vendedor_aldea_v155(padre: Node3D, posicion: Vector3, nombre: String,
 
 	var forma_interaccion = CollisionShape3D.new()
 	var capsula_interaccion = CapsuleShape3D.new()
-	capsula_interaccion.radius = 0.46
-	capsula_interaccion.height = 1.9
+	capsula_interaccion.radius = 0.52
+	capsula_interaccion.height = 2.0
 	forma_interaccion.shape = capsula_interaccion
-	forma_interaccion.position = Vector3(0, 0.95, -0.72)
+	forma_interaccion.position = Vector3(0, 1.0, -0.62)
 	vendedor.add_child(forma_interaccion)
 
-	# Un mostrador de madera bajo, sin toldo ni caseta procedural.
-	caja(vendedor, Vector3(2.75, 0.18, 0.92), Vector3(0, 0.92, 0.62), Color("#795538"), true)
-	caja(vendedor, Vector3(2.55, 0.11, 0.10), Vector3(0, 1.06, 1.05), Color("#c09a62"))
-	for x in [-1.20, 1.20]:
-		caja(vendedor, Vector3(0.12, 0.80, 0.12), Vector3(x, 0.43, 0.62), Color("#4d3829"))
-	_colocar_prop_aldea_v154(vendedor, ["market-goods", "marketgoods", "market-goods-pack"], "Mercancia_Puesto_V155", Vector3(0, 1.12, 0.62), Vector3(2.1, 0.95, 0.9), 0.0)
+	# Puesto de mercado independiente: mostrador, techo de madera y toldo rayado.
+	var madera_puesto = Color("#65452f")
+	var madera_clara_puesto = Color("#946b43")
+	caja(vendedor, Vector3(3.8, 0.20, 1.05), Vector3(0, 0.98, 0.88), madera_clara_puesto, true)
+	caja(vendedor, Vector3(3.48, 0.58, 0.14), Vector3(0, 0.62, 1.36), madera_puesto, true)
+	caja(vendedor, Vector3(3.72, 0.12, 0.12), Vector3(0, 1.12, 1.43), Color("#c7a06a"))
+	for x in [-1.72, 1.72]:
+		for z in [-0.18, 1.03]:
+			caja(vendedor, Vector3(0.14, 2.35, 0.14), Vector3(x, 1.18, z), madera_puesto, true)
+	# Techo rígido con tela de colores; se evita que el puesto parezca una casita cerrada.
+	caja(vendedor, Vector3(4.05, 0.18, 2.28), Vector3(0, 2.42, 0.43), madera_puesto, false)
+	caja(vendedor, Vector3(3.98, 0.12, 1.90), Vector3(0, 2.55, 0.43), color, false)
+	for franja in range(8):
+		var x_franja = -1.72 + float(franja) * 0.49
+		caja(vendedor, Vector3(0.24, 0.045, 1.82), Vector3(x_franja, 2.625, 0.43), Color("#f0dfbd") if franja % 2 == 0 else color.lightened(0.10), false)
+	caja(vendedor, Vector3(3.95, 0.32, 0.14), Vector3(0, 2.34, 1.48), madera_clara_puesto)
+	for x in [-1.45, 1.45]:
+		caja(vendedor, Vector3(0.42, 0.48, 0.06), Vector3(x, 2.34, 1.57), color.darkened(0.20))
+
+	# Mercadería original del paquete GLB sobre el mostrador.
+	var mercancia_glb = _colocar_prop_aldea_v154(vendedor, ["market-goods", "marketgoods", "market-goods-pack"], "Mercancia_Puesto_V156", Vector3(0, 1.10, 0.82), Vector3(2.65, 1.05, 1.05), 0.0)
+	if mercancia_glb == null:
+		for i in range(5):
+			var fruta = esfera(vendedor, Vector3(-1.15 + float(i) * 0.52, 1.27, 0.79), Vector3(0.23, 0.24, 0.23), [Color("#b84d3d"), Color("#c99542"), Color("#88a34e"), Color("#b84d3d"), Color("#d4b15d")][i])
+			fruta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		caja(vendedor, Vector3(0.72, 0.22, 0.48), Vector3(1.12, 1.22, 0.78), Color("#d2ae75"))
 
 	var candidatos_mercader: Array = ["merchant.glb", "merchant-f.glb", "villager.glb"]
 	if femenino:
 		candidatos_mercader = ["merchant-f.glb", "merchant-female.glb", "merchant.glb", "villager-f.glb"]
-	_poner_personaje_glb_v155(vendedor, candidatos_mercader, "Mercader_Aldea_GLb_V155", Vector3(0, 0, -0.80), Vector3(1.10, 1.95, 1.10), PI)
+	_poner_personaje_glb_v155(vendedor, candidatos_mercader, "Mercader_Aldea_GLb_V156", Vector3(0, 0, -0.92), Vector3(1.10, 1.95, 1.10), 0.0)
 
 	var cartel = Label3D.new()
 	cartel.text = "PROVISIONES"
-	cartel.font_size = 23
-	cartel.position = Vector3(0, 2.45, 0.52)
+	cartel.font_size = 24
+	cartel.position = Vector3(0, 3.03, 1.47)
 	cartel.modulate = Color("#f0d7a9")
 	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	vendedor.add_child(cartel)
@@ -9482,7 +9585,8 @@ func crear_vendedor_aldea_v155(padre: Node3D, posicion: Vector3, nombre: String,
 
 
 func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int) -> void:
-	_limpiar_claro_aldea_v153(centro, 18.0)
+	_limpiar_claro_aldea_v153(centro, 24.0)
+	_retirar_montanas_superpuestas_aldea_v156(centro)
 	var aldea = Node3D.new()
 	aldea.name = "Aldea_V155_%d" % indice
 	print("ECLIPSE V155: preparando aldea ", nombre, " en ", centro)
@@ -9506,8 +9610,15 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 	plaza.position.y = 0.035
 	aldea.add_child(plaza)
 
-	_crear_casa_aldea_v153(aldea, Vector3(-8.0, 0, -5.0), 0.18, indice * 2, false)
-	_crear_casa_aldea_v153(aldea, Vector3(8.5, 0, -4.0), -0.22, indice * 2 + 1, true)
+	# Cinco viviendas alrededor de la plaza; son decoración habitable con colisión real.
+	_crear_casa_aldea_v153(aldea, Vector3(-20.0, 0, -16.0), 0.18, indice * 10, false)
+	_crear_casa_aldea_v153(aldea, Vector3(20.0, 0, -16.0), -0.22, indice * 10 + 1, false)
+	_crear_casa_aldea_v153(aldea, Vector3(-22.0, 0, 7.0), 0.55, indice * 10 + 2, false)
+	_crear_casa_aldea_v153(aldea, Vector3(22.0, 0, 7.0), -0.55, indice * 10 + 3, false)
+	_crear_casa_aldea_v153(aldea, Vector3(0.0, 0, 26.0), PI, indice * 10 + 4, false)
+
+	# Edificio comunal: el Market Hall incluye una escalera exterior y una sala elevada.
+	_crear_casa_aldea_v153(aldea, Vector3(0.0, 0, -27.0), 0.0, indice * 10 + 5, true)
 
 	# V154.5: usar el pozo GLB si está en el paquete; mantener respaldo si no aparece.
 	var pozo_glb_v154 = _colocar_prop_aldea_v154(
@@ -9531,20 +9642,20 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 	aldea.add_child(cartel)
 
 	# Solo un comerciante por aldea; todos ofrecen comida y provisiones.
-	crear_vendedor_aldea_v155(aldea, Vector3(8.5, 0, 3.25), "Mercader de " + nombre, color, indice % 2 == 1)
+	crear_vendedor_aldea_v155(aldea, Vector3(8.0, 0, 6.0), "Mercader de " + nombre, color, indice % 2 == 1)
 
 	# V154.5: decoración del pack low-poly, repartida sin saturar la plaza.
-	_colocar_prop_aldea_v154(aldea, ["barrel", "wooden-barrel", "barrel-oak"], "Barril_Aldea_V154_%d" % indice, Vector3(-10.5, 0, 8.0), Vector3(1.0, 1.35, 1.0), 0.0)
-	_colocar_prop_aldea_v154(aldea, ["crate", "wooden-crate", "crates"], "Cajon_Aldea_V154_%d" % indice, Vector3(10.5, 0, 11.5), Vector3(1.15, 0.85, 1.0), 0.0)
-	_colocar_prop_aldea_v154(aldea, ["bench", "wooden-bench"], "Banco_Aldea_V154_%d" % indice, Vector3(-9.5, 0, 1.5), Vector3(2.0, 0.9, 0.75), 0.35)
-	_colocar_prop_aldea_v154(aldea, ["lantern", "street-lantern", "medieval-lantern"], "Farol_Aldea_Izq_V154_%d" % indice, Vector3(-12.0, 0, 5.0), Vector3(0.65, 2.25, 0.65), 0.0)
-	_colocar_prop_aldea_v154(aldea, ["lantern", "street-lantern", "medieval-lantern"], "Farol_Aldea_Der_V154_%d" % indice, Vector3(12.0, 0, 5.0), Vector3(0.65, 2.25, 0.65), 0.0)
-	_colocar_prop_aldea_v154(aldea, ["fence", "wooden-fence", "fence-section"], "Cerca_Aldea_Izq_V154_%d" % indice, Vector3(-11.0, 0, -11.5), Vector3(4.0, 1.3, 0.55), 0.0)
-	_colocar_prop_aldea_v154(aldea, ["fence", "wooden-fence", "fence-section"], "Cerca_Aldea_Der_V154_%d" % indice, Vector3(11.0, 0, -11.5), Vector3(4.0, 1.3, 0.55), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["barrel", "wooden-barrel", "barrel-oak"], "Barril_Aldea_V156_%d" % indice, Vector3(-14.0, 0, 9.0), Vector3(1.0, 1.35, 1.0), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["crate", "wooden-crate", "crates"], "Cajon_Aldea_V156_%d" % indice, Vector3(14.0, 0, 12.0), Vector3(1.15, 0.85, 1.0), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["bench", "wooden-bench"], "Banco_Aldea_V156_%d" % indice, Vector3(-11.5, 0, 1.5), Vector3(2.0, 0.9, 0.75), 0.35)
+	_colocar_prop_aldea_v154(aldea, ["lantern", "street-lantern", "medieval-lantern"], "Farol_Aldea_Izq_V156_%d" % indice, Vector3(-13.0, 0, 4.0), Vector3(0.65, 2.25, 0.65), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["lantern", "street-lantern", "medieval-lantern"], "Farol_Aldea_Der_V156_%d" % indice, Vector3(13.0, 0, 4.0), Vector3(0.65, 2.25, 0.65), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["fence", "wooden-fence", "fence-section"], "Cerca_Aldea_Izq_V156_%d" % indice, Vector3(-25.0, 0, 22.0), Vector3(5.0, 1.3, 0.55), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["fence", "wooden-fence", "fence-section"], "Cerca_Aldea_Der_V156_%d" % indice, Vector3(25.0, 0, 22.0), Vector3(5.0, 1.3, 0.55), 0.0)
 	if indice == 0 or indice == 3:
-		_colocar_prop_aldea_v154(aldea, ["cart", "wooden-cart", "medieval-cart"], "Carreta_Aldea_V154_%d" % indice, Vector3(0, 0, -11.0), Vector3(3.0, 1.8, 2.0), 0.0)
+		_colocar_prop_aldea_v154(aldea, ["cart", "wooden-cart", "medieval-cart"], "Carreta_Aldea_V156_%d" % indice, Vector3(-13.0, 0, -26.0), Vector3(3.0, 1.8, 2.0), 0.0)
 	if indice == 1 or indice == 4:
-		_colocar_prop_aldea_v154(aldea, ["hay-bale", "hay"], "Heno_Aldea_V154_%d" % indice, Vector3(10.5, 0, 5.5), Vector3(1.35, 1.0, 1.1), 0.0)
+		_colocar_prop_aldea_v154(aldea, ["hay-bale", "hay"], "Heno_Aldea_V156_%d" % indice, Vector3(14.0, 0, 15.0), Vector3(1.35, 1.0, 1.1), 0.0)
 
 	# Dos vecinos recorren la plaza con rutas cortas. Los GLB se cargan si ya están instalados.
 	crear_aldeano_v153(aldea, Vector3(-3.5, 0, 5.0), color.darkened(0.12), indice * 2, false)
