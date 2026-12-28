@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 141.3  ·  CASTILLO FAB Y CRIATURAS"
+			version.text = "VERSIÓN 142.0  ·  TRONO Y GUARDIÁN"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -5971,7 +5971,7 @@ func _crear_colisiones_malla_castillo_v141(raiz: Node3D) -> void:
 			malla.create_trimesh_collision()
 
 
-func _crear_puerta_glb_castillo_v141(padre: Node3D, archivo: String, nombre: String, posicion: Vector3, ancho: float, alto: float, offset_colision: Vector3, angulo_abierto: float, grupo: String) -> AnimatableBody3D:
+func _crear_puerta_glb_castillo_v141(padre: Node3D, archivo: String, nombre: String, posicion: Vector3, ancho: float, alto: float, offset_colision: Vector3, angulo_abierto: float, grupo: String, indice_castillo: int = -1) -> AnimatableBody3D:
 	var ruta = buscar_modelo_castillo_v128(archivo)
 	if ruta.is_empty() or not ResourceLoader.exists(ruta):
 		push_warning("V141: falta la puerta: " + archivo)
@@ -5995,6 +5995,7 @@ func _crear_puerta_glb_castillo_v141(padre: Node3D, archivo: String, nombre: Str
 	puerta.set_meta("rotacion_cerrada_v141", 0.0)
 	puerta.set_meta("rotacion_abierta_v141", angulo_abierto)
 	puerta.set_meta("grupo_puerta_v141", grupo)
+	puerta.set_meta("indice_castillo_v142", indice_castillo)
 	if grupo != "":
 		puerta.add_to_group(grupo)
 	padre.add_child(puerta)
@@ -6049,14 +6050,13 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	var archivo_muralla = carpeta + "SM_F16_Curtain_Wall_10m.glb"
 	var archivo_muralla_corta = carpeta + "SM_F16_Curtain_Wall_5m.glb"
 	var archivo_torre = carpeta + "SM_F16_Tower_Round_r400.glb"
-	var archivo_guardia = carpeta + "SM_F16_Guard_Chamber_Shell.glb"
+	var archivo_trono = "res://assets/models/trono/oak-throne.glb"
 	var archivo_piso = carpeta + "SM_F16_Ground_Cobbles_4m.glb"
 	var archivo_puerta_izq = carpeta + "SM_F16_Gate_Leaf_Oak_Left.glb"
 	var archivo_puerta_der = carpeta + "SM_F16_Gate_Leaf_Oak_Right.glb"
 	var archivo_rastrillo = carpeta + "SM_F16_Portcullis_Oak_Iron.glb"
-	var archivo_puerta_sala = carpeta + "SM_F16_Door_Oak_Strap_Hinged.glb"
 
-	for archivo in [archivo_porton, archivo_muralla, archivo_muralla_corta, archivo_torre, archivo_guardia, archivo_piso, archivo_puerta_izq, archivo_puerta_der, archivo_rastrillo, archivo_puerta_sala]:
+	for archivo in [archivo_porton, archivo_muralla, archivo_muralla_corta, archivo_torre, archivo_piso, archivo_puerta_izq, archivo_puerta_der, archivo_rastrillo]:
 		var ruta_comprobada = buscar_modelo_castillo_v128(archivo)
 		if ruta_comprobada.is_empty() or not ResourceLoader.exists(ruta_comprobada):
 			push_warning("V141: falta un modelo esencial; se conserva la fortaleza anterior: " + archivo)
@@ -6100,55 +6100,39 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 				arquitectura.queue_free()
 				return false
 
-	# Dos tramos de 5 m cierran el frente, uno a cada lado del acceso.
-	for lado in [-1.0, 1.0]:
-		var frente = _poner_modelo_castillo_real_v141(arquitectura, archivo_muralla_corta, "Muro_Frontal_Corto", Vector3(lado * 10.0, 0, 10.0))
-		if frente == null:
-			arquitectura.queue_free()
-			return false
+	# El Gatehouse ya forma el frente de la fortaleza; no se superponen módulos delante del arco.
 
-	# Dos torres junto al gatehouse y una torre de esquina.
+	# El Gatehouse incluye sus dos torres delanteras. Solo añadimos las dos torres traseras.
 	for lado in [-1.0, 1.0]:
-		var torre_entrada = _poner_modelo_castillo_real_v141(arquitectura, archivo_torre, "Torre_Gatehouse_Fab", Vector3(lado * 6.0, 0, 9.0))
-		if torre_entrada == null:
+		var pos_torre_trasera_v142 = Vector3(lado * 10.0, 0, -9.0)
+		var torre_trasera_v142 = _poner_modelo_castillo_real_v141(arquitectura, archivo_torre, "Torre_Trasera_Fab_V142", pos_torre_trasera_v142)
+		if torre_trasera_v142 == null:
 			arquitectura.queue_free()
 			return false
-		_crear_colision_torre_castillo_v141(arquitectura, Vector3(lado * 6.0, 0, 9.0), 3.4, 11.0)
-	var torre_esquina = _poner_modelo_castillo_real_v141(arquitectura, archivo_torre, "Torre_Esquina_Fab", Vector3(10.0, 0, -9.0))
-	if torre_esquina == null:
-		arquitectura.queue_free()
-		return false
-	_crear_colision_torre_castillo_v141(arquitectura, Vector3(10.0, 0, -9.0), 3.4, 11.0)
+		_crear_colision_torre_castillo_v141(arquitectura, pos_torre_trasera_v142, 3.1, 11.0)
 
 	# Colisión continua y cerrada: los cuerpos no pasan entre las piezas.
 	_crear_colision_caja_castillo_v141(arquitectura, "Colision_Muralla_Trasera_V141", Vector3(25.0, 8.5, 1.1), Vector3(0, 4.25, -10.0))
 	for lado in [-1.0, 1.0]:
 		_crear_colision_caja_castillo_v141(arquitectura, "Colision_Muralla_Lateral_V141", Vector3(1.1, 8.5, 20.0), Vector3(lado * 12.0, 4.25, 0))
-	for lado in [-1.0, 1.0]:
-		_crear_colision_caja_castillo_v141(arquitectura, "Colision_Muralla_Frontal_V141", Vector3(5.0, 8.5, 1.1), Vector3(lado * 10.0, 4.25, 10.0))
 
 	# Puertas dobles de madera y rastrillo elevable.
-	var puerta_izquierda = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_izq, "Puerta_Castillo_Izquierda", Vector3(-2.1, 0, 11.0), 2.2, 4.0, Vector3(1.05, 2.0, 0), -1.28, "puertas_castillo_principal_v141")
-	var puerta_derecha = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_der, "Puerta_Castillo_Derecha", Vector3(2.1, 0, 11.0), 2.2, 4.0, Vector3(-1.05, 2.0, 0), 1.28, "puertas_castillo_principal_v141")
+	var grupo_puertas_castillo_v142 = "puertas_castillo_principal_v142_%d" % indice
+	var puerta_izquierda = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_izq, "Puerta_Castillo_Izquierda", Vector3(-2.1, 0, 11.0), 2.2, 4.0, Vector3(1.05, 2.0, 0), -1.28, grupo_puertas_castillo_v142, indice)
+	var puerta_derecha = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_der, "Puerta_Castillo_Derecha", Vector3(2.1, 0, 11.0), 2.2, 4.0, Vector3(-1.05, 2.0, 0), 1.28, grupo_puertas_castillo_v142, indice)
 	var rastrillo = _crear_porton_vertical_castillo_v141(arquitectura, archivo_rastrillo, Vector3(0, 0, 11.25))
 	if puerta_izquierda == null or puerta_derecha == null or rastrillo == null:
 		arquitectura.queue_free()
 		return false
 
-	# Se descarta la sala del trono de otro paquete: usamos el guard chamber original de Fab.
-	var sala = _poner_modelo_castillo_real_v141(arquitectura, archivo_guardia, "Sala_Guardia_Fab_V141", Vector3(0, 0, -6.5))
-	if sala == null:
-		arquitectura.queue_free()
-		return false
-	_crear_colisiones_malla_castillo_v141(sala)
-	var puerta_interior = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_sala, "Puerta_Sala_Guardia", Vector3(-1.0, 0, -4.0), 1.6, 3.0, Vector3(0.8, 1.5, 0), -1.20, "puerta_sala_guardian_v141")
-	if puerta_interior == null:
-		arquitectura.queue_free()
-		return false
-
-	var ruta_hogar = buscar_modelo_castillo_v128(carpeta + "SM_F16_Fireplace_Hooded_Stone.glb")
-	if not ruta_hogar.is_empty():
-		_poner_modelo_castillo_real_v141(arquitectura, ruta_hogar, "Hogar_Sala_Guardia_Fab", Vector3(-1.0, 0, -8.5))
+	# No hay casita ni sala cerrada: el trono queda visible al fondo del patio abierto.
+	var trono_jefe_v142 = _poner_modelo_castillo_real_v141(arquitectura, archivo_trono, "Trono_Jefe_Fab_V142", Vector3(0, 0, -7.1), PI)
+	if trono_jefe_v142 != null:
+		castillo.set_meta("trono_instalado_v142", true)
+		castillo.set_meta("trono_jefe_id_v142", trono_jefe_v142.get_instance_id())
+	else:
+		castillo.set_meta("trono_instalado_v142", false)
+		push_warning("V142: falta res://assets/models/trono/oak-throne.glb; descargá Oak Throne para ver el asiento del jefe.")
 	var ruta_calzada = buscar_modelo_castillo_v128(carpeta + "SM_F16_Gate_Causeway_Stone.glb")
 	if not ruta_calzada.is_empty():
 		_poner_modelo_castillo_real_v141(arquitectura, ruta_calzada, "Calzada_Entrada_Fab", Vector3(0, 0, 14.0))
@@ -6329,7 +6313,7 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	if not castillo_fab_cargado:
 		agregar_mamposteria_v63(muro, piedra_castillo, ancho, fondo)
 		aplicar_texturas_piedra_castillo_v127(castillo, piedra_castillo, piedra_clara, indice)
-	crear_jefe(castillo.to_global(Vector3(0, 0.5, -6.3)), indice)
+	crear_jefe(castillo.to_global(Vector3(0, 0.0, -5.8)), indice, castillo)
 
 
 # V126: detalles visuales de la torre central. Son mallas decorativas sin colisión;
@@ -6423,17 +6407,102 @@ func agregar_detalles_torre_homenaje_v126(torre: StaticBody3D, piedra: Color, pi
 		torre.add_child(techo_torre)
 
 
-func crear_jefe(pos: Vector3, indice: int):
+func crear_jefe_sentado_v142(padre: Node3D, posicion: Vector3, indice: int) -> Node3D:
+	var sentado = Node3D.new()
+	sentado.name = "Jefe_Sentado_Trono_V142_%d" % indice
+	sentado.position = posicion
+	sentado.rotation.y = PI
+	padre.add_child(sentado)
+
+	var metal = Color("#343747")
+	var borde = Color("#a68b58") if indice == 0 else (Color("#315b83") if indice == 1 else Color("#b58a58"))
+	var brillo = Color("#e6ac53")
+	# Tronco y cabeza, con una postura sentada y erguida.
+	esfera(sentado, Vector3(0, 1.18, 0.04), Vector3(0.58, 0.66, 0.42), metal)
+	esfera(sentado, Vector3(0, 1.60, -0.26), Vector3(0.46, 0.40, 0.16), borde)
+	esfera(sentado, Vector3(0, 2.08, -0.07), Vector3(0.39, 0.42, 0.36), Color("#55576a"))
+	esfera(sentado, Vector3(0, 1.88, -0.34), Vector3(0.28, 0.15, 0.08), brillo)
+	# Piernas dobladas sobre el asiento y botas adelantadas.
+	for lado in [-1.0, 1.0]:
+		esfera(sentado, Vector3(lado * 0.25, 0.80, -0.38), Vector3(0.29, 0.25, 0.55), metal)
+		crear_rama_visual(sentado, Vector3(lado * 0.25, 0.73, -0.70), Vector3(lado * 0.25, 0.27, -0.78), 0.15, metal)
+		esfera(sentado, Vector3(lado * 0.25, 0.17, -0.88), Vector3(0.22, 0.15, 0.34), Color("#252a35"))
+		# Brazos descansando sobre ambos apoyabrazos.
+		esfera(sentado, Vector3(lado * 0.50, 1.48, 0.00), Vector3(0.26, 0.25, 0.28), borde)
+		crear_rama_visual(sentado, Vector3(lado * 0.52, 1.43, -0.02), Vector3(lado * 0.63, 1.18, -0.32), 0.14, metal)
+		crear_rama_visual(sentado, Vector3(lado * 0.63, 1.18, -0.32), Vector3(lado * 0.62, 1.07, -0.48), 0.11, borde)
+		esfera(sentado, Vector3(lado * 0.62, 1.04, -0.49), Vector3(0.14, 0.10, 0.14), Color("#b48660"))
+		crear_rama_visual(sentado, Vector3(lado * 0.22, 2.35, -0.06), Vector3(lado * 0.42, 2.72, 0.08), 0.075, borde)
+		crear_rama_visual(sentado, Vector3(lado * 0.42, 2.72, 0.08), Vector3(lado * 0.50, 2.88, 0.10), 0.04, borde)
+	# Capa detrás del asiento y una insignia que anticipa al guardián.
+	caja(sentado, Vector3(0.72, 0.92, 0.10), Vector3(0, 1.18, 0.36), Color("#4a3446"))
+	caja(sentado, Vector3(0.48, 0.10, 0.07), Vector3(0, 1.12, -0.39), brillo)
+	return sentado
+
+
+func _despertar_jefe_castillo_v142(indice: int) -> void:
+	for enemigo in enemigos:
+		if not is_instance_valid(enemigo) or not enemigo.has_meta("jefe"):
+			continue
+		if int(enemigo.get_meta("indice_castillo_v139", -1)) != indice:
+			continue
+		if not bool(enemigo.get_meta("dormido_castillo_v142", false)):
+			continue
+
+		enemigo.set_meta("dormido_castillo_v142", false)
+		enemigo.collision_layer = 1
+		enemigo.collision_mask = 1
+		var objetivo_posicion: Vector3 = enemigo.get_meta("posicion_despertar_v142", enemigo.global_position)
+		enemigo.visible = true
+		enemigo.scale = Vector3(1.0, 0.58, 1.0)
+		enemigo.global_position.y = objetivo_posicion.y - 0.38
+
+		var tween_jefe = create_tween()
+		tween_jefe.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween_jefe.tween_property(enemigo, "scale", Vector3.ONE, 0.85)
+		tween_jefe.parallel().tween_property(enemigo, "global_position:y", objetivo_posicion.y, 0.85)
+
+		var sentado_id = int(enemigo.get_meta("sentado_visual_id_v142", 0))
+		var sentado = instance_from_id(sentado_id) as Node3D if sentado_id != 0 else null
+		if is_instance_valid(sentado):
+			var tween_sentado = create_tween()
+			tween_sentado.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			tween_sentado.tween_property(sentado, "scale", Vector3(0.32, 0.08, 0.32), 0.65)
+			tween_sentado.parallel().tween_property(sentado, "position:y", sentado.position.y - 0.25, 0.65)
+			tween_sentado.tween_callback(Callable(sentado, "queue_free"))
+		mostrar_aviso("¡El guardián despertó! Preparáte para luchar.")
+		print("ECLIPSE V142: el guardián del castillo ", indice, " se levantó del trono.")
+		return
+
+
+func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> CharacterBody3D:
 	var jefe = CharacterBody3D.new()
 	jefe.collision_layer = 1
 	jefe.collision_mask = 1
 	jefe.position = pos
+	jefe.rotation.y = PI
 	jefe.set_meta("enemigo", true)
 	jefe.set_meta("jefe", true)
 	jefe.set_meta("indice_castillo_v139", indice)
 	jefe.set_meta("vida", 190 + indice * 50)
 	jefe.set_meta("vida_max", 190 + indice * 50)
 	jefe.set_meta("recompensa", 120 + indice * 80)
+
+	var trono_instalado = is_instance_valid(castillo) and bool(castillo.get_meta("trono_instalado_v142", false))
+	var visual_sentado: Node3D = null
+	if trono_instalado:
+		jefe.set_meta("dormido_castillo_v142", true)
+		jefe.set_meta("posicion_despertar_v142", pos)
+		jefe.visible = false
+		jefe.collision_layer = 0
+		jefe.collision_mask = 0
+		var arquitectura = castillo.get_node_or_null("Arquitectura_Fab_V141") as Node3D
+		if arquitectura != null:
+			visual_sentado = crear_jefe_sentado_v142(arquitectura, Vector3(0, 0, -7.1), indice)
+			jefe.set_meta("sentado_visual_id_v142", visual_sentado.get_instance_id())
+	else:
+		jefe.set_meta("dormido_castillo_v142", false)
+
 	add_child(jefe)
 	esfera(jefe, Vector3(0, 1.05, 0), Vector3(1.0, 2.0, 0.85), Color("#343747"))
 	esfera(jefe, Vector3(0, 2.15, 0), Vector3(0.78, 0.78, 0.72), Color("#55576a"))
@@ -6449,7 +6518,7 @@ func crear_jefe(pos: Vector3, indice: int):
 	jefe.add_child(col)
 	detallar_enemigo_v49(jefe, true, false)
 	enemigos.append(jefe)
-
+	return jefe
 
 func crear_cono_visual(padre: Node3D, pos: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
@@ -8082,6 +8151,8 @@ func interactuar():
 			var tween_puerta = create_tween()
 			tween_puerta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 			tween_puerta.tween_property(puerta_actual, "rotation:y", angulo_abierto if abrir_puertas else angulo_cerrado, 0.75)
+		if abrir_puertas and grupo_puertas.begins_with("puertas_castillo_principal_v142_"):
+			_despertar_jefe_castillo_v142(int(obj.get_meta("indice_castillo_v142", -1)))
 		mostrar_aviso("Puertas abiertas" if abrir_puertas else "Puertas cerradas")
 
 
@@ -10322,6 +10393,9 @@ func _physics_process(delta):
 
 		for enemigo in enemigos:
 			if not is_instance_valid(enemigo):
+				continue
+			if bool(enemigo.get_meta("dormido_castillo_v142", false)):
+				enemigo.velocity = Vector3.ZERO
 				continue
 			if enemigo.has_meta("guardian_mina"):
 				if not en_cueva or absf(enemigo.global_position.y - jugador.global_position.y) > 12.0:
