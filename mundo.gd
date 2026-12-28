@@ -3052,7 +3052,7 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	dragon.set_meta("nombre_dragon", nombre)
 	dragon.set_meta("domesticado", false)
 	# Los dragones son amenazas de alto nivel, pero quedan por debajo de los magos guardianes.
-	var vida_dragon_v160 = 420 if nombre != "Dragon ancestral" else 780
+	var vida_dragon_v160 = 600 if nombre != "Dragon ancestral" else 850
 	dragon.set_meta("vida", vida_dragon_v160)
 	dragon.set_meta("vida_max", vida_dragon_v160)
 	dragon.set_meta("tipo", "dragon")
@@ -7270,7 +7270,7 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	jefe.set_meta("jefe", true)
 	jefe.set_meta("indice_castillo_v139", indice)
 	# Los guardianes de castillo requieren equipo avanzado; escalan según el castillo.
-	var vida_jefe_v160 = 360 + indice * 100
+	var vida_jefe_v160 = 360 + indice * 40
 	jefe.set_meta("vida", vida_jefe_v160)
 	jefe.set_meta("vida_max", vida_jefe_v160)
 	jefe.set_meta("recompensa", 120 + indice * 80)
@@ -11018,7 +11018,7 @@ func crear_monstruo():
 		cos(angulo) * 18, 1, sin(angulo) * 18)
 	enemigo.set_meta("enemigo", true)
 	# Las criaturas nocturnas también ganan resistencia con cada noche sobrevivida.
-	var vida_monstruo_v160 = 70 + noches * 12
+	var vida_monstruo_v160 = mini(70 + noches * 12, 280)
 	enemigo.set_meta("vida", vida_monstruo_v160)
 	enemigo.set_meta("vida_max", vida_monstruo_v160)
 	add_child(enemigo)
