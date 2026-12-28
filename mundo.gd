@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 141.1  ·  CASTILLO, PUERTAS Y COLISIONES"
+			version.text = "VERSIÓN 141.2  ·  CASTILLO, PUERTAS Y COLISIONES"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -5971,7 +5971,7 @@ func _crear_colisiones_malla_castillo_v141(raiz: Node3D) -> void:
 			malla.create_trimesh_collision()
 
 
-func _crear_puerta_glb_castillo_v141(padre: Node3D, archivo: String, nombre: String, posicion: Vector3, ancho: float, alto: float, offset_colision: Vector3, angulo_abierto: float, grupo: String) -> StaticBody3D:
+func _crear_puerta_glb_castillo_v141(padre: Node3D, archivo: String, nombre: String, posicion: Vector3, ancho: float, alto: float, offset_colision: Vector3, angulo_abierto: float, grupo: String) -> AnimatableBody3D:
 	var ruta = buscar_modelo_castillo_v128(archivo)
 	if ruta.is_empty() or not ResourceLoader.exists(ruta):
 		push_warning("V141: falta la puerta: " + archivo)
@@ -5984,7 +5984,7 @@ func _crear_puerta_glb_castillo_v141(padre: Node3D, archivo: String, nombre: Str
 		modelo.queue_free()
 		return null
 
-	var puerta = StaticBody3D.new()
+	var puerta = AnimatableBody3D.new()
 	puerta.name = nombre
 	puerta.position = posicion
 	puerta.collision_layer = 1
@@ -6008,7 +6008,7 @@ func _crear_puerta_glb_castillo_v141(padre: Node3D, archivo: String, nombre: Str
 	return puerta
 
 
-func _crear_porton_vertical_castillo_v141(padre: Node3D, archivo: String, posicion: Vector3) -> StaticBody3D:
+func _crear_porton_vertical_castillo_v141(padre: Node3D, archivo: String, posicion: Vector3) -> AnimatableBody3D:
 	var ruta = buscar_modelo_castillo_v128(archivo)
 	if ruta.is_empty() or not ResourceLoader.exists(ruta):
 		push_warning("V141: falta el rastrillo del portón: " + archivo)
@@ -6021,7 +6021,7 @@ func _crear_porton_vertical_castillo_v141(padre: Node3D, archivo: String, posici
 		modelo.queue_free()
 		return null
 
-	var porton = StaticBody3D.new()
+	var porton = AnimatableBody3D.new()
 	porton.name = "Rastrillo_Entrada_Fab"
 	porton.position = posicion
 	porton.collision_layer = 1
