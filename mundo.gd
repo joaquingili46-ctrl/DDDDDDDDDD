@@ -2582,6 +2582,23 @@ func crear_cielo_detallado():
 			esfera(nube, Vector3(randf_range(-5, 5), randf_range(-0.5, 1.2), randf_range(-2, 2)), Vector3(escala, escala * 0.42, escala * 0.68), tono)
 		nubes.append(nube)
 
+	# V154.1: paquete opcional de tres nubes low-poly en GLB (si se importó al proyecto).
+	var ruta_nubes_glb_v153 = _resolver_glb_aldea_v153([
+		"low-poly-faceted-clouds-set-of-3.glb",
+		"low-poly-faceted-clouds.glb"
+	])
+	if not ruta_nubes_glb_v153.is_empty():
+		for indice_nube_glb_v153 in range(3):
+			var nube_glb_v153 = _poner_glb_visual_v144(
+				self, ruta_nubes_glb_v153, "Nubes_Faceted_GLb_V153_%d" % indice_nube_glb_v153,
+				Vector3(randf_range(-900, 900), randf_range(52, 76), randf_range(-900, 900)),
+				Vector3(22, 6, 13), 0.0
+			)
+			if nube_glb_v153 != null:
+				nube_glb_v153.set_meta("origen_nube_v62", nube_glb_v153.position)
+				nube_glb_v153.set_meta("fase_nube_v62", float(indice_nube_glb_v153) * 1.9)
+				nubes.append(nube_glb_v153)
+
 
 
 func actualizar_cuerpos_celestes_v153() -> void:
