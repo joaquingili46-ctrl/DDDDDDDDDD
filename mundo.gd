@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 146.2  ·  CASTILLO FAB Y GUARDIÁN ANIMADO"
+			version.text = "VERSIÓN 146.3  ·  MAN-AT-ARMS ANIMADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6686,29 +6686,80 @@ func _despertar_jefe_castillo_v142(indice: int) -> void:
 		return
 
 
-func reproducir_animacion_enemigo_v146(enemigo: Node3D, patrones: Array[String], repetir: bool = false) -> float:
-	var raiz_modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V144")
-	if raiz_modelo == null:
-		raiz_modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V145")
-	if raiz_modelo == null:
-		return 0.0
+func _buscar_man_at_arms_glb_v146(carpeta: String) -> String:
+	var directorio = DirAccess.open(carpeta)
+	if directorio == null:
+		return ""
+	directorio.list_dir_begin()
+	while true:
+		var nombre = directorio.get_next()
+		if nombre.is_empty():
+			break
+		if nombre == "." or nombre == "..":
+			continue
+		var ruta = carpeta.path_join(nombre)
+		if directorio.current_is_dir():
+			var encontrada = _buscar_man_at_arms_glb_v146(ruta)
+			if not encontrada.is_empty():
+				directorio.list_dir_end()
+				return encontrada
+		elif nombre.get_extension().to_lower() == "glb":
+			var clave = nombre.to_lower().replace("_", "-").replace(" ", "-")
+			if "man-at-arms" in clave or "manatarms" in clave:
+				directorio.list_dir_end()
+				return ruta
+	directorio.list_dir_end()
+	return ""
 
+
+func _resolver_man_at_arms_v146() -> String:
+	var carpeta = "res://assets/models/enemies"
+	var ruta = _buscar_man_at_arms_glb_v146(carpeta)
+	if ruta.is_empty():
+		push_warning("V146.3: no se encontró Man-at-Arms dentro de assets/models/enemies.")
+	else:
+		print("ECLIPSE V146.3: guardián Man-at-Arms encontrado: ", ruta)
+	return ruta
+
+
+func _reproducir_clip_glb_v146(raiz: Node, patron: String, repetir: bool = true) -> bool:
+	if raiz == null:
+		return false
 	var reproductores: Array[AnimationPlayer] = []
-	recopilar_animadores_fauna_v123(raiz_modelo, reproductores)
-	for patron in patrones:
-		for reproductor in reproductores:
-			for clip in reproductor.get_animation_list():
-				if patron in str(clip).to_lower():
-					var animacion = reproductor.get_animation(clip)
-					if animacion == null:
-						continue
-					animacion.loop_mode = Animation.LOOP_LINEAR if repetir else Animation.LOOP_NONE
-					reproductor.play(str(clip), 0.12)
-					return animacion.length
-	return 0.0
+	recopilar_animadores_fauna_v123(raiz, reproductores)
+	for reproductor in reproductores:
+		for clip in reproductor.get_animation_list():
+			if patron in str(clip).to_lower():
+				var animacion = reproductor.get_animation(clip)
+				if animacion == null:
+					continue
+				animacion.loop_mode = Animation.LOOP_LINEAR if repetir else Animation.LOOP_NONE
+				reproductor.play(str(clip), 0.12)
+				print("ECLIPSE V146.3: animación iniciada: ", clip)
+				return true
+	return false
+
+
+func _crear_jefe_sentado_glb_v146(padre: Node3D, ruta: String, posicion: Vector3) -> Node3D:
+	var sentado = _poner_glb_visual_v144(
+		padre,
+		ruta,
+		"Guardian_Man_At_Arms_Sentado_V146",
+		posicion,
+		Vector3(1.55, 1.95, 0.95),
+		0.0
+	)
+	if sentado == null:
+		return null
+	if not _reproducir_clip_glb_v146(sentado, "sit", true):
+		push_warning("V146.3: Man-at-Arms cargó, pero no encontré el clip Sit.")
+	return sentado
+
 
 
 func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> CharacterBody3D:
+	var ruta_jefe_v146 = _resolver_man_at_arms_v146()
+
 	var jefe = CharacterBody3D.new()
 	jefe.collision_layer = 1
 	jefe.collision_mask = 1
@@ -6721,43 +6772,54 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	jefe.set_meta("recompensa", 120 + indice * 80)
 	jefe.set_meta("offset_giro_modelo_v145", PI)
 
-	var arquitectura_jefe_v145: Node3D = null
+	var arquitectura_jefe_v146: Node3D = null
 	if is_instance_valid(castillo):
-		arquitectura_jefe_v145 = castillo.get_node_or_null("Arquitectura_Limpia_V143") as Node3D
-		if arquitectura_jefe_v145 == null:
-			arquitectura_jefe_v145 = castillo.get_node_or_null("Arquitectura_Limpia_V145") as Node3D
-		if arquitectura_jefe_v145 == null:
-			arquitectura_jefe_v145 = castillo.get_node_or_null("Arquitectura_Fab_V141") as Node3D
+		arquitectura_jefe_v146 = castillo.get_node_or_null("Arquitectura_Fab_V141") as Node3D
+		if arquitectura_jefe_v146 == null:
+			arquitectura_jefe_v146 = castillo.get_node_or_null("Arquitectura_Limpia_V143") as Node3D
+		if arquitectura_jefe_v146 == null:
+			arquitectura_jefe_v146 = castillo.get_node_or_null("Arquitectura_Limpia_V145") as Node3D
 
 	var trono_instalado = is_instance_valid(castillo) and bool(castillo.get_meta("trono_instalado_v142", false))
 	var visual_sentado: Node3D = null
-	var jefe_dormido_v145 = trono_instalado and is_instance_valid(arquitectura_jefe_v145)
-	if jefe_dormido_v145:
-		jefe.set_meta("dormido_castillo_v142", true)
-		jefe.set_meta("posicion_despertar_v142", pos)
-		visual_sentado = crear_jefe_sentado_v142(arquitectura_jefe_v145, Vector3(0, 0, -7.1), indice)
-		jefe.set_meta("sentado_visual_id_v142", visual_sentado.get_instance_id())
-	else:
+	var jefe_dormido_v146 = false
+	if trono_instalado and is_instance_valid(arquitectura_jefe_v146) and not ruta_jefe_v146.is_empty():
+		visual_sentado = _crear_jefe_sentado_glb_v146(
+			arquitectura_jefe_v146,
+			ruta_jefe_v146,
+			Vector3(0, 0, -7.1)
+		)
+		if visual_sentado != null:
+			jefe_dormido_v146 = true
+			jefe.set_meta("dormido_castillo_v142", true)
+			jefe.set_meta("posicion_despertar_v142", pos)
+			jefe.set_meta("sentado_visual_id_v142", visual_sentado.get_instance_id())
+
+	if not jefe_dormido_v146:
 		jefe.set_meta("dormido_castillo_v142", false)
+		if trono_instalado and is_instance_valid(arquitectura_jefe_v146):
+			# Respaldo visual si el GLB no se encontró o no tiene el clip Sit.
+			var sentado_respaldo_v146 = crear_jefe_sentado_v142(arquitectura_jefe_v146, Vector3(0, 0, -7.1), indice)
+			jefe.set_meta("sentado_visual_id_v142", sentado_respaldo_v146.get_instance_id())
+			jefe.set_meta("dormido_castillo_v142", true)
+			jefe.set_meta("posicion_despertar_v142", pos)
+			jefe_dormido_v146 = true
 
 	add_child(jefe)
 	jefe.global_position = pos
 
-	var ruta_jefe_v145 = _resolver_modelo_glb_v145([
-		"realistic-zombie-man.glb"
-	])
-	var modelo_jefe_v145: Node3D = null
-	if not ruta_jefe_v145.is_empty():
-		modelo_jefe_v145 = _poner_glb_visual_v144(
+	var modelo_jefe_v146: Node3D = null
+	if not ruta_jefe_v146.is_empty():
+		modelo_jefe_v146 = _poner_glb_visual_v144(
 			jefe,
-			ruta_jefe_v145,
+			ruta_jefe_v146,
 			"Modelo_Guardian_GLb_V144",
 			Vector3.ZERO,
-			Vector3(1.55, 1.95, 0.78),
+			Vector3(1.55, 1.95, 0.95),
 			0.0
 		)
 
-	if modelo_jefe_v145 == null:
+	if modelo_jefe_v146 == null:
 		esfera(jefe, Vector3(0, 1.05, 0), Vector3(1.0, 2.0, 0.85), Color("#343747"))
 		esfera(jefe, Vector3(0, 2.15, 0), Vector3(0.78, 0.78, 0.72), Color("#55576a"))
 		for x in [-0.22, 0.22]:
@@ -6767,20 +6829,19 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 
 	var col = CollisionShape3D.new()
 	var shape = CapsuleShape3D.new()
-	shape.radius = 0.38 if modelo_jefe_v145 != null else 0.48
-	shape.height = 2.15 if modelo_jefe_v145 != null else 2.4
+	shape.radius = 0.38 if modelo_jefe_v146 != null else 0.48
+	shape.height = 2.15 if modelo_jefe_v146 != null else 2.4
 	col.shape = shape
 	col.position.y = shape.height * 0.5
 	jefe.add_child(col)
 
-	# Se oculta después de crear todos los hijos; antes de abrir la puerta solo queda el guardián sentado.
-	if jefe_dormido_v145:
+	if jefe_dormido_v146:
 		jefe.visible = false
 		jefe.collision_layer = 0
 		jefe.collision_mask = 0
+
 	enemigos.append(jefe)
 	return jefe
-
 
 func crear_cono_visual(padre: Node3D, pos: Vector3, radio: float, alto: float, color: Color):
 	var visual = MeshInstance3D.new()
