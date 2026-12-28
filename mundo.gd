@@ -6482,17 +6482,11 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 
 	# Braseros en el patio: sirven como puntos de referencia al explorar.
 	for punto_fuego in [Vector3(-8, 0, -5), Vector3(8, 0, -5), Vector3(-8, 0, 4), Vector3(8, 0, 4)]:
-		var brasero = Node3D.new()
+		var brasero = StaticBody3D.new()
+		brasero.name = "Fogata_Brasero_Castillo_V144"
 		brasero.position = punto_fuego
 		castillo.add_child(brasero)
-		caja(brasero, Vector3(0.9, 0.35, 0.9), Vector3(0, 0.18, 0), Color("#4d5052"))
-		esfera(brasero, Vector3(0, 0.62, 0), Vector3(0.45, 0.75, 0.45), Color("#e87935"))
-		var luz_brasero = OmniLight3D.new()
-		luz_brasero.light_color = Color("#ff9a4a")
-		luz_brasero.light_energy = 0.8
-		luz_brasero.omni_range = 7.0
-		luz_brasero.position.y = 0.9
-		brasero.add_child(luz_brasero)
+		_crear_visual_fogata_glb_v144(brasero, 0.8, 7.0)
 		registrar_peligro_fuego(brasero, 2.8, 9.0)
 
 	# Cofre de recompensa dentro del patio, separado del jefe.
