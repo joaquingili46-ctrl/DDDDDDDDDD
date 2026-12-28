@@ -527,7 +527,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 153  ·  CICLO 20 MIN Y LUNA"
+			version.text = "VERSIÓN 154  ·  CINCO ALDEAS Y MODELOS GLB"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -2504,6 +2504,13 @@ func crear_mundo():
 	crear_flores_v68()
 	crear_vegetacion_extendida_v99()
 
+	# V154: cinco aldeas pequeñas, separadas por regiones del continente.
+	crear_aldea_v153(Vector3(-330, 0, -255), "Aldea del Bosque Antiguo", Color("#72965c"), 0)
+	crear_aldea_v153(Vector3(-330, 0, 85), "Aldea de las Secuoyas", Color("#557b4a"), 1)
+	crear_aldea_v153(Vector3(-305, 0, 305), "Aldea del Pantano", Color("#73805a"), 2)
+	crear_aldea_v153(Vector3(315, 0, -315), "Aldea de la Tundra", Color("#7795a8"), 3)
+	crear_aldea_v153(Vector3(320, 0, 305), "Aldea del Desierto", Color("#b48b56"), 4)
+
 	# Tiburones patrullan el océano; solo persiguen al jugador que está nadando.
 	crear_tiburon(Vector3(535, -0.10, 35), 0)
 	crear_tiburon(Vector3(-535, -0.10, 110), 1)
@@ -2582,8 +2589,8 @@ func actualizar_cuerpos_celestes_v153() -> void:
 	var mitad_ciclo_v153 = maxf(1.0, duracion * 0.5)
 	var progreso_dia_v153 = clampf(tiempo / mitad_ciclo_v153, 0.0, 1.0)
 	var progreso_noche_v153 = clampf((tiempo - mitad_ciclo_v153) / mitad_ciclo_v153, 0.0, 1.0)
-	var angulo_dia_v153 = lerpf(-PI * 0.5, PI * 0.5, progreso_dia_v153)
-	var angulo_noche_v153 = lerpf(-PI * 0.5, PI * 0.5, progreso_noche_v153)
+	var angulo_dia_v153 = lerpf(0.0, PI, progreso_dia_v153)
+	var angulo_noche_v153 = lerpf(0.0, PI, progreso_noche_v153)
 
 	if is_instance_valid(sol_visual):
 		var altura_sol_v153 = 58.0 + sin(angulo_dia_v153) * 92.0
@@ -5027,19 +5034,33 @@ func crear_escalera_abierta_mina_v129(padre: Node3D, ancho: float = 2.8, cantida
 
 # V129: entrada irregular de mina. La boca está abierta y la escalera se pierde bajo tierra.
 func crear_boca_mina_abierta_v129(entrada: StaticBody3D):
-	var roca_oscura = Color("#474540")
-	var roca_clara = Color("#686259")
-	# Rocas irregulares laterales y dintel natural: no hay hojas de puerta.
-	for lado in [-1.0, 1.0]:
-		esfera(entrada, Vector3(lado * 1.82, 0.62, 0.10), Vector3(1.35, 1.35, 1.15), roca_oscura)
-		esfera(entrada, Vector3(lado * 2.15, 1.48, -0.40), Vector3(0.85, 0.92, 1.0), roca_clara)
-		esfera(entrada, Vector3(lado * 1.10, 2.52, -0.18), Vector3(1.05, 0.62, 0.95), roca_oscura)
-	esfera(entrada, Vector3(0, 3.02, -0.30), Vector3(1.65, 0.60, 1.05), roca_clara)
-	# Refuerzo de madera de mina, separado del hueco para no bloquear el paso.
-	for lado in [-1.0, 1.0]:
-		caja(entrada, Vector3(0.18, 2.75, 0.18), Vector3(lado * 1.48, 1.42, 0.32), Color("#5b3d29"))
-	crear_rama_visual(entrada, Vector3(-1.58, 2.72, 0.32), Vector3(1.58, 2.72, 0.32), 0.12, Color("#815b38"))
-	# Escalones descendentes visibles desde el exterior.
+	var ruta_portal_v153 = _resolver_glb_aldea_v153([
+		"mine-entrance-wooden-portal.glb",
+		"mine-entrance.glb",
+		"mine-entrance-wood.glb"
+	])
+	var portal_glb_v153: Node3D = null
+	if not ruta_portal_v153.is_empty():
+		portal_glb_v153 = _poner_glb_visual_v144(
+			entrada, ruta_portal_v153, "Portal_Mina_GLb_V153",
+			Vector3(0, 0, -0.25), Vector3(5.0, 4.2, 2.4), 0.0
+		)
+
+	if portal_glb_v153 == null:
+		var roca_oscura = Color("#474540")
+		var roca_clara = Color("#686259")
+		# Respaldo de rocas naturales si todavía no se instaló el GLB.
+		for lado in [-1.0, 1.0]:
+			esfera(entrada, Vector3(lado * 1.82, 0.62, 0.10), Vector3(1.35, 1.35, 1.15), roca_oscura)
+			esfera(entrada, Vector3(lado * 2.15, 1.48, -0.40), Vector3(0.85, 0.92, 1.0), roca_clara)
+			esfera(entrada, Vector3(lado * 1.10, 2.52, -0.18), Vector3(1.05, 0.62, 0.95), roca_oscura)
+		esfera(entrada, Vector3(0, 3.02, -0.30), Vector3(1.65, 0.60, 1.05), roca_clara)
+		# Refuerzo de madera como respaldo visual.
+		for lado in [-1.0, 1.0]:
+			caja(entrada, Vector3(0.18, 2.75, 0.18), Vector3(lado * 1.48, 1.42, 0.32), Color("#5b3d29"))
+		crear_rama_visual(entrada, Vector3(-1.58, 2.72, 0.32), Vector3(1.58, 2.72, 0.32), 0.12, Color("#815b38"))
+
+	# La escalera, el cartel y la antorcha se conservan tanto con GLB como con respaldo.
 	crear_escalera_abierta_mina_v129(entrada, 2.35, 9, 0.78, 0.18, -1.0, false)
 	var antorcha = Node3D.new()
 	antorcha.position = Vector3(2.75, 1.05, 0.05)
@@ -5501,11 +5522,39 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 	var cantidad_mineral = 3 if recurso == "Hierro" else (2 if recurso in ["Oro", "Obsidiana"] else 1)
 	nodo.set_meta("cantidad", cantidad_mineral)
 	add_child(nodo)
-	esfera(nodo, Vector3(0, 0.5, 0), Vector3(1.5, 1.0, 1.25), Color("#55585a"))
-	esfera(nodo, Vector3(-0.38, 0.9, -0.12), Vector3(0.45, 0.75, 0.42), color)
-	esfera(nodo, Vector3(0.32, 0.88, 0.18), Vector3(0.4, 0.6, 0.4), color.lightened(0.15))
-	crear_cono_visual(nodo, Vector3(-0.48, 1.22, -0.10), 0.20, 0.62, color.lightened(0.22))
-	crear_cono_visual(nodo, Vector3(0.30, 1.15, 0.20), 0.17, 0.48, color.lightened(0.30))
+
+	# V154: modelos de menas GLB opcionales. Si faltan, queda el mineral procedural original.
+	var candidatos_mena_v153: Array[String] = []
+	match recurso:
+		"Hierro":
+			candidatos_mena_v153 = ["iron-ore-rock.glb", "iron-ore.glb", "ore-iron.glb", "iron.glb"]
+		"Oro":
+			candidatos_mena_v153 = ["gold-ore-rock.glb", "gold-ore.glb", "ore-gold.glb", "gold.glb"]
+		"Cobre":
+			candidatos_mena_v153 = ["copper-ore-rock.glb", "copper-ore.glb", "ore-copper.glb", "copper.glb"]
+		"Carbón", "Carbon":
+			candidatos_mena_v153 = ["coal-seam-rock.glb", "coal-ore.glb", "ore-coal.glb", "coal.glb"]
+		"Obsidiana":
+			candidatos_mena_v153 = ["obsidian-ore.glb", "obsidian.glb"]
+		"Cristal dracónico":
+			candidatos_mena_v153 = ["dragon-crystal-ore.glb", "dragon-crystal.glb", "crystal-ore.glb"]
+		"Cristal lunar":
+			candidatos_mena_v153 = ["moon-crystal-ore.glb", "moon-crystal.glb", "crystal-ore.glb"]
+		"Esencia arcana":
+			candidatos_mena_v153 = ["arcane-crystal-ore.glb", "arcane-crystal.glb", "crystal-ore.glb"]
+
+	var ruta_mena_v153 = _resolver_glb_aldea_v153(candidatos_mena_v153)
+	var visual_mena_v153: Node3D = null
+	if not ruta_mena_v153.is_empty():
+		visual_mena_v153 = _poner_glb_visual_v144(nodo, ruta_mena_v153, "Mena_GLb_V153", Vector3(0, 0, 0), Vector3(2.3, 2.0, 2.1), 0.0)
+
+	if visual_mena_v153 == null:
+		esfera(nodo, Vector3(0, 0.5, 0), Vector3(1.5, 1.0, 1.25), Color("#55585a"))
+		esfera(nodo, Vector3(-0.38, 0.9, -0.12), Vector3(0.45, 0.75, 0.42), color)
+		esfera(nodo, Vector3(0.32, 0.88, 0.18), Vector3(0.4, 0.6, 0.4), color.lightened(0.15))
+		crear_cono_visual(nodo, Vector3(-0.48, 1.22, -0.10), 0.20, 0.62, color.lightened(0.22))
+		crear_cono_visual(nodo, Vector3(0.30, 1.15, 0.20), 0.17, 0.48, color.lightened(0.30))
+
 	if recurso in ["Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
 		var brillo_mineral = OmniLight3D.new()
 		brillo_mineral.position = Vector3(0, 1.2, 0)
@@ -8923,10 +8972,14 @@ func dormir():
 
 
 func crear_personaje_vendedor_v53(padre: Node3D, ropa: Color, posicion: Vector3 = Vector3.ZERO):
-	# V55: personaje externo; si no está disponible se usa el comerciante procedural.
+	# V154: priorizar un GLB medieval de mercader; conservar los modelos previos como respaldo.
 	var contenedor = Node3D.new()
 	contenedor.position = posicion
 	padre.add_child(contenedor)
+	var ruta_mercader_v153 = _resolver_glb_aldea_v153(["merchant.glb", "merchant-f.glb", "merchant-female.glb"])
+	if not ruta_mercader_v153.is_empty():
+		if _poner_glb_visual_v144(contenedor, ruta_mercader_v153, "Mercader_GLb_V153", Vector3.ZERO, Vector3(1.1, 1.9, 1.1), 0.0) != null:
+			return
 	if poner_modelo_v55(contenedor, "Adventurer.glb", Vector3(1.1, 1.9, 1.1)):
 		return
 	contenedor.queue_free()
@@ -9058,6 +9111,232 @@ func crear_vendedor(pos: Vector3):
 	objetos_mapa.append(pos)
 
 
+
+func _resolver_glb_aldea_v153(candidatos: Array[String]) -> String:
+	for candidato in candidatos:
+		var ruta = buscar_modelo_castillo_en_carpeta_v128(candidato.to_lower(), "res://assets/models")
+		if not ruta.is_empty() and ResourceLoader.exists(ruta):
+			return ruta
+	return ""
+
+
+func _crear_casa_aldea_v153(padre: Node3D, posicion: Vector3, giro: float, indice: int, mercado: bool = false) -> void:
+	var candidatos: Array[String] = ["timber-house.glb", "timber_house.glb"]
+	if mercado:
+		candidatos = ["market-hall.glb", "market_hall.glb", "timber-house.glb"]
+	var ruta = _resolver_glb_aldea_v153(candidatos)
+	var tamano_objetivo = Vector3(10.5, 8.0, 10.5) if mercado else Vector3(8.5, 7.5, 8.5)
+	var nombre_nodo = "Edificio_Aldea_GLb_V153_%d" % indice
+	var modelo: Node3D = null
+	if not ruta.is_empty():
+		modelo = _poner_glb_visual_v144(padre, ruta, nombre_nodo, posicion, tamano_objetivo, giro)
+
+	if modelo == null:
+		# Respaldo visual si todavía no se copiaron las casas GLB a assets/models.
+		var casa = Node3D.new()
+		casa.name = "Casa_Aldea_Procedural_V153_%d" % indice
+		casa.position = posicion
+		casa.rotation.y = giro
+		padre.add_child(casa)
+		var madera = Color("#79583d") if indice % 2 == 0 else Color("#846044")
+		var techo = Color("#4b3930") if indice % 2 == 0 else Color("#5c4434")
+		caja(casa, Vector3(6.4, 3.2, 5.8), Vector3(0, 1.65, 0), madera)
+		var pared_frente = caja(casa, Vector3(2.15, 2.9, 0.18), Vector3(-2.1, 1.5, 2.9), madera.darkened(0.08))
+		caja(casa, Vector3(2.15, 2.9, 0.18), Vector3(2.1, 1.5, 2.9), madera.darkened(0.08))
+		caja(casa, Vector3(0.18, 3.2, 5.8), Vector3(-3.2, 1.65, 0), madera.darkened(0.05))
+		caja(casa, Vector3(0.18, 3.2, 5.8), Vector3(3.2, 1.65, 0), madera.darkened(0.05))
+		caja(casa, Vector3(6.5, 0.22, 6.0), Vector3(0, 3.35, 0), techo)
+		var techo_izq = caja(casa, Vector3(3.65, 0.22, 6.5), Vector3(-1.55, 4.05, 0), techo.lightened(0.08))
+		techo_izq.rotation.z = 0.42
+		var techo_der = caja(casa, Vector3(3.65, 0.22, 6.5), Vector3(1.55, 4.05, 0), techo)
+		techo_der.rotation.z = -0.42
+		caja(casa, Vector3(1.15, 2.25, 0.12), Vector3(0, 1.16, 2.98), Color("#493021"))
+		for lado in [-1.0, 1.0]:
+			caja(casa, Vector3(0.10, 1.0, 0.10), Vector3(lado * 2.25, 1.75, 3.02), Color("#b18a5a"))
+		# Una chimenea hace que cada casa se lea como una vivienda.
+		caja(casa, Vector3(0.72, 2.2, 0.72), Vector3(2.1, 4.1, -1.8), Color("#68615b"))
+		caja(casa, Vector3(0.9, 0.18, 0.9), Vector3(2.1, 5.2, -1.8), Color("#474747"))
+
+	# Colisión simple y barata, independiente de los materiales del GLB.
+	var bloque_casa = StaticBody3D.new()
+	bloque_casa.name = "Colision_Casa_Aldea_V153"
+	bloque_casa.position = posicion
+	bloque_casa.rotation.y = giro
+	padre.add_child(bloque_casa)
+	var forma_casa = CollisionShape3D.new()
+	var caja_casa = BoxShape3D.new()
+	caja_casa.size = Vector3(7.0, 3.5, 6.0)
+	forma_casa.shape = caja_casa
+	forma_casa.position.y = 1.75
+	bloque_casa.add_child(forma_casa)
+
+
+func crear_aldeano_v153(padre: Node3D, posicion: Vector3, color_ropa: Color, indice: int, femenino: bool = false) -> CharacterBody3D:
+	var aldeano = CharacterBody3D.new()
+	aldeano.name = "Aldeano_Caminante_V153_%d" % indice
+	aldeano.position = posicion
+	aldeano.collision_layer = 0
+	aldeano.collision_mask = 0
+	padre.add_child(aldeano)
+
+	var candidatos: Array[String] = ["villager.glb", "villager-f.glb", "villager-female.glb"] if femenino else ["villager.glb", "villager-m.glb"]
+	var ruta = _resolver_glb_aldea_v153(candidatos)
+	var modelo: Node3D = null
+	if not ruta.is_empty():
+		modelo = _poner_glb_visual_v144(aldeano, ruta, "Modelo_Aldeano_V153", Vector3.ZERO, Vector3(0.9, 1.9, 0.9), 0.0)
+
+	var pierna_izq: Node3D = null
+	var pierna_der: Node3D = null
+	if modelo == null:
+		var figura = Node3D.new()
+		figura.name = "Figura_Aldeano_Respaldo_V153"
+		aldeano.add_child(figura)
+		crear_cilindro_visual(figura, Vector3(0, 1.03, 0), 0.29, 0.36, 0.76, color_ropa, 12)
+		esfera(figura, Vector3(0, 1.58, 0), Vector3(0.34, 0.38, 0.31), Color("#c99772"))
+		esfera(figura, Vector3(0, 1.83, 0), Vector3(0.34, 0.15, 0.31), Color("#634733"))
+		for lado in [-1.0, 1.0]:
+			crear_rama_visual(figura, Vector3(lado * 0.29, 1.28, 0), Vector3(lado * 0.38, 0.92, -0.05), 0.085, color_ropa.darkened(0.05))
+			var pierna = Node3D.new()
+			pierna.position = Vector3(lado * 0.15, 0.65, 0)
+			figura.add_child(pierna)
+			crear_rama_visual(pierna, Vector3.ZERO, Vector3(0, -0.48, 0), 0.085, Color("#39434a"))
+			crear_rama_visual(pierna, Vector3(0, -0.48, 0), Vector3(0, -0.76, -0.10), 0.085, Color("#493629"))
+			if lado < 0:
+				pierna_izq = pierna
+			else:
+				pierna_der = pierna
+	else:
+		_reproducir_clip_aldeano_v153(modelo, "walk")
+
+	aldeano.set_meta("pierna_izq_v153", pierna_izq.get_instance_id() if pierna_izq != null else 0)
+	aldeano.set_meta("pierna_der_v153", pierna_der.get_instance_id() if pierna_der != null else 0)
+	aldeano.set_meta("reloj_pasos_v153", randf() * TAU)
+	aldeano.set_meta("ruta_v153", [
+		posicion + Vector3(4.5, 0, 0),
+		posicion + Vector3(4.5, 0, 4.5),
+		posicion + Vector3(0, 0, 4.5),
+		posicion
+	])
+	aldeano.set_meta("indice_ruta_v153", 0)
+	aldeano.set_meta("modelo_animado_v153", modelo != null)
+	aldeanos_v153.append(aldeano)
+	return aldeano
+
+
+func _reproducir_clip_aldeano_v153(raiz: Node, patron: String) -> bool:
+	if raiz == null:
+		return false
+	var reproductores: Array[AnimationPlayer] = []
+	recopilar_animadores_fauna_v123(raiz, reproductores)
+	for reproductor in reproductores:
+		for clip in reproductor.get_animation_list():
+			if patron in str(clip).to_lower():
+				var animacion = reproductor.get_animation(clip)
+				if animacion == null:
+					continue
+				animacion.loop_mode = Animation.LOOP_LINEAR
+				reproductor.play(str(clip), 0.12)
+				return true
+	return false
+
+
+func _actualizar_aldeanos_v153(delta: float) -> void:
+	for aldeano in aldeanos_v153:
+		if not is_instance_valid(aldeano):
+			continue
+		var ruta: Array = aldeano.get_meta("ruta_v153", [])
+		if ruta.is_empty():
+			continue
+		var indice = int(aldeano.get_meta("indice_ruta_v153", 0)) % ruta.size()
+		var destino: Vector3 = ruta[indice]
+		var direccion = destino - aldeano.position
+		direccion.y = 0.0
+		if direccion.length() < 0.55:
+			indice = (indice + 1) % ruta.size()
+			aldeano.set_meta("indice_ruta_v153", indice)
+			destino = ruta[indice]
+			direccion = destino - aldeano.position
+			direccion.y = 0.0
+		if direccion.length_squared() > 0.001:
+			direccion = direccion.normalized()
+			aldeano.position += direccion * 1.05 * delta
+			aldeano.rotation.y = lerp_angle(aldeano.rotation.y, atan2(-direccion.x, -direccion.z), clampf(delta * 4.0, 0.0, 1.0))
+		var reloj = float(aldeano.get_meta("reloj_pasos_v153", 0.0)) + delta * 5.8
+		aldeano.set_meta("reloj_pasos_v153", reloj)
+		if not bool(aldeano.get_meta("modelo_animado_v153", false)):
+			var id_izq = int(aldeano.get_meta("pierna_izq_v153", 0))
+			var id_der = int(aldeano.get_meta("pierna_der_v153", 0))
+			var pierna_izq = instance_from_id(id_izq) as Node3D if id_izq != 0 else null
+			var pierna_der = instance_from_id(id_der) as Node3D if id_der != 0 else null
+			if is_instance_valid(pierna_izq):
+				pierna_izq.rotation.x = sin(reloj) * 0.34
+			if is_instance_valid(pierna_der):
+				pierna_der.rotation.x = -sin(reloj) * 0.34
+
+
+func _limpiar_claro_aldea_v153(centro: Vector3, radio: float = 17.0) -> void:
+	for hijo in get_children():
+		if not (hijo is Node3D):
+			continue
+		if not (hijo.has_meta("tipo") and str(hijo.get_meta("tipo")) == "arbol"):
+			continue
+		var punto = hijo as Node3D
+		var diferencia = Vector2(punto.global_position.x - centro.x, punto.global_position.z - centro.z)
+		if diferencia.length() < radio:
+			punto.queue_free()
+
+
+func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int) -> void:
+	_limpiar_claro_aldea_v153(centro, 18.0)
+	var aldea = Node3D.new()
+	aldea.name = "Aldea_V153_%d" % indice
+	aldea.position = centro
+	add_child(aldea)
+	aldeas_v153.append(aldea)
+
+	# Plaza de tierra, pozo y faroles: baja cantidad de mallas y sin luces dinámicas.
+	var plaza = MeshInstance3D.new()
+	var malla_plaza = CylinderMesh.new()
+	malla_plaza.top_radius = 12.0
+	malla_plaza.bottom_radius = 12.0
+	malla_plaza.height = 0.08
+	malla_plaza.radial_segments = 20
+	plaza.mesh = malla_plaza
+	var material_plaza = StandardMaterial3D.new()
+	material_plaza.albedo_color = Color("#87785a") if indice != 2 else Color("#6d705a")
+	material_plaza.roughness = 1.0
+	plaza.material_override = material_plaza
+	plaza.position.y = 0.035
+	aldea.add_child(plaza)
+
+	_crear_casa_aldea_v153(aldea, Vector3(-8.0, 0, -5.0), 0.18, indice * 2, false)
+	_crear_casa_aldea_v153(aldea, Vector3(8.5, 0, -4.0), -0.22, indice * 2 + 1, true)
+
+	# Un pozo común para que cada aldea tenga un punto reconocible.
+	crear_cilindro_visual(aldea, Vector3(0, 0.42, -1.0), 0.65, 0.78, 0.82, Color("#737b80"), 12)
+	crear_cilindro_visual(aldea, Vector3(0, 0.88, -1.0), 0.72, 0.82, 0.12, Color("#8f8b80"), 12)
+	for lado in [-1.0, 1.0]:
+		caja(aldea, Vector3(0.15, 1.45, 0.15), Vector3(lado * 0.68, 1.58, -1.0), Color("#65472f"))
+	caja(aldea, Vector3(1.72, 0.14, 0.16), Vector3(0, 2.32, -1.0), Color("#65472f"))
+
+	# Cartel con el nombre de la aldea.
+	var cartel = Label3D.new()
+	cartel.text = nombre.to_upper()
+	cartel.font_size = 28
+	cartel.position = Vector3(0, 2.8, 8.3)
+	cartel.modulate = Color("#f1d8aa")
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	aldea.add_child(cartel)
+
+	# Solo un comerciante por aldea; todos ofrecen comida y provisiones.
+	crear_vendedor_isla(centro + Vector3(0, 0, 10.0), "Mercader de " + nombre, "comida", color)
+
+	# Dos vecinos recorren la plaza con rutas cortas. Los GLB se cargan si ya están instalados.
+	crear_aldeano_v153(aldea, Vector3(-3.5, 0, 5.0), color.darkened(0.12), indice * 2, false)
+	crear_aldeano_v153(aldea, Vector3(3.5, 0, 5.5), color.lightened(0.08), indice * 2 + 1, true)
+
+
+
 func crear_vendedor_isla(pos: Vector3, nombre: String, tipo: String, color: Color):
 	var vendedor = StaticBody3D.new()
 	vendedor.name = nombre.replace(" ", "_")
@@ -9095,6 +9374,14 @@ func catalogo_vendedor(tipo: String) -> Array:
 				{"nombre": "Poción curativa", "cantidad": 1, "oro": 3},
 				{"nombre": "Hierbas medicinales", "cantidad": 3, "oro": 2},
 				{"nombre": "Hongos", "cantidad": 3, "oro": 2}
+			]
+		"comida":
+			return [
+				{"nombre": "Bayas", "cantidad": 5, "oro": 2},
+				{"nombre": "Hongos", "cantidad": 4, "oro": 2},
+				{"nombre": "Carne cocida", "cantidad": 2, "oro": 4},
+				{"nombre": "Pescado", "cantidad": 2, "oro": 5},
+				{"nombre": "Agua", "cantidad": 2, "oro": 2}
 			]
 		"boticario":
 			return [
@@ -10835,6 +11122,7 @@ func _physics_process(delta):
 			if nube.position.x > 1250.0:
 				nube.position.x = -1250.0
 	actualizar_cuerpos_celestes_v153()
+	_actualizar_aldeanos_v153(delta)
 
 	if tiempo_proteccion_reaparicion > 0.0:
 		tiempo_proteccion_reaparicion = max(0.0, tiempo_proteccion_reaparicion - delta)
