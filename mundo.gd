@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 146.0  ·  CASTILLO FAB Y GUARDIÁN ANIMADO"
+			version.text = "VERSIÓN 146.1  ·  CASTILLO FAB RESTAURADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -10683,8 +10683,6 @@ func _physics_process(delta):
 						var duracion_ataque_v146 = reproducir_animacion_enemigo_v146(enemigo, ["fight", "attack", "punch", "strike"], false)
 						animacion_ataque_v146 = maxf(0.45, duracion_ataque_v146)
 						bloqueo_ataque_v146 = maxf(1.15, duracion_ataque_v146)
-						enemigo.set_meta("bloqueo_ataque_v146", bloqueo_ataque_v146)
-						enemigo.set_meta("animacion_ataque_v146", animacion_ataque_v146)
 						mostrar_aviso("¡El guardián te golpeó!")
 				else:
 					if tiempo_proteccion_reaparicion <= 0.0:
@@ -10710,11 +10708,10 @@ func _physics_process(delta):
 				var offset_giro_v145 = float(enemigo.get_meta("offset_giro_modelo_v145", 0.0))
 				var rumbo_jefe_v145 = atan2(-enemigo.velocity.x, -enemigo.velocity.z) + offset_giro_v145
 				enemigo.rotation.y = lerp_angle(enemigo.rotation.y, rumbo_jefe_v145, clampf(delta * 7.0, 0.0, 1.0))
+			enemigo.set_meta("bloqueo_ataque_v146", bloqueo_ataque_v146)
+			enemigo.set_meta("animacion_ataque_v146", animacion_ataque_v146)
 			if animacion_ataque_v146 <= 0.0:
 				animar_fauna_glb_v57(enemigo, rapidez_jefe_v145)
-			else:
-				enemigo.set_meta("animacion_ataque_v146", animacion_ataque_v146)
-			animar_fauna_glb_v57(enemigo, rapidez_jefe_v145)
 
 		for animal in animales:
 			var delta_ia = delta
