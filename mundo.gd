@@ -165,6 +165,8 @@ var aldeanos_v153: Array[CharacterBody3D] = []
 var cache_glb_aldea_v153: Dictionary = {}
 var indice_glb_decoracion_aldea_v154: Array = []
 var indice_glb_decoracion_aldea_v154_listo: bool = false
+var indice_glb_modelos_v155: Array = []
+var indice_glb_modelos_v155_listo: bool = false
 var barco_montado = false
 var barco_actual: StaticBody3D = null
 var en_cueva = false
@@ -2346,8 +2348,7 @@ func crear_mundo():
 	# Puesto inicial de mejoras y red de mercaderes especializados.
 	# El vendedor del inicio conserva las mejoras de habilidades.
 	crear_vendedor(Vector3(12, 0, -18))
-	# Un mercader del continente inicia el sistema de trueque por oro.
-	crear_vendedor_isla(Vector3(175, 0, 165), "Mercader del Continente", "campesino", Color("#b88a52"))
+	# El continente conserva sus cinco comerciantes de aldea y el maestro de mejoras inicial.
 
 	# Refugios separados para premiar la exploración.
 	crear_cabana(Vector3(-72, 0, -58), 0.35, 0)
@@ -2410,7 +2411,7 @@ func crear_mundo():
 			crear_roca(roca_pos_v101)
 
 	# Nuevos relieves y lagunas secundarias para que cada zona tenga puntos de referencia.
-	crear_montana(Vector3(390, 0, -390), 26.0, 18.0)
+	crear_montana(Vector3(440, 0, -435), 26.0, 18.0)
 	crear_montana(Vector3(-410, 0, -385), 23.0, 16.0)
 	# V104: reemplazamos la escena 200 x 200 con borde rectangular por relieve natural modular.
 	# El puente ahora se construye con la mesa nueva y no arrastra el bloque de terreno antiguo.
@@ -3695,6 +3696,21 @@ func crear_montana_hills_v104(pos: Vector3, ancho: float, alto: float, indice: i
 	return true
 
 
+func esta_en_reserva_aldea_v155(pos: Vector3, radio_montana: float = 0.0) -> bool:
+	var centros_aldeas_v155 = [
+		Vector3(-330, 0, -255),
+		Vector3(-330, 0, 85),
+		Vector3(-305, 0, 305),
+		Vector3(315, 0, -315),
+		Vector3(320, 0, 305)
+	]
+	for centro_aldea_v155 in centros_aldeas_v155:
+		var distancia_v155 = Vector2(pos.x - centro_aldea_v155.x, pos.z - centro_aldea_v155.z).length()
+		if distancia_v155 < radio_montana + 75.0:
+			return true
+	return false
+
+
 func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var indice_montana_v105 = contador_montanas_v97
 	contador_montanas_v97 += 1
@@ -3711,30 +3727,37 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var variacion_alto_v105 = 1.0 + float((indice_montana_v105 + 1) % 3) * 0.12
 	var radio_v105 = ancho * 1.42 * variacion_radio_v105
 	var altura_v105 = alto * 1.55 * variacion_alto_v105
+	if esta_en_reserva_aldea_v155(pos, radio_v105):
+		print("ECLIPSE V155: montaña omitida para mantener despejada una aldea | posición=", pos)
+		return
 	crear_colina_v39(pos, radio_v105, altura_v105, false, false, indice_montana_v105)
-	print("ECLIPSE MONTAÑAS V141: montaña procedural cerrada | radio=", radio_v105, " | altura=", altura_v105, " | posición=", pos)
+	print("ECLIPSE MONTAÑAS V155: montaña separada de las aldeas | radio=", radio_v105, " | altura=", altura_v105, " | posición=", pos)
 
 func crear_montanas_extra_v102():
 	var posiciones_v102 = [
 		{"x": -300.0, "z": -385.0, "ancho": 28.0, "alto": 24.0},
 		{"x": -190.0, "z": -405.0, "ancho": 22.0, "alto": 20.0},
 		{"x": 190.0, "z": -395.0, "ancho": 30.0, "alto": 25.0},
-		{"x": 310.0, "z": -345.0, "ancho": 23.0, "alto": 19.0},
+		{"x": 440.0, "z": -420.0, "ancho": 23.0, "alto": 19.0},
 		{"x": -430.0, "z": -160.0, "ancho": 27.0, "alto": 23.0},
 		{"x": -330.0, "z": -65.0, "ancho": 22.0, "alto": 18.0},
 		{"x": 430.0, "z": -160.0, "ancho": 29.0, "alto": 24.0},
 		{"x": 330.0, "z": -65.0, "ancho": 23.0, "alto": 19.0},
-		{"x": -420.0, "z": 220.0, "ancho": 28.0, "alto": 24.0},
-		{"x": -320.0, "z": 305.0, "ancho": 22.0, "alto": 19.0},
-		{"x": 420.0, "z": 220.0, "ancho": 30.0, "alto": 25.0},
-		{"x": 320.0, "z": 305.0, "ancho": 23.0, "alto": 19.0},
+		{"x": -440.0, "z": 130.0, "ancho": 28.0, "alto": 24.0},
+		{"x": -440.0, "z": 420.0, "ancho": 22.0, "alto": 19.0},
+		{"x": 440.0, "z": 130.0, "ancho": 30.0, "alto": 25.0},
+		{"x": 440.0, "z": 420.0, "ancho": 23.0, "alto": 19.0},
 		{"x": -175.0, "z": 455.0, "ancho": 24.0, "alto": 20.0},
-		{"x": 175.0, "z": 455.0, "ancho": 26.0, "alto": 22.0}
+		{"x": 175.0, "z": 455.0, "ancho": 26.0, "alto": 22.0},
+		{"x": -75.0, "z": -270.0, "ancho": 24.0, "alto": 21.0},
+		{"x": 70.0, "z": -260.0, "ancho": 26.0, "alto": 22.0},
+		{"x": -70.0, "z": 250.0, "ancho": 24.0, "alto": 21.0},
+		{"x": 80.0, "z": 260.0, "ancho": 27.0, "alto": 23.0}
 	]
 	for dato_v102 in posiciones_v102:
 		var punto_v102 = Vector3(float(dato_v102["x"]), 0.0, float(dato_v102["z"]))
 		crear_montana(punto_v102, float(dato_v102["ancho"]), float(dato_v102["alto"]))
-	print("ECLIPSE MONTAÑAS V105: 14 montañas procedurales cerradas repartidas por el continente")
+	print("ECLIPSE MONTAÑAS V155: 18 montañas extra distribuidas sin invadir las cinco aldeas")
 
 
 func crear_paso_montanoso_v101(pos: Vector3):
@@ -6247,7 +6270,7 @@ func _resolver_modelo_glb_v145(nombres: Array) -> String:
 
 
 func _poner_glb_visual_v144(padre: Node3D, ruta: String, nombre: String, posicion: Vector3, tamano_objetivo: Vector3, giro_y: float = 0.0) -> Node3D:
-	var ruta_resuelta = buscar_modelo_castillo_v128(ruta)
+	var ruta_resuelta = ruta if ruta.begins_with("res://") else buscar_modelo_castillo_v128(ruta)
 	if ruta_resuelta.is_empty() or not ResourceLoader.exists(ruta_resuelta):
 		push_warning("V145: no se encontró el modelo pedido: " + ruta)
 		return null
@@ -9112,23 +9135,48 @@ func crear_puesto_comerciante_v53(padre: Node3D, color_toldo: Color, texto: Stri
 
 
 func crear_vendedor(pos: Vector3):
-	# Mercader humano en un pequeño puesto de mejoras.
+	# V155: el maestro de mejoras usa el edificio medieval GLB y un mostrador sobrio.
 	var vendedor = StaticBody3D.new()
 	vendedor.name = "Mercader_de_Mejoras"
 	vendedor.position = pos
 	vendedor.set_meta("vendedor", true)
+	vendedor.set_meta("vendedor_mejoras_v155", true)
 	add_child(vendedor)
+
+	var edificio = _resolver_glb_aldea_v153(["market-hall.glb", "timber-house.glb"])
+	if not edificio.is_empty():
+		_poner_glb_visual_v144(vendedor, edificio, "Pabellon_Mejoras_GLb_V155", Vector3(0, 0, -1.4), Vector3(10.0, 7.2, 10.0), 0.0)
+	else:
+		# Respaldo discreto si faltara el modelo de edificio.
+		caja(vendedor, Vector3(8.0, 4.2, 7.0), Vector3(0, 2.1, -1.4), Color("#75543a"))
+		var techo = caja(vendedor, Vector3(8.6, 0.35, 7.6), Vector3(0, 4.35, -1.4), Color("#4a3730"))
+		techo.rotation.z = 0.0
+
+	var mostrador = caja(vendedor, Vector3(3.3, 0.18, 1.0), Vector3(0, 0.98, 3.0), Color("#795538"), true)
+	caja(vendedor, Vector3(3.05, 0.12, 0.12), Vector3(0, 1.10, 3.48), Color("#bd965d"))
+	for x in [-1.42, 1.42]:
+		caja(vendedor, Vector3(0.12, 0.72, 0.12), Vector3(x, 0.48, 3.0), Color("#4e392b"))
 	var col = CollisionShape3D.new()
 	var forma = CapsuleShape3D.new()
-	forma.radius = 0.34
+	forma.radius = 0.48
 	forma.height = 1.9
 	col.shape = forma
-	col.position = Vector3(0, 0.95, 0.55)
+	col.position = Vector3(0, 0.95, 1.95)
 	vendedor.add_child(col)
-	crear_puesto_comerciante_v53(vendedor, Color("#426b9b"), "MEJORAS")
-	crear_personaje_vendedor_v53(vendedor, Color("#426b9b"), Vector3(0, 0, 0.68))
+
+	_poner_personaje_glb_v155(vendedor, ["merchant.glb", "merchant-f.glb", "villager.glb"], "Maestro_Mejoras_GLb_V155", Vector3(0, 0, 1.8), Vector3(1.15, 1.95, 1.15), PI)
+	var cartel = Label3D.new()
+	cartel.text = "MAESTRO DE MEJORAS"
+	cartel.font_size = 28
+	cartel.position = Vector3(0, 2.45, 3.0)
+	cartel.modulate = Color("#f0d7a9")
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	vendedor.add_child(cartel)
+
 	vendedores.append(vendedor)
 	objetos_mapa.append(pos)
+
+
 
 
 
@@ -9185,18 +9233,56 @@ func _colocar_prop_aldea_v154(padre: Node3D, alias: Array, nombre: String, posic
 
 
 func _resolver_glb_aldea_v153(candidatos: Array) -> String:
+	if not indice_glb_modelos_v155_listo:
+		_indexar_glb_decoracion_aldea_v154("res://assets/models", indice_glb_modelos_v155)
+		indice_glb_modelos_v155.sort()
+		indice_glb_modelos_v155_listo = true
+		print("ECLIPSE V155: modelos GLB indexados en assets/models: ", indice_glb_modelos_v155.size())
+
 	for candidato in candidatos:
-		var clave = str(candidato).to_lower()
-		if cache_glb_aldea_v153.has(clave):
-			var ruta_cacheada = str(cache_glb_aldea_v153[clave])
-			if not ruta_cacheada.is_empty():
+		var archivo = str(candidato).get_file()
+		var clave = archivo.get_basename().to_lower().replace("_", "-").replace(" ", "-")
+		var clave_cache = archivo.to_lower()
+		if cache_glb_aldea_v153.has(clave_cache):
+			var ruta_cacheada = str(cache_glb_aldea_v153[clave_cache])
+			if not ruta_cacheada.is_empty() and ResourceLoader.exists(ruta_cacheada):
 				return ruta_cacheada
-			continue
-		var ruta = buscar_modelo_castillo_en_carpeta_v128(clave, "res://assets/models")
-		cache_glb_aldea_v153[clave] = ruta
-		if not ruta.is_empty() and ResourceLoader.exists(ruta):
-			return ruta
+
+		var ruta_directa = "res://assets/models/" + archivo
+		if ResourceLoader.exists(ruta_directa):
+			cache_glb_aldea_v153[clave_cache] = ruta_directa
+			print("ECLIPSE V155: GLB encontrado por ruta directa: ", ruta_directa)
+			return ruta_directa
+
+		for ruta_indice in indice_glb_modelos_v155:
+			var base = str(ruta_indice).get_file().get_basename().to_lower().replace("_", "-").replace(" ", "-")
+			if base == clave and ResourceLoader.exists(str(ruta_indice)):
+				cache_glb_aldea_v153[clave_cache] = str(ruta_indice)
+				print("ECLIPSE V155: GLB encontrado: ", ruta_indice)
+				return str(ruta_indice)
+
+		# Alias flexibles: admiten pequeñas variaciones del nombre del pack.
+		if clave.length() >= 5:
+			for ruta_indice in indice_glb_modelos_v155:
+				var base = str(ruta_indice).get_file().get_basename().to_lower().replace("_", "-").replace(" ", "-")
+				if base.contains(clave) and ResourceLoader.exists(str(ruta_indice)):
+					cache_glb_aldea_v153[clave_cache] = str(ruta_indice)
+					print("ECLIPSE V155: GLB encontrado por alias: ", ruta_indice)
+					return str(ruta_indice)
+
+	push_warning("ECLIPSE V155: no se encontró ninguno de los GLB solicitados: " + str(candidatos))
 	return ""
+
+
+func _poner_personaje_glb_v155(padre: Node3D, candidatos: Array, nombre: String, posicion: Vector3, tamano: Vector3, giro_y: float = 0.0) -> Node3D:
+	var ruta = _resolver_glb_aldea_v153(candidatos)
+	if ruta.is_empty():
+		return null
+	var modelo = _poner_glb_visual_v144(padre, ruta, nombre, posicion, tamano, giro_y)
+	if modelo == null:
+		push_warning("ECLIPSE V155: el GLB se encontró pero no se pudo instanciar: " + ruta)
+	return modelo
+
 
 
 func _crear_casa_aldea_v153(padre: Node3D, posicion: Vector3, giro: float, indice: int, mercado: bool = false) -> void:
@@ -9252,50 +9338,28 @@ func _crear_casa_aldea_v153(padre: Node3D, posicion: Vector3, giro: float, indic
 
 func crear_aldeano_v153(padre: Node3D, posicion: Vector3, color_ropa: Color, indice: int, femenino: bool = false) -> CharacterBody3D:
 	var aldeano = CharacterBody3D.new()
-	aldeano.name = "Aldeano_Caminante_V153_%d" % indice
+	aldeano.name = "Aldeano_GLb_V155_%d" % indice
 	aldeano.position = posicion
 	aldeano.collision_layer = 0
 	aldeano.collision_mask = 0
 	padre.add_child(aldeano)
 
-	var candidatos: Array[String] = []
-	if femenino:
-		candidatos.append("villager-f.glb")
-		candidatos.append("villager-female.glb")
-		candidatos.append("villager.glb")
-	else:
-		candidatos.append("villager.glb")
-		candidatos.append("villager-m.glb")
-	var ruta = _resolver_glb_aldea_v153(candidatos)
-	var modelo: Node3D = null
-	if not ruta.is_empty():
-		modelo = _poner_glb_visual_v144(aldeano, ruta, "Modelo_Aldeano_V153", Vector3.ZERO, Vector3(0.9, 1.9, 0.9), 0.0)
-
-	var pierna_izq: Node3D = null
-	var pierna_der: Node3D = null
+	var candidatos: Array = ["villager-f.glb", "villager-female.glb", "villager.glb"] if femenino else ["villager.glb", "villager-m.glb"]
+	if not femenino:
+		candidatos.append("merchant.glb")
+	var modelo = _poner_personaje_glb_v155(aldeano, candidatos, "Modelo_Aldeano_GLb_V155", Vector3.ZERO, Vector3(0.95, 1.95, 0.95), 0.0)
 	if modelo == null:
-		var figura = Node3D.new()
-		figura.name = "Figura_Aldeano_Respaldo_V153"
-		aldeano.add_child(figura)
-		crear_cilindro_visual(figura, Vector3(0, 1.03, 0), 0.29, 0.36, 0.76, color_ropa, 12)
-		esfera(figura, Vector3(0, 1.58, 0), Vector3(0.34, 0.38, 0.31), Color("#c99772"))
-		esfera(figura, Vector3(0, 1.83, 0), Vector3(0.34, 0.15, 0.31), Color("#634733"))
-		for lado in [-1.0, 1.0]:
-			crear_rama_visual(figura, Vector3(lado * 0.29, 1.28, 0), Vector3(lado * 0.38, 0.92, -0.05), 0.085, color_ropa.darkened(0.05))
-			var pierna = Node3D.new()
-			pierna.position = Vector3(lado * 0.15, 0.65, 0)
-			figura.add_child(pierna)
-			crear_rama_visual(pierna, Vector3.ZERO, Vector3(0, -0.48, 0), 0.085, Color("#39434a"))
-			crear_rama_visual(pierna, Vector3(0, -0.48, 0), Vector3(0, -0.76, -0.10), 0.085, Color("#493629"))
-			if lado < 0:
-				pierna_izq = pierna
-			else:
-				pierna_der = pierna
-	else:
-		_reproducir_clip_aldeano_v153(modelo, "walk")
+		aldeano.visible = false
+		push_warning("ECLIPSE V155: aldeano oculto porque no se encontró/cargó su GLB. Revisar nombres en assets/models/aldeanos.")
 
-	aldeano.set_meta("pierna_izq_v153", pierna_izq.get_instance_id() if pierna_izq != null else 0)
-	aldeano.set_meta("pierna_der_v153", pierna_der.get_instance_id() if pierna_der != null else 0)
+	var tiene_animacion_caminar = false
+	if modelo != null:
+		tiene_animacion_caminar = _reproducir_clip_aldeano_v153(modelo, "walk")
+		if not tiene_animacion_caminar:
+			tiene_animacion_caminar = _reproducir_clip_aldeano_v153(modelo, "walking")
+
+	aldeano.set_meta("pierna_izq_v153", 0)
+	aldeano.set_meta("pierna_der_v153", 0)
 	aldeano.set_meta("reloj_pasos_v153", randf() * TAU)
 	aldeano.set_meta("ruta_v153", [
 		posicion + Vector3(4.5, 0, 0),
@@ -9304,8 +9368,9 @@ func crear_aldeano_v153(padre: Node3D, posicion: Vector3, color_ropa: Color, ind
 		posicion
 	])
 	aldeano.set_meta("indice_ruta_v153", 0)
-	aldeano.set_meta("modelo_animado_v153", modelo != null)
+	aldeano.set_meta("modelo_animado_v153", tiene_animacion_caminar)
 	aldeanos_v153.append(aldeano)
+	print("ECLIPSE V155: aldeano GLB creado | índice=", indice, " | femenino=", femenino, " | animación caminar=", tiene_animacion_caminar)
 	return aldeano
 
 
@@ -9372,13 +9437,59 @@ func _limpiar_claro_aldea_v153(centro: Vector3, radio: float = 17.0) -> void:
 			punto.queue_free()
 
 
+func crear_vendedor_aldea_v155(padre: Node3D, posicion: Vector3, nombre: String, color: Color, femenino: bool = false) -> StaticBody3D:
+	var vendedor = StaticBody3D.new()
+	vendedor.name = nombre.replace(" ", "_")
+	vendedor.position = posicion
+	vendedor.set_meta("vendedor", true)
+	vendedor.set_meta("vendedor_isla", true)
+	vendedor.set_meta("nombre_comercio", nombre)
+	vendedor.set_meta("tipo_comercio", "comida")
+	vendedor.set_meta("aldea_v155", true)
+	padre.add_child(vendedor)
+
+	var forma_interaccion = CollisionShape3D.new()
+	var capsula_interaccion = CapsuleShape3D.new()
+	capsula_interaccion.radius = 0.46
+	capsula_interaccion.height = 1.9
+	forma_interaccion.shape = capsula_interaccion
+	forma_interaccion.position = Vector3(0, 0.95, -0.72)
+	vendedor.add_child(forma_interaccion)
+
+	# Un mostrador de madera bajo, sin toldo ni caseta procedural.
+	caja(vendedor, Vector3(2.75, 0.18, 0.92), Vector3(0, 0.92, 0.62), Color("#795538"), true)
+	caja(vendedor, Vector3(2.55, 0.11, 0.10), Vector3(0, 1.06, 1.05), Color("#c09a62"))
+	for x in [-1.20, 1.20]:
+		caja(vendedor, Vector3(0.12, 0.80, 0.12), Vector3(x, 0.43, 0.62), Color("#4d3829"))
+	_colocar_prop_aldea_v154(vendedor, ["market-goods", "marketgoods", "market-goods-pack"], "Mercancia_Puesto_V155", Vector3(0, 1.12, 0.62), Vector3(2.1, 0.95, 0.9), 0.0)
+
+	var candidatos_mercader: Array = ["merchant.glb", "merchant-f.glb", "villager.glb"]
+	if femenino:
+		candidatos_mercader = ["merchant-f.glb", "merchant-female.glb", "merchant.glb", "villager-f.glb"]
+	_poner_personaje_glb_v155(vendedor, candidatos_mercader, "Mercader_Aldea_GLb_V155", Vector3(0, 0, -0.80), Vector3(1.10, 1.95, 1.10), PI)
+
+	var cartel = Label3D.new()
+	cartel.text = "PROVISIONES"
+	cartel.font_size = 23
+	cartel.position = Vector3(0, 2.45, 0.52)
+	cartel.modulate = Color("#f0d7a9")
+	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	vendedor.add_child(cartel)
+
+	vendedores.append(vendedor)
+	objetos_mapa.append(vendedor.global_position)
+	return vendedor
+
+
 func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int) -> void:
 	_limpiar_claro_aldea_v153(centro, 18.0)
 	var aldea = Node3D.new()
-	aldea.name = "Aldea_V153_%d" % indice
+	aldea.name = "Aldea_V155_%d" % indice
+	print("ECLIPSE V155: preparando aldea ", nombre, " en ", centro)
 	aldea.position = centro
 	add_child(aldea)
 	aldeas_v153.append(aldea)
+	objetos_mapa.append(centro)
 
 	# Plaza de tierra, pozo y faroles: baja cantidad de mallas y sin luces dinámicas.
 	var plaza = MeshInstance3D.new()
@@ -9420,10 +9531,9 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 	aldea.add_child(cartel)
 
 	# Solo un comerciante por aldea; todos ofrecen comida y provisiones.
-	crear_vendedor_isla(centro + Vector3(0, 0, 10.0), "Mercader de " + nombre, "comida", color)
+	crear_vendedor_aldea_v155(aldea, Vector3(8.5, 0, 3.25), "Mercader de " + nombre, color, indice % 2 == 1)
 
 	# V154.5: decoración del pack low-poly, repartida sin saturar la plaza.
-	_colocar_prop_aldea_v154(aldea, ["market-goods", "market_goods", "marketgoods"], "Mercancia_Mercado_V154_%d" % indice, Vector3(0, 1.04, 10.0), Vector3(2.0, 1.0, 1.15), 0.0)
 	_colocar_prop_aldea_v154(aldea, ["barrel", "wooden-barrel", "barrel-oak"], "Barril_Aldea_V154_%d" % indice, Vector3(-10.5, 0, 8.0), Vector3(1.0, 1.35, 1.0), 0.0)
 	_colocar_prop_aldea_v154(aldea, ["crate", "wooden-crate", "crates"], "Cajon_Aldea_V154_%d" % indice, Vector3(10.5, 0, 11.5), Vector3(1.15, 0.85, 1.0), 0.0)
 	_colocar_prop_aldea_v154(aldea, ["bench", "wooden-bench"], "Banco_Aldea_V154_%d" % indice, Vector3(-9.5, 0, 1.5), Vector3(2.0, 0.9, 0.75), 0.35)
@@ -11827,7 +11937,7 @@ func crear_paisajes_v39():
 			if Vector2(p.x - centro_castillo_v141.x, p.z - centro_castillo_v141.z).length() < 58.0:
 				cerca_castillo_v141 = true
 				break
-		if not libre or esta_en_lago_o_rio(p) or esta_cerca_de_montana_v102(p, 18.0) or cerca_castillo_v141:
+		if not libre or esta_en_lago_o_rio(p) or esta_cerca_de_montana_v102(p, 18.0) or cerca_castillo_v141 or esta_en_reserva_aldea_v155(p, 0.0):
 			continue
 		var radio_colina_v102 = 20.0 + float(creadas % 4) * 3.0
 		var alto_colina_v102 = 8.0 + float(creadas % 4) * 2.0
