@@ -532,7 +532,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 156  ·  ALDEAS VIVAS, CASAS Y MERCADO"
+			version.text = "VERSIÓN 157  ·  MAESTRO DE MEJORAS EN LA ALDEA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -2345,10 +2345,8 @@ func crear_mundo():
 	crear_dragon(Vector3(210, 0, -235), "Dragon ancestral", Color("#9875bd"), 1.3)
 	crear_dragon(Vector3(-205, 0, 245), "Dragon ancestral", Color("#9875bd"), 1.3)
 
-	# Puesto inicial de mejoras y red de mercaderes especializados.
-	# El vendedor del inicio conserva las mejoras de habilidades.
-	crear_vendedor(Vector3(12, 0, -18))
-	# El continente conserva sus cinco comerciantes de aldea y el maestro de mejoras inicial.
+	# V157: el maestro de mejoras ya no aparece junto al punto inicial.
+	# Se coloca dentro del salón comunal de la primera aldea.
 
 	# Refugios separados para premiar la exploración.
 	crear_cabana(Vector3(-72, 0, -58), 0.35, 0)
@@ -9134,14 +9132,17 @@ func crear_puesto_comerciante_v53(padre: Node3D, color_toldo: Color, texto: Stri
 	return null
 
 
-func crear_vendedor(pos: Vector3):
-	# V155: el maestro de mejoras usa el edificio medieval GLB y un mostrador sobrio.
+func crear_vendedor(pos: Vector3, padre: Node3D = null):
+	# V157: el maestro de mejoras puede construirse dentro de una aldea.
 	var vendedor = StaticBody3D.new()
 	vendedor.name = "Mercader_de_Mejoras"
 	vendedor.position = pos
 	vendedor.set_meta("vendedor", true)
 	vendedor.set_meta("vendedor_mejoras_v155", true)
-	add_child(vendedor)
+	if padre == null:
+		add_child(vendedor)
+	else:
+		padre.add_child(vendedor)
 
 	var edificio = _resolver_glb_aldea_v153(["market-hall.glb", "timber-house.glb"])
 	if not edificio.is_empty():
@@ -9174,7 +9175,7 @@ func crear_vendedor(pos: Vector3):
 	vendedor.add_child(cartel)
 
 	vendedores.append(vendedor)
-	objetos_mapa.append(pos)
+	objetos_mapa.append(vendedor.global_position)
 
 
 
@@ -9617,8 +9618,12 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 	_crear_casa_aldea_v153(aldea, Vector3(22.0, 0, 7.0), -0.55, indice * 10 + 3, false)
 	_crear_casa_aldea_v153(aldea, Vector3(0.0, 0, 26.0), PI, indice * 10 + 4, false)
 
-	# Edificio comunal: el Market Hall incluye una escalera exterior y una sala elevada.
-	_crear_casa_aldea_v153(aldea, Vector3(0.0, 0, -27.0), 0.0, indice * 10 + 5, true)
+	# V157: el salón comunal de la primera aldea alberga al maestro de mejoras.
+	# Su edificio y puesto se trasladan desde el inicio; no queda una casita duplicada.
+	if indice == 0:
+		crear_vendedor(Vector3(0.0, 0, -27.0), aldea)
+	else:
+		_crear_casa_aldea_v153(aldea, Vector3(0.0, 0, -27.0), 0.0, indice * 10 + 5, true)
 
 	# V154.5: usar el pozo GLB si está en el paquete; mantener respaldo si no aparece.
 	var pozo_glb_v154 = _colocar_prop_aldea_v154(
@@ -9657,9 +9662,19 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 	if indice == 1 or indice == 4:
 		_colocar_prop_aldea_v154(aldea, ["hay-bale", "hay"], "Heno_Aldea_V156_%d" % indice, Vector3(14.0, 0, 15.0), Vector3(1.35, 1.0, 1.1), 0.0)
 
-	# Dos vecinos recorren la plaza con rutas cortas. Los GLB se cargan si ya están instalados.
-	crear_aldeano_v153(aldea, Vector3(-3.5, 0, 5.0), color.darkened(0.12), indice * 2, false)
-	crear_aldeano_v153(aldea, Vector3(3.5, 0, 5.5), color.lightened(0.08), indice * 2 + 1, true)
+	# V157: seis vecinos por aldea para que la población acompañe la cantidad de viviendas.
+	# Cada uno tiene un pequeño recorrido local y conserva el modelo/animación GLB.
+	var posiciones_vecinos_v157: Array[Vector3] = [
+		Vector3(-6.5, 0, 6.5),
+		Vector3(6.5, 0, 12.0),
+		Vector3(-12.0, 0, -5.0),
+		Vector3(12.0, 0, -8.0),
+		Vector3(-5.0, 0, -14.0),
+		Vector3(5.0, 0, 17.0)
+	]
+	for i in range(posiciones_vecinos_v157.size()):
+		var ropa_vecino_v157 = color.lightened(0.08) if i % 2 == 0 else color.darkened(0.12)
+		crear_aldeano_v153(aldea, posiciones_vecinos_v157[i], ropa_vecino_v157, indice * 10 + i, i % 2 == 1)
 
 
 
