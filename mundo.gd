@@ -532,7 +532,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 158  ·  PUESTO DE MEJORAS EN TODAS LAS ALDEAS"
+			version.text = "VERSIÓN 159  ·  PRIMER MAGO GLB INTEGRADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -4542,12 +4542,9 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.set_meta("recompensa", 55 + indice * 20)
 	mago.set_meta("reloj_lanzamiento", randf_range(1.0, 2.5))
 	mago.set_meta("danio_magico", 9 + indice * 2)
+	mago.set_meta("elemento_magico_v159", "hielo" if nombre == "Mago de hielo" else ("fuego" if nombre == "Mago de fuego" else ("sombras" if nombre == "Mago de sombras" else "arcano")))
 	add_child(mago)
-	caja(mago, Vector3(0.9, 1.55, 0.65), Vector3(0, 0.95, 0), color, true)
-	esfera(mago, Vector3(0, 1.95, -0.05), Vector3(0.62, 0.62, 0.62), Color("#c8a88e"))
-	esfera(mago, Vector3(0, 2.02, -0.33), Vector3(0.48, 0.20, 0.16), Color("#241f33"))
-	caja(mago, Vector3(0.12, 2.1, 0.12), Vector3(0.72, 1.0, 0), Color("#59452f"))
-	esfera(mago, Vector3(0.72, 2.2, 0), Vector3(0.42, 0.42, 0.42), color)
+
 	var col = CollisionShape3D.new()
 	var forma = CapsuleShape3D.new()
 	forma.radius = 0.55
@@ -4555,6 +4552,37 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	col.shape = forma
 	col.position.y = 1.35
 	mago.add_child(col)
+
+	var modelo_glb_mago: Node3D = null
+	if nombre == "Mago de hielo":
+		var ruta_mago_hielo = "res://assets/models/magos/mago-hielo.glb"
+		if ResourceLoader.exists(ruta_mago_hielo):
+			modelo_glb_mago = _poner_glb_visual_v144(
+				mago,
+				ruta_mago_hielo,
+				"Modelo_Mago_Hielo_GLb_V159",
+				Vector3(0, 0, 0),
+				Vector3(1.65, 2.75, 1.65),
+				0.0
+			)
+			if modelo_glb_mago != null:
+				var animacion_reposo = _reproducir_clip_aldeano_v153(modelo_glb_mago, "idle")
+				if not animacion_reposo:
+					animacion_reposo = _reproducir_clip_aldeano_v153(modelo_glb_mago, "stand")
+				if not animacion_reposo:
+					animacion_reposo = _reproducir_clip_aldeano_v153(modelo_glb_mago, "breath")
+				print("ECLIPSE V159: Mago de Hielo GLB integrado | ruta=", ruta_mago_hielo, " | animación reposo=", animacion_reposo)
+		else:
+			push_warning("ECLIPSE V159: no se encontró " + ruta_mago_hielo + ". Se usará el mago de respaldo.")
+
+	if modelo_glb_mago == null:
+		# Respaldo procedural para los otros guardianes y si el GLB de hielo no carga.
+		caja(mago, Vector3(0.9, 1.55, 0.65), Vector3(0, 0.95, 0), color, true)
+		esfera(mago, Vector3(0, 1.95, -0.05), Vector3(0.62, 0.62, 0.62), Color("#c8a88e"))
+		esfera(mago, Vector3(0, 2.02, -0.33), Vector3(0.48, 0.20, 0.16), Color("#241f33"))
+		caja(mago, Vector3(0.12, 2.1, 0.12), Vector3(0.72, 1.0, 0), Color("#59452f"))
+		esfera(mago, Vector3(0.72, 2.2, 0), Vector3(0.42, 0.42, 0.42), color)
+
 	magos.append(mago)
 	objetos_mapa.append(pos)
 
