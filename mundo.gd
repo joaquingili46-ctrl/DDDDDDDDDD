@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 139.4  ·  INVENTARIO Y PARTIDAS LOCALES"
+			version.text = "VERSIÓN 140.0  ·  CASTILLO MODULAR FAB"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -5861,10 +5861,144 @@ func desactivar_visual_directo_castillo_v133(castillo: Node3D):
 			hijo.visible = false
 
 
-# V138: arquitectura conectada: murallas, acceso abierto y sala del jefe.
-# No se colocan los cinco modelos independientes: no comparten escala ni interiores.
+# V140: arquitectura modular de Fab. Se priorizan pocas piezas grandes y reutilizables.
+func _agregar_colision_caja_castillo_v140(padre: Node3D, tamano: Vector3, posicion: Vector3):
+	var cuerpo = StaticBody3D.new()
+	cuerpo.name = "Colision_Muralla_Fab"
+	cuerpo.position = posicion
+	padre.add_child(cuerpo)
+	var forma = CollisionShape3D.new()
+	var caja_colision = BoxShape3D.new()
+	caja_colision.size = tamano
+	forma.shape = caja_colision
+	cuerpo.add_child(forma)
+
+
+func _agregar_colision_torre_castillo_v140(padre: Node3D, posicion: Vector3):
+	var cuerpo = StaticBody3D.new()
+	cuerpo.name = "Colision_Torre_Fab"
+	cuerpo.position = posicion
+	padre.add_child(cuerpo)
+	var forma = CollisionShape3D.new()
+	var cilindro = CylinderShape3D.new()
+	cilindro.radius = 3.9
+	cilindro.height = 18.0
+	forma.shape = cilindro
+	cuerpo.add_child(forma)
+
+
+func _crear_colisiones_malla_castillo_v140(raiz: Node3D):
+	var mallas: Array[MeshInstance3D] = []
+	if raiz is MeshInstance3D:
+		mallas.append(raiz as MeshInstance3D)
+	for nodo in raiz.find_children("*", "MeshInstance3D", true, false):
+		var malla = nodo as MeshInstance3D
+		if malla != null and not mallas.has(malla):
+			mallas.append(malla)
+	for malla in mallas:
+		if malla.mesh != null:
+			malla.create_trimesh_collision()
+
+
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int):
-	print("ECLIPSE V138: fortaleza conectada con sala del jefe | ", castillo.name)
+	var carpeta = "res://assets/models/castillo_fab/"
+	var archivo_porton = carpeta + "SM_F16_Gatehouse_Block.glb"
+	var archivo_muralla = carpeta + "SM_F16_Curtain_Wall_10m.glb"
+	var archivo_muralla_corta = carpeta + "SM_F16_Curtain_Wall_5m.glb"
+	var archivo_torre = carpeta + "SM_F16_Tower_Round_r400.glb"
+	var archivo_trono = "res://assets/models/salon_trono/throne_room.glb"
+
+	# Comprobación previa: si falta un archivo esencial, no se oculta el castillo anterior.
+	for archivo in [archivo_porton, archivo_muralla, archivo_muralla_corta, archivo_torre, archivo_trono]:
+		var ruta_comprobada = buscar_modelo_castillo_v128(archivo)
+		if ruta_comprobada.is_empty() or not ResourceLoader.exists(ruta_comprobada):
+			push_warning("V140: falta un modelo esencial; se conserva la fortaleza anterior: " + archivo)
+			return
+
+	var arquitectura = Node3D.new()
+	arquitectura.name = "Arquitectura_Fab_V140"
+	castillo.add_child(arquitectura)
+
+	# Puerta principal modular: se mantiene a escala uniforme para no deformar el GLB.
+	var porton = poner_modelo_castillo_v128(arquitectura, archivo_porton, "Entrada_Fab", Vector3(0, 0, 26), Vector3(16, 12, 16))
+	if porton == null:
+		arquitectura.queue_free()
+		return
+	_crear_colisiones_malla_castillo_v140(porton)
+
+	# Muralla trasera: seis módulos de diez metros.
+	for x in [-25.0, -15.0, -5.0, 5.0, 15.0, 25.0]:
+		var pieza = poner_modelo_castillo_v128(arquitectura, archivo_muralla, "Muro_Trasero_Fab", Vector3(x, 0, -28), Vector3(10, 10, 2))
+		if pieza == null:
+			arquitectura.queue_free()
+			return
+
+	# Laterales: cinco módulos de diez metros y un cierre de cinco metros por lado.
+	for lado in [-1.0, 1.0]:
+		for z in [-23.0, -13.0, -3.0, 7.0, 17.0]:
+			var pieza_lateral = poner_modelo_castillo_v128(arquitectura, archivo_muralla, "Muro_Lateral_Fab", Vector3(lado * 32.0, 0, z), Vector3(10, 10, 2), PI * 0.5)
+			if pieza_lateral == null:
+				arquitectura.queue_free()
+				return
+		var pieza_corta = poner_modelo_castillo_v128(arquitectura, archivo_muralla_corta, "Muro_Lateral_Corto_Fab", Vector3(lado * 32.0, 0, 24.5), Vector3(5, 10, 2), PI * 0.5)
+		if pieza_corta == null:
+			arquitectura.queue_free()
+			return
+
+	# Frente: dos tramos a cada lado de la entrada, dejando libre el arco central.
+	for x in [-25.0, -15.0, 15.0, 25.0]:
+		var pieza_frontal = poner_modelo_castillo_v128(arquitectura, archivo_muralla, "Muro_Frontal_Fab", Vector3(x, 0, 28), Vector3(10, 10, 2))
+		if pieza_frontal == null:
+			arquitectura.queue_free()
+			return
+
+	# Cuatro torres redondas auténticas en las esquinas.
+	for x in [-30.0, 30.0]:
+		for z in [-26.0, 26.0]:
+			var torre_fab = poner_modelo_castillo_v128(arquitectura, archivo_torre, "Torre_Redonda_Fab", Vector3(x, 0, z), Vector3(8, 18, 8))
+			if torre_fab == null:
+				arquitectura.queue_free()
+				return
+
+	# Calzada exterior que conecta el camino con el arco.
+	var calzada = poner_modelo_castillo_v128(arquitectura, carpeta + "SM_F16_Gate_Causeway_Stone.glb", "Calzada_Entrada_Fab", Vector3(0, 0, 37), Vector3(10, 1.5, 12))
+
+	# Sala del trono descargada por separado: reemplaza la habitación improvisada.
+	var sala_trono = poner_modelo_castillo_v128(arquitectura, archivo_trono, "Sala_Trono_GL B".replace(" ", ""), Vector3(0, 0, -14), Vector3(20, 11, 22))
+	if sala_trono == null:
+		arquitectura.queue_free()
+		return
+	_crear_colisiones_malla_castillo_v140(sala_trono)
+
+	# La arquitectura visual y las colisiones viejas se sustituyen solo cuando
+	# todas las piezas principales cargaron correctamente.
+	var muro_anterior = castillo.get_node_or_null("Murallas") as StaticBody3D
+	if muro_anterior != null:
+		muro_anterior.visible = false
+		desactivar_colisiones_castillo_procedural_v133(muro_anterior)
+	if torre != null:
+		torre.visible = false
+		desactivar_colisiones_castillo_procedural_v133(torre)
+	var suelo_anterior = castillo.get_node_or_null("Suelo_Procedural")
+	if suelo_anterior != null:
+		suelo_anterior.visible = false
+	desactivar_visual_directo_castillo_v133(castillo)
+
+	# Colisiones simples para los módulos lineales y las torres; las mallas
+	# de la entrada y de la sala conservan colisión precisa desde su geometría.
+	for x in [-25.0, -15.0, -5.0, 5.0, 15.0, 25.0]:
+		_agregar_colision_caja_castillo_v140(arquitectura, Vector3(10, 9, 1.6), Vector3(x, 4.5, -28))
+	for x in [-25.0, -15.0, 15.0, 25.0]:
+		_agregar_colision_caja_castillo_v140(arquitectura, Vector3(10, 9, 1.6), Vector3(x, 4.5, 28))
+	for lado in [-1.0, 1.0]:
+		for z in [-23.0, -13.0, -3.0, 7.0, 17.0]:
+			_agregar_colision_caja_castillo_v140(arquitectura, Vector3(1.6, 9, 10), Vector3(lado * 32.0, 4.5, z))
+		_agregar_colision_caja_castillo_v140(arquitectura, Vector3(1.6, 9, 5), Vector3(lado * 32.0, 4.5, 24.5))
+	for x in [-30.0, 30.0]:
+		for z in [-26.0, 26.0]:
+			_agregar_colision_torre_castillo_v140(arquitectura, Vector3(x, 9, z))
+
+	print("ECLIPSE V140: castillo modular Fab cargado | fortaleza = ", castillo.name, " | calzada = ", calzada != null)
 
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
