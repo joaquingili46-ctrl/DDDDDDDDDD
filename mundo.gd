@@ -125,7 +125,7 @@ var xp = 0
 var monedas = 0
 var noches = 0
 var tiempo = 0.0
-var duracion = 240.0
+var duracion = 1200.0
 var noche = false
 var terminado = false
 var muriendo = false
@@ -159,6 +159,9 @@ var dragon_montado = false
 var reloj_ataque_dragones = 0.0
 var nubes: Array[Node3D] = []
 var sol_visual: Node3D
+var luna_visual_v153: Node3D
+var aldeas_v153: Array[Node3D] = []
+var aldeanos_v153: Array[CharacterBody3D] = []
 var barco_montado = false
 var barco_actual: StaticBody3D = null
 var en_cueva = false
@@ -524,7 +527,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 152  ·  LATERALES DEL PORTÓN Y ESPADA"
+			version.text = "VERSIÓN 153  ·  CICLO 20 MIN Y LUNA"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -881,7 +884,7 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	monedas = int(datos.get("monedas", monedas))
 	noches = int(datos.get("noches", noches))
 	tiempo = float(datos.get("tiempo", tiempo))
-	duracion = float(datos.get("duracion", duracion))
+	duracion = 1200.0 # V153: día de 10 min + noche de 10 min, incluso en partidas antiguas.
 	noche = bool(datos.get("noche", noche))
 
 	var inventario_guardado = datos.get("inventario", {})
@@ -2535,6 +2538,28 @@ func crear_cielo_detallado():
 	material_halo.emission_energy_multiplier = 0.42
 	halo_solar.material_override = material_halo
 	sol_visual.position = Vector3(-65, 72, -105)
+
+	# V153: luna low-poly ligera, creada con malla sencilla para no cargar la GPU.
+	luna_visual_v153 = Node3D.new()
+	luna_visual_v153.name = "Luna_V153"
+	luna_visual_v153.visible = false
+	add_child(luna_visual_v153)
+	var disco_lunar_v153 = esfera(luna_visual_v153, Vector3.ZERO, Vector3(8.5, 8.5, 8.5), Color("#dce5f4"))
+	var material_lunar_v153 = StandardMaterial3D.new()
+	material_lunar_v153.albedo_color = Color("#dce5f4")
+	material_lunar_v153.emission_enabled = true
+	material_lunar_v153.emission = Color("#9eafd2")
+	material_lunar_v153.emission_energy_multiplier = 0.32
+	material_lunar_v153.roughness = 1.0
+	disco_lunar_v153.material_override = material_lunar_v153
+	for crater_v153 in [
+		Vector3(-1.55, 1.15, -3.48),
+		Vector3(1.35, -0.65, -3.62),
+		Vector3(0.15, 2.05, -3.15)
+	]:
+		var marca_lunar_v153 = esfera(luna_visual_v153, crater_v153, Vector3(0.72, 0.55, 0.20), Color("#aebbd1"))
+		marca_lunar_v153.material_override = material_lunar_v153
+
 	for i in range(10):
 		var nube = Node3D.new()
 		add_child(nube)
@@ -2549,6 +2574,32 @@ func crear_cielo_detallado():
 			var escala = randf_range(3.0, 5.5)
 			esfera(nube, Vector3(randf_range(-5, 5), randf_range(-0.5, 1.2), randf_range(-2, 2)), Vector3(escala, escala * 0.42, escala * 0.68), tono)
 		nubes.append(nube)
+
+
+
+func actualizar_cuerpos_celestes_v153() -> void:
+	var centro_cielo_v153 = jugador.global_position if is_instance_valid(jugador) else Vector3.ZERO
+	var mitad_ciclo_v153 = maxf(1.0, duracion * 0.5)
+	var progreso_dia_v153 = clampf(tiempo / mitad_ciclo_v153, 0.0, 1.0)
+	var progreso_noche_v153 = clampf((tiempo - mitad_ciclo_v153) / mitad_ciclo_v153, 0.0, 1.0)
+	var angulo_dia_v153 = lerpf(-PI * 0.5, PI * 0.5, progreso_dia_v153)
+	var angulo_noche_v153 = lerpf(-PI * 0.5, PI * 0.5, progreso_noche_v153)
+
+	if is_instance_valid(sol_visual):
+		var altura_sol_v153 = 58.0 + sin(angulo_dia_v153) * 92.0
+		sol_visual.global_position = centro_cielo_v153 + Vector3(sin(angulo_dia_v153) * 190.0, altura_sol_v153, -210.0)
+		sol_visual.visible = not noche
+		sol_visual.rotation.z = sin(angulo_dia_v153) * 0.10
+
+	if is_instance_valid(luna_visual_v153):
+		var altura_luna_v153 = 58.0 + sin(angulo_noche_v153) * 92.0
+		luna_visual_v153.global_position = centro_cielo_v153 + Vector3(sin(angulo_noche_v153) * 190.0, altura_luna_v153, -210.0)
+		luna_visual_v153.visible = noche
+		luna_visual_v153.rotation.y += 0.0008
+
+	if is_instance_valid(luz):
+		var angulo_luz_v153 = angulo_noche_v153 if noche else angulo_dia_v153
+		luz.rotation_degrees = Vector3(-38.0 - sin(angulo_luz_v153) * 18.0, -25.0 + sin(angulo_luz_v153) * 24.0, 0.0)
 
 
 func crear_zona_bioma(pos: Vector3, tam: Vector2, color: Color, nombre: String):
@@ -10783,11 +10834,7 @@ func _physics_process(delta):
 			nube.position.x += delta * 0.32
 			if nube.position.x > 1250.0:
 				nube.position.x = -1250.0
-	if is_instance_valid(sol_visual):
-		for pieza_sol in sol_visual.get_children():
-			if pieza_sol is VisualInstance3D:
-				pieza_sol.visible = not noche
-		sol_visual.rotation.z = sin(tiempo / duracion * TAU) * 0.18
+	actualizar_cuerpos_celestes_v153()
 
 	if tiempo_proteccion_reaparicion > 0.0:
 		tiempo_proteccion_reaparicion = max(0.0, tiempo_proteccion_reaparicion - delta)
@@ -11008,7 +11055,7 @@ func _physics_process(delta):
 
 		tiempo += delta
 		var era_noche = noche
-		noche = tiempo >= duracion * 0.65
+		noche = tiempo >= duracion * 0.5
 
 		if noche and not era_noche:
 			noches += 1
