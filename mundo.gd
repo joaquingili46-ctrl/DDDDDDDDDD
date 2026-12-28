@@ -5931,7 +5931,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		var pieza = poner_modelo_castillo_v128(arquitectura, archivo_muralla, "Muro_Trasero_Fab", Vector3(x, 0, -28), Vector3(10, 10, 2))
 		if pieza == null:
 			arquitectura.queue_free()
-			return
+			return false
 
 	# Laterales: cinco módulos de diez metros y un cierre de cinco metros por lado.
 	for lado in [-1.0, 1.0]:
@@ -5939,18 +5939,18 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 			var pieza_lateral = poner_modelo_castillo_v128(arquitectura, archivo_muralla, "Muro_Lateral_Fab", Vector3(lado * 32.0, 0, z), Vector3(10, 10, 2), PI * 0.5)
 			if pieza_lateral == null:
 				arquitectura.queue_free()
-				return
+				return false
 		var pieza_corta = poner_modelo_castillo_v128(arquitectura, archivo_muralla_corta, "Muro_Lateral_Corto_Fab", Vector3(lado * 32.0, 0, 24.5), Vector3(5, 10, 2), PI * 0.5)
 		if pieza_corta == null:
 			arquitectura.queue_free()
-			return
+			return false
 
 	# Frente: dos tramos a cada lado de la entrada, dejando libre el arco central.
 	for x in [-25.0, -15.0, 15.0, 25.0]:
 		var pieza_frontal = poner_modelo_castillo_v128(arquitectura, archivo_muralla, "Muro_Frontal_Fab", Vector3(x, 0, 28), Vector3(10, 10, 2))
 		if pieza_frontal == null:
 			arquitectura.queue_free()
-			return
+			return false
 
 	# Cuatro torres redondas auténticas en las esquinas.
 	for x in [-30.0, 30.0]:
@@ -5958,7 +5958,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 			var torre_fab = poner_modelo_castillo_v128(arquitectura, archivo_torre, "Torre_Redonda_Fab", Vector3(x, 0, z), Vector3(8, 18, 8))
 			if torre_fab == null:
 				arquitectura.queue_free()
-				return
+				return false
 
 	# Calzada exterior que conecta el camino con el arco.
 	var calzada = poner_modelo_castillo_v128(arquitectura, carpeta + "SM_F16_Gate_Causeway_Stone.glb", "Calzada_Entrada_Fab", Vector3(0, 0, 37), Vector3(10, 1.5, 12))
