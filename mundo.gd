@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 143.0  ·  FORTALEZA RECONSTRUIDA"
+			version.text = "VERSIÓN 144.0  ·  ENTRADA Y GUARDIÁN CORREGIDOS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -1114,14 +1114,7 @@ func _crear_estructura_guardada_v139(nombre: String, pos: Vector3, giro: Vector3
 			caja(pieza, Vector3(3, 0.15, 3), Vector3(0, 0.1, 0), Color("#94603b"), true)
 		"Fogata":
 			pieza.set_meta("fogata", true)
-			caja(pieza, Vector3(0.8, 0.2, 0.8), Vector3(0, 0.1, 0), Color("#63594e"), true)
-			esfera(pieza, Vector3(0, 0.4, 0), Vector3(0.45, 0.7, 0.45), Color("#ff8822"))
-			var fuego = OmniLight3D.new()
-			fuego.light_color = Color("#ff9a42")
-			fuego.light_energy = 2
-			fuego.omni_range = 6
-			fuego.position.y = 0.8
-			pieza.add_child(fuego)
+			_crear_visual_fogata_glb_v144(pieza, 2.0, 6.0)
 			registrar_peligro_fuego(pieza, 2.1, 10.0)
 		"Escalera de madera":
 			crear_escalera_colocable_v103(pieza, false)
@@ -2926,8 +2919,9 @@ func crear_ruina_antigua(pos: Vector3, indice: int):
 	cofre_ruina.set_meta("abierto", false)
 	cofre_ruina.set_meta("botin", {"Esencia arcana": 2 + indice, "Hierbas medicinales": 2, "Hierro": 3 + indice})
 	ruina.add_child(cofre_ruina)
-	caja(cofre_ruina, Vector3(1.2, 0.7, 0.9), Vector3(0, 0.4, 0), Color("#80542f"), true)
-	caja(cofre_ruina, Vector3(1.28, 0.15, 0.96), Vector3(0, 0.83, 0), Color("#b88948"))
+	if not _crear_visual_cofre_glb_v144(cofre_ruina):
+		caja(cofre_ruina, Vector3(1.2, 0.7, 0.9), Vector3(0, 0.4, 0), Color("#80542f"), true)
+		caja(cofre_ruina, Vector3(1.28, 0.15, 0.96), Vector3(0, 0.83, 0), Color("#b88948"))
 	var cartel = Label3D.new()
 	cartel.text = "RUINAS ANTIGUAS"
 	cartel.position = Vector3(0, 9.5, 0)
@@ -4609,8 +4603,9 @@ func crear_naufragio(pos: Vector3, giro: float, indice: int):
 		botin["Cristal dracónico"] = 1
 	cofre_marino.set_meta("botin", botin)
 	naufragio.add_child(cofre_marino)
-	caja(cofre_marino, Vector3(1.25, 0.75, 0.95), Vector3(0, 0.38, 0), Color("#80542f"), true)
-	caja(cofre_marino, Vector3(1.3, 0.16, 1.0), Vector3(0, 0.84, 0), Color("#b88948"))
+	if not _crear_visual_cofre_glb_v144(cofre_marino):
+		caja(cofre_marino, Vector3(1.25, 0.75, 0.95), Vector3(0, 0.38, 0), Color("#80542f"), true)
+		caja(cofre_marino, Vector3(1.3, 0.16, 1.0), Vector3(0, 0.84, 0), Color("#b88948"))
 	var cartel = Label3D.new()
 	cartel.text = "NAUFRAGIO"
 	cartel.font_size = 26
@@ -5370,23 +5365,23 @@ func crear_cofre_mina(pos: Vector3, botin: Dictionary):
 	cofre.set_meta("abierto", false)
 	cofre.set_meta("botin", botin)
 	add_child(cofre)
-	caja(cofre, Vector3(1.25, 0.72, 0.92), Vector3(0, 0.38, 0), Color("#60412f"), true)
-	var tapa = Node3D.new()
-	tapa.position = Vector3(0, 0.76, -0.42)
-	cofre.add_child(tapa)
-	cofre.set_meta("tapa_cofre", tapa.get_instance_id())
-	caja(tapa, Vector3(1.30, 0.16, 0.98), Vector3(0, 0.02, 0.42), Color("#a77a43"))
-	for x_local in [-0.43, 0.43]:
-		caja(cofre, Vector3(0.09, 0.72, 0.08), Vector3(x_local, 0.38, -0.46), Color("#d2a94e"))
-	# V50: tapa arqueada y herrajes visibles.
-	for i in range(5):
-		var z = -0.30 + float(i) * 0.18
-		var y = 0.12 + 0.12 * sin(float(i) * PI / 4.0)
-		caja(tapa, Vector3(1.22, 0.12, 0.20), Vector3(0, y, 0.42 + z), Color("#875537"))
-		for x in [-0.43, 0.43]:
-			caja(tapa, Vector3(0.10, 0.14, 0.20), Vector3(x, y + 0.035, 0.42 + z), Color("#cba354"))
-	caja(cofre, Vector3(0.24, 0.28, 0.10), Vector3(0, 0.60, -0.49), Color("#d6af58"))
-	caja(cofre, Vector3(0.07, 0.10, 0.02), Vector3(0, 0.58, -0.55), Color("#44362c"))
+	if not _crear_visual_cofre_glb_v144(cofre):
+		caja(cofre, Vector3(1.25, 0.72, 0.92), Vector3(0, 0.38, 0), Color("#60412f"), true)
+		var tapa = Node3D.new()
+		tapa.position = Vector3(0, 0.76, -0.42)
+		cofre.add_child(tapa)
+		cofre.set_meta("tapa_cofre", tapa.get_instance_id())
+		caja(tapa, Vector3(1.30, 0.16, 0.98), Vector3(0, 0.02, 0.42), Color("#a77a43"))
+		for x_local in [-0.43, 0.43]:
+			caja(cofre, Vector3(0.09, 0.72, 0.08), Vector3(x_local, 0.38, -0.46), Color("#d2a94e"))
+		for i in range(5):
+			var z = -0.30 + float(i) * 0.18
+			var y = 0.12 + 0.12 * sin(float(i) * PI / 4.0)
+			caja(tapa, Vector3(1.22, 0.12, 0.20), Vector3(0, y, 0.42 + z), Color("#875537"))
+			for x in [-0.43, 0.43]:
+				caja(tapa, Vector3(0.10, 0.14, 0.20), Vector3(x, y + 0.035, 0.42 + z), Color("#cba354"))
+		caja(cofre, Vector3(0.24, 0.28, 0.10), Vector3(0, 0.60, -0.49), Color("#d6af58"))
+		caja(cofre, Vector3(0.07, 0.10, 0.02), Vector3(0, 0.58, -0.55), Color("#44362c"))
 	var cartel = Label3D.new()
 	cartel.text = "TESORO OCULTO"
 	cartel.position = Vector3(0, 1.45, 0)
@@ -5617,19 +5612,19 @@ func crear_cabana(pos: Vector3, giro: float, indice: int):
 		botin["Cuero"] = 1
 	cofre.set_meta("botin", botin)
 	cabana.add_child(cofre)
-	caja(cofre, Vector3(1.0, 0.65, 0.75), Vector3(0, 0.38, 0), Color("#80542f"), true)
-	var tapa = Node3D.new()
-	tapa.position = Vector3(0, 0.72, -0.34)
-	cofre.add_child(tapa)	
-	cofre.set_meta("tapa_cofre", tapa.get_instance_id())
-	caja(tapa, Vector3(1.04, 0.16, 0.79), Vector3(0, 0.04, 0.34), Color("#a8753d"))
-	for x in [-0.32, 0.32]:
-		caja(cofre, Vector3(0.08, 0.68, 0.08), Vector3(x, 0.38, -0.39), Color("#c69a55"))
-	# Cerradura frontal y remaches visibles.
-	caja(cofre, Vector3(0.18, 0.22, 0.045), Vector3(0, 0.58, -0.405), Color("#d5b36c"))
-	caja(cofre, Vector3(0.07, 0.09, 0.025), Vector3(0, 0.56, -0.435), Color("#39342f"))
-	for x_remache in [-0.40, 0.40]:
-		esfera(cofre, Vector3(x_remache, 0.72, -0.405), Vector3(0.035, 0.035, 0.025), Color("#e0bd72"))
+	if not _crear_visual_cofre_glb_v144(cofre):
+		caja(cofre, Vector3(1.0, 0.65, 0.75), Vector3(0, 0.38, 0), Color("#80542f"), true)
+		var tapa = Node3D.new()
+		tapa.position = Vector3(0, 0.72, -0.34)
+		cofre.add_child(tapa)
+		cofre.set_meta("tapa_cofre", tapa.get_instance_id())
+		caja(tapa, Vector3(1.04, 0.16, 0.79), Vector3(0, 0.04, 0.34), Color("#a8753d"))
+		for x in [-0.32, 0.32]:
+			caja(cofre, Vector3(0.08, 0.68, 0.08), Vector3(x, 0.38, -0.39), Color("#c69a55"))
+		caja(cofre, Vector3(0.18, 0.22, 0.045), Vector3(0, 0.58, -0.405), Color("#d5b36c"))
+		caja(cofre, Vector3(0.07, 0.09, 0.025), Vector3(0, 0.56, -0.435), Color("#39342f"))
+		for x_remache in [-0.40, 0.40]:
+			esfera(cofre, Vector3(x_remache, 0.72, -0.405), Vector3(0.035, 0.035, 0.025), Color("#e0bd72"))
 	var cartel = Label3D.new()
 	cartel.text = "REFUGIO" if indice == 0 else "CABAÑA"
 	cartel.position = Vector3(0, 2.15, 3.18)
@@ -6094,6 +6089,169 @@ func _crear_torre_piedra_v143(padre: Node3D, x: float, z: float, piedra: Color, 
 	_crear_colision_torre_castillo_v141(padre, Vector3(x, 0, z), 2.85, 13.4)
 
 
+
+func _poner_glb_visual_v144(padre: Node3D, ruta: String, nombre: String, posicion: Vector3, tamano_objetivo: Vector3, giro_y: float = 0.0) -> Node3D:
+	if not ResourceLoader.exists(ruta):
+		return null
+	var recurso = ResourceLoader.load(ruta) as PackedScene
+	if recurso == null:
+		push_warning("V144: no se pudo cargar el GLB: " + ruta)
+		return null
+	var instancia = recurso.instantiate()
+	if not (instancia is Node3D):
+		instancia.free()
+		return null
+
+	var pivote = Node3D.new()
+	pivote.name = nombre
+	pivote.position = posicion
+	pivote.rotation.y = giro_y
+	padre.add_child(pivote)
+	pivote.add_child(instancia)
+	pivote.force_update_transform()
+	instancia.force_update_transform()
+
+	var mallas: Array[MeshInstance3D] = []
+	if instancia is MeshInstance3D:
+		mallas.append(instancia as MeshInstance3D)
+	for nodo in instancia.find_children("*", "MeshInstance3D", true, false):
+		var malla = nodo as MeshInstance3D
+		if malla != null and not mallas.has(malla):
+			mallas.append(malla)
+
+	var limites = AABB()
+	var primera = true
+	for malla in mallas:
+		if malla.mesh == null:
+			continue
+		malla.force_update_transform()
+		var caja_local: AABB = pivote.global_transform.affine_inverse() * malla.global_transform * malla.get_aabb()
+		if primera:
+			limites = caja_local
+			primera = false
+		else:
+			limites = limites.merge(caja_local)
+	if primera or limites.size.x < 0.001 or limites.size.y < 0.001 or limites.size.z < 0.001:
+		pivote.queue_free()
+		push_warning("V144: el GLB no contiene una malla válida: " + ruta)
+		return null
+
+	var factor = minf(tamano_objetivo.x / limites.size.x, minf(tamano_objetivo.y / limites.size.y, tamano_objetivo.z / limites.size.z))
+	pivote.scale = Vector3.ONE * factor
+	var ajuste = Vector3(-limites.get_center().x * factor, -limites.position.y * factor, -limites.get_center().z * factor)
+	pivote.position += Basis(Vector3.UP, giro_y) * ajuste
+	for malla in mallas:
+		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return pivote
+
+
+func _crear_visual_cofre_glb_v144(padre: StaticBody3D) -> bool:
+	var visual = _poner_glb_visual_v144(
+		padre,
+		"res://assets/models/props/treasure-chest.glb",
+		"Modelo_Cofre_GLb_V144",
+		Vector3.ZERO,
+		Vector3(1.30, 0.90, 1.05),
+		0.0
+	)
+	if visual == null:
+		return false
+	var colision = CollisionShape3D.new()
+	var caja_colision = BoxShape3D.new()
+	caja_colision.size = Vector3(1.16, 0.82, 0.86)
+	colision.shape = caja_colision
+	colision.position.y = 0.41
+	padre.add_child(colision)
+	padre.set_meta("tapa_cofre", 0)
+	return true
+
+
+func _crear_visual_fogata_glb_v144(padre: StaticBody3D, energia: float = 2.0, alcance: float = 6.0) -> void:
+	var visual = _poner_glb_visual_v144(
+		padre,
+		"res://assets/models/props/campfire.glb",
+		"Modelo_Fogata_GLb_V144",
+		Vector3.ZERO,
+		Vector3(1.42, 1.0, 1.42),
+		0.0
+	)
+	if visual == null:
+		caja(padre, Vector3(0.9, 0.2, 0.9), Vector3(0, 0.1, 0), Color("#63594e"), true)
+		esfera(padre, Vector3(0, 0.42, 0), Vector3(0.42, 0.65, 0.42), Color("#ff8822"))
+	else:
+		var colision = CollisionShape3D.new()
+		var forma = BoxShape3D.new()
+		forma.size = Vector3(1.05, 0.22, 1.05)
+		colision.shape = forma
+		colision.position.y = 0.11
+		padre.add_child(colision)
+
+	var fuego = OmniLight3D.new()
+	fuego.light_color = Color("#ff9a42")
+	fuego.light_energy = energia
+	fuego.omni_range = alcance
+	fuego.position.y = 0.72
+	padre.add_child(fuego)
+
+
+func _crear_puerta_procedural_v144(padre: Node3D, nombre: String, posicion: Vector3, desplazamiento_centro: float, angulo_abierto: float, grupo: String, indice: int) -> AnimatableBody3D:
+	var puerta = AnimatableBody3D.new()
+	puerta.sync_to_physics = true
+	puerta.name = nombre
+	puerta.position = posicion
+	puerta.collision_layer = 1
+	puerta.collision_mask = 1
+	puerta.set_meta("puerta", true)
+	puerta.set_meta("abierta", false)
+	puerta.set_meta("rotacion_cerrada_v141", 0.0)
+	puerta.set_meta("rotacion_abierta_v141", angulo_abierto)
+	puerta.set_meta("grupo_puerta_v141", grupo)
+	puerta.set_meta("indice_castillo_v142", indice)
+	puerta.add_to_group(grupo)
+	padre.add_child(puerta)
+
+	var madera = Color("#563724")
+	var hierro = Color("#b18a4e")
+	caja(puerta, Vector3(2.15, 4.2, 0.28), Vector3(desplazamiento_centro, 2.1, 0), madera)
+	for i in range(6):
+		var x = desplazamiento_centro - 0.88 + float(i) * 0.35
+		caja(puerta, Vector3(0.07, 4.05, 0.32), Vector3(x, 2.1, -0.015), hierro.darkened(0.30))
+	for y in [0.25, 1.35, 2.85, 3.95]:
+		caja(puerta, Vector3(2.22, 0.12, 0.35), Vector3(desplazamiento_centro, y, -0.02), hierro)
+	var colision = CollisionShape3D.new()
+	var forma = BoxShape3D.new()
+	forma.size = Vector3(2.2, 4.2, 0.34)
+	colision.shape = forma
+	colision.position = Vector3(desplazamiento_centro, 2.1, 0)
+	puerta.add_child(colision)
+	return puerta
+
+
+func _crear_rastrillo_procedural_v144(padre: Node3D, posicion: Vector3) -> AnimatableBody3D:
+	var porton = AnimatableBody3D.new()
+	porton.sync_to_physics = true
+	porton.name = "Rastrillo_Entrada_V144"
+	porton.position = posicion
+	porton.collision_layer = 1
+	porton.collision_mask = 1
+	porton.set_meta("puerta_porton_v141", true)
+	porton.set_meta("abierta", false)
+	porton.set_meta("posicion_cerrada_v141", posicion)
+	porton.set_meta("posicion_abierta_v141", posicion + Vector3(0, 4.8, 0))
+	padre.add_child(porton)
+	for x in range(-5, 6):
+		caja(porton, Vector3(0.12, 4.0, 0.12), Vector3(float(x) * 0.72, 2.0, 0), Color("#514b43"))
+	for y in [0.35, 1.9, 3.65]:
+		caja(porton, Vector3(7.5, 0.15, 0.16), Vector3(0, y, 0), Color("#806542"))
+	var colision = CollisionShape3D.new()
+	var forma = BoxShape3D.new()
+	forma.size = Vector3(7.5, 4.2, 0.24)
+	colision.shape = forma
+	colision.position.y = 2.1
+	porton.add_child(colision)
+	return porton
+
+
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int) -> bool:
 	var carpeta = "res://assets/models/castillo_fab/"
 	var archivo_piso = carpeta + "SM_F16_Ground_Cobbles_4m.glb"
@@ -6101,13 +6259,6 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	var archivo_puerta_der = carpeta + "SM_F16_Gate_Leaf_Oak_Right.glb"
 	var archivo_rastrillo = carpeta + "SM_F16_Portcullis_Oak_Iron.glb"
 	var archivo_trono = "res://assets/models/trono/oak-throne.glb"
-
-	# Solo exigimos los adoquines y las puertas que ya funcionan.
-	for archivo in [archivo_piso, archivo_puerta_izq, archivo_puerta_der, archivo_rastrillo]:
-		var ruta_comprobada = buscar_modelo_castillo_v128(archivo)
-		if ruta_comprobada.is_empty() or not ResourceLoader.exists(ruta_comprobada):
-			push_warning("V143: falta un modelo necesario; se conserva la fortaleza anterior: " + archivo)
-			return false
 
 	var arquitectura = Node3D.new()
 	arquitectura.name = "Arquitectura_Limpia_V143"
@@ -6117,94 +6268,94 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	var piedra_clara = Color("#a4a6a5") if indice != 3 else Color("#b8a184")
 	var piedra_sombra = Color("#505963") if indice != 3 else Color("#665440")
 
-	# Patio rectangular continuo de 32 x 24 metros.
-	for fila in range(6):
-		for columna in range(8):
-			var x_piso = -14.0 + float(columna) * 4.0
-			var z_piso = -10.0 + float(fila) * 4.0
-			var baldosa = _poner_modelo_castillo_real_v141(arquitectura, archivo_piso, "Adoquin_V143", Vector3(x_piso, 0, z_piso))
-			if baldosa == null:
-				arquitectura.queue_free()
-				return false
-	_crear_colision_caja_castillo_v141(arquitectura, "Colision_Patio_V143", Vector3(36.0, 0.4, 26.0), Vector3(0, -0.2, 0))
+	# Patio 36 x 26 m. El GLB de adoquines es opcional; nunca bloquea la creación del portal.
+	var ruta_piso_v144 = buscar_modelo_castillo_v128(archivo_piso)
+	var piso_glb_v144 = not ruta_piso_v144.is_empty() and ResourceLoader.exists(ruta_piso_v144)
+	if piso_glb_v144:
+		for fila in range(6):
+			for columna in range(8):
+				var x_piso = -14.0 + float(columna) * 4.0
+				var z_piso = -10.0 + float(fila) * 4.0
+				var baldosa = _poner_modelo_castillo_real_v141(arquitectura, ruta_piso_v144, "Adoquin_V144", Vector3(x_piso, 0, z_piso))
+				if baldosa == null:
+					caja(arquitectura, Vector3(4.0, 0.18, 4.0), Vector3(x_piso, -0.08, z_piso), piedra_sombra)
+	else:
+		caja(arquitectura, Vector3(36.0, 0.24, 26.0), Vector3(0, -0.12, 0), piedra_sombra)
+	_crear_colision_caja_castillo_v141(arquitectura, "Colision_Patio_V144", Vector3(36.0, 0.4, 26.0), Vector3(0, -0.2, 0))
 
-	# Cuatro murallas conectadas; el frente se divide para dejar libre el portón central.
-	_crear_tramo_muralla_v143(arquitectura, "Trasera_V143", Vector3(36.0, 9.4, 1.8), Vector3(0, 4.7, -12.8), piedra, piedra_clara)
-	_crear_tramo_muralla_v143(arquitectura, "Lateral_Izquierda_V143", Vector3(1.8, 9.4, 26.0), Vector3(-18.0, 4.7, 0), piedra, piedra_clara)
-	_crear_tramo_muralla_v143(arquitectura, "Lateral_Derecha_V143", Vector3(1.8, 9.4, 26.0), Vector3(18.0, 4.7, 0), piedra, piedra_clara)
-	_crear_tramo_muralla_v143(arquitectura, "Frontal_Izquierda_V143", Vector3(13.4, 9.4, 1.8), Vector3(-11.3, 4.7, 12.8), piedra, piedra_clara)
-	_crear_tramo_muralla_v143(arquitectura, "Frontal_Derecha_V143", Vector3(13.4, 9.4, 1.8), Vector3(11.3, 4.7, 12.8), piedra, piedra_clara)
+	# Tres lados cerrados y dos tramos frontales cortos. El hueco central queda de 16 metros.
+	_crear_tramo_muralla_v143(arquitectura, "Trasera_V144", Vector3(36.0, 9.4, 1.8), Vector3(0, 4.7, -12.8), piedra, piedra_clara)
+	_crear_tramo_muralla_v143(arquitectura, "Lateral_Izquierda_V144", Vector3(1.8, 9.4, 26.0), Vector3(-18.0, 4.7, 0), piedra, piedra_clara)
+	_crear_tramo_muralla_v143(arquitectura, "Lateral_Derecha_V144", Vector3(1.8, 9.4, 26.0), Vector3(18.0, 4.7, 0), piedra, piedra_clara)
+	_crear_tramo_muralla_v143(arquitectura, "Frontal_Izquierda_V144", Vector3(10.0, 9.4, 1.8), Vector3(-13.0, 4.7, 12.8), piedra, piedra_clara)
+	_crear_tramo_muralla_v143(arquitectura, "Frontal_Derecha_V144", Vector3(10.0, 9.4, 1.8), Vector3(13.0, 4.7, 12.8), piedra, piedra_clara)
 
-	# Torreones redondos en las cuatro esquinas, conectados con las murallas.
+	# Torreones de esquina: no hay torres ni paredes GLB delante del paso.
 	for x in [-17.0, 17.0]:
 		for z in [-12.8, 12.8]:
 			_crear_torre_piedra_v143(arquitectura, x, z, piedra_sombra, piedra_clara)
 
-	# Portal central: dos pilares y dovelas curvas. No hay pared detrás del arco.
+	# Portal abierto: dos pilares laterales y dovelas por encima de la cabeza.
 	for lado in [-1.0, 1.0]:
-		var x_pilar = lado * 4.35
-		caja(arquitectura, Vector3(1.65, 10.5, 2.5), Vector3(x_pilar, 5.25, 12.8), piedra_clara)
-		_crear_colision_caja_castillo_v141(arquitectura, "Colision_Pilar_Portal_V143", Vector3(1.65, 10.5, 2.5), Vector3(x_pilar, 5.25, 12.8))
-		caja(arquitectura, Vector3(2.05, 0.65, 2.75), Vector3(x_pilar, 1.0, 12.8), piedra_sombra)
+		var x_pilar = lado * 7.8
+		caja(arquitectura, Vector3(1.8, 9.8, 2.5), Vector3(x_pilar, 4.9, 12.8), piedra_clara)
+		_crear_colision_caja_castillo_v141(arquitectura, "Colision_Pilar_Portal_V144", Vector3(1.8, 9.8, 2.5), Vector3(x_pilar, 4.9, 12.8))
+		caja(arquitectura, Vector3(2.05, 0.65, 2.75), Vector3(x_pilar, 0.42, 12.8), piedra_sombra)
 
-	for i in range(11):
-		var angulo_arco = PI * float(i) / 10.0
-		var posicion_arco = Vector3(4.35 * cos(angulo_arco), 5.25 + 4.35 * sin(angulo_arco), 12.8)
-		var dovela = caja(arquitectura, Vector3(1.28, 1.05, 2.5), posicion_arco, piedra_clara if i % 2 == 0 else piedra)
+	for i in range(17):
+		var angulo_arco = PI * float(i) / 16.0
+		var posicion_arco = Vector3(7.8 * cos(angulo_arco), 4.9 + 7.8 * sin(angulo_arco), 12.8)
+		var dovela = caja(arquitectura, Vector3(1.45, 0.95, 2.5), posicion_arco, piedra_clara if i % 2 == 0 else piedra)
 		dovela.rotation.z = angulo_arco + PI * 0.5
 
-	# Coronamiento alto del portal, sin invadir el hueco de paso.
-	caja(arquitectura, Vector3(11.2, 1.0, 2.5), Vector3(0, 11.0, 12.8), piedra_sombra)
-	caja(arquitectura, Vector3(10.2, 0.35, 2.7), Vector3(0, 11.68, 12.8), piedra_clara)
-	for x_almena in [-4.2, -2.1, 0.0, 2.1, 4.2]:
-		caja(arquitectura, Vector3(1.15, 0.9, 1.25), Vector3(x_almena, 12.28, 12.8), piedra_clara)
-
-	# Puertas dobles de roble y rastrillo elevable: se conservan los modelos originales.
-	var grupo_puertas_castillo_v143 = "puertas_castillo_principal_v142_%d" % indice
-	var puerta_izquierda = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_izq, "Puerta_Castillo_Izquierda", Vector3(-2.1, 0, 12.8), 2.2, 4.0, Vector3(1.05, 2.0, 0), -1.28, grupo_puertas_castillo_v143, indice)
-	var puerta_derecha = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_der, "Puerta_Castillo_Derecha", Vector3(2.1, 0, 12.8), 2.2, 4.0, Vector3(-1.05, 2.0, 0), 1.28, grupo_puertas_castillo_v143, indice)
+	# Sin dintel ni bloque vertical en el centro del hueco de entrada.
+	var grupo_puertas_castillo_v144 = "puertas_castillo_principal_v142_%d" % indice
+	var puerta_izquierda = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_izq, "Puerta_Castillo_Izquierda", Vector3(-2.1, 0, 12.8), 2.2, 4.0, Vector3(1.05, 2.0, 0), -1.28, grupo_puertas_castillo_v144, indice)
+	if puerta_izquierda == null:
+		puerta_izquierda = _crear_puerta_procedural_v144(arquitectura, "Puerta_Castillo_Izquierda_Procedural", Vector3(-2.1, 0, 12.8), 1.05, -1.28, grupo_puertas_castillo_v144, indice)
+	var puerta_derecha = _crear_puerta_glb_castillo_v141(arquitectura, archivo_puerta_der, "Puerta_Castillo_Derecha", Vector3(2.1, 0, 12.8), 2.2, 4.0, Vector3(-1.05, 2.0, 0), 1.28, grupo_puertas_castillo_v144, indice)
+	if puerta_derecha == null:
+		puerta_derecha = _crear_puerta_procedural_v144(arquitectura, "Puerta_Castillo_Derecha_Procedural", Vector3(2.1, 0, 12.8), -1.05, 1.28, grupo_puertas_castillo_v144, indice)
 	var rastrillo = _crear_porton_vertical_castillo_v141(arquitectura, archivo_rastrillo, Vector3(0, 0, 13.0))
-	if puerta_izquierda == null or puerta_derecha == null or rastrillo == null:
-		arquitectura.queue_free()
-		return false
+	if rastrillo == null:
+		rastrillo = _crear_rastrillo_procedural_v144(arquitectura, Vector3(0, 0, 13.0))
 
-	# Trono al fondo del patio, mirando hacia el portón. Materiales y tapizado propios.
-	var ruta_trono_v143 = buscar_modelo_castillo_v128(archivo_trono)
-	var trono_jefe_v143: Node3D = null
-	if not ruta_trono_v143.is_empty() and ResourceLoader.exists(ruta_trono_v143):
-		trono_jefe_v143 = _poner_modelo_castillo_real_v141(arquitectura, ruta_trono_v143, "Trono_Jefe_V143", Vector3(0, 0, -7.1), 0.0)
-	if trono_jefe_v143 != null:
+	# Trono alineado hacia la entrada principal.
+	var ruta_trono_v144 = buscar_modelo_castillo_v128(archivo_trono)
+	var trono_jefe_v144: Node3D = null
+	if not ruta_trono_v144.is_empty() and ResourceLoader.exists(ruta_trono_v144):
+		trono_jefe_v144 = _poner_modelo_castillo_real_v141(arquitectura, ruta_trono_v144, "Trono_Jefe_V144", Vector3(0, 0, -7.1), PI)
+	if trono_jefe_v144 != null:
 		var madera_trono = StandardMaterial3D.new()
 		madera_trono.albedo_color = Color("#563724")
 		madera_trono.roughness = 0.78
-		madera_trono.metallic = 0.0
-		if trono_jefe_v143 is MeshInstance3D:
-			(trono_jefe_v143 as MeshInstance3D).material_override = madera_trono
-		for nodo_malla_trono in trono_jefe_v143.find_children("*", "MeshInstance3D", true, false):
+		for nodo_malla_trono in trono_jefe_v144.find_children("*", "MeshInstance3D", true, false):
 			var malla_trono = nodo_malla_trono as MeshInstance3D
 			if malla_trono != null:
 				malla_trono.material_override = madera_trono
 				malla_trono.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		# Cojines de terciopelo rojo, filetes dorados y remate de la corona.
-		caja(trono_jefe_v143, Vector3(1.12, 0.16, 0.88), Vector3(0, 0.78, 0.02), Color("#762b38"))
-		caja(trono_jefe_v143, Vector3(0.82, 0.9, 0.14), Vector3(0, 1.38, -0.34), Color("#762b38"))
+		# Tapizado rojo y detalles dorados.
+		caja(trono_jefe_v144, Vector3(1.12, 0.16, 0.88), Vector3(0, 0.78, 0.02), Color("#762b38"))
+		caja(trono_jefe_v144, Vector3(0.82, 0.9, 0.14), Vector3(0, 1.38, -0.34), Color("#762b38"))
 		for lado in [-1.0, 1.0]:
-			caja(trono_jefe_v143, Vector3(0.12, 0.12, 0.82), Vector3(lado * 0.55, 1.08, 0.02), Color("#c49b4d"))
-		caja(trono_jefe_v143, Vector3(0.9, 0.08, 0.1), Vector3(0, 1.92, -0.4), Color("#d4ad62"))
-		esfera(trono_jefe_v143, Vector3(0, 2.04, -0.4), Vector3(0.18, 0.2, 0.16), Color("#e0bb70"))
-
-		castillo.set_meta("trono_instalado_v142", true)
-		castillo.set_meta("trono_jefe_id_v142", trono_jefe_v143.get_instance_id())
+			caja(trono_jefe_v144, Vector3(0.12, 0.12, 0.82), Vector3(lado * 0.55, 1.08, 0.02), Color("#c49b4d"))
+		caja(trono_jefe_v144, Vector3(0.9, 0.08, 0.1), Vector3(0, 1.92, -0.4), Color("#d4ad62"))
+		esfera(trono_jefe_v144, Vector3(0, 2.04, -0.4), Vector3(0.18, 0.2, 0.16), Color("#e0bb70"))
 	else:
-		castillo.set_meta("trono_instalado_v142", false)
-		push_warning("V143: falta res://assets/models/trono/oak-throne.glb; se verá el guardián sin asiento.")
+		# Respaldo visible si el archivo del trono no está disponible.
+		caja(arquitectura, Vector3(1.9, 0.45, 1.35), Vector3(0, 0.48, -7.1), Color("#563724"))
+		caja(arquitectura, Vector3(1.9, 2.2, 0.32), Vector3(0, 1.72, -7.68), Color("#563724"))
+		caja(arquitectura, Vector3(1.55, 0.18, 1.08), Vector3(0, 0.82, -7.1), Color("#762b38"))
+		for lado in [-1.0, 1.0]:
+			caja(arquitectura, Vector3(0.22, 1.45, 1.05), Vector3(lado * 0.92, 1.18, -7.1), Color("#c49b4d"))
+	castillo.set_meta("trono_instalado_v142", true)
+	castillo.set_meta("trono_jefe_id_v142", trono_jefe_v144.get_instance_id() if trono_jefe_v144 != null else 0)
 
-	var ruta_calzada_v143 = buscar_modelo_castillo_v128(carpeta + "SM_F16_Gate_Causeway_Stone.glb")
-	if not ruta_calzada_v143.is_empty() and ResourceLoader.exists(ruta_calzada_v143):
-		_poner_modelo_castillo_real_v141(arquitectura, ruta_calzada_v143, "Calzada_Entrada_V143", Vector3(0, 0, 16.0))
+	var ruta_calzada_v144 = buscar_modelo_castillo_v128(carpeta + "SM_F16_Gate_Causeway_Stone.glb")
+	if not ruta_calzada_v144.is_empty() and ResourceLoader.exists(ruta_calzada_v144):
+		_poner_modelo_castillo_real_v141(arquitectura, ruta_calzada_v144, "Calzada_Entrada_V144", Vector3(0, 0, 16.0))
 
-	# Retirar por completo la fortaleza vieja para que no queden paredes invisibles ni solapadas.
+	# Retirar arquitectura anterior tanto en caso de éxito como si faltan modelos opcionales.
 	var muro_anterior = castillo.get_node_or_null("Murallas") as StaticBody3D
 	if muro_anterior != null:
 		desactivar_colisiones_castillo_procedural_v133(muro_anterior)
@@ -6217,7 +6368,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		suelo_anterior.queue_free()
 	desactivar_visual_directo_castillo_v133(castillo)
 
-	print("ECLIPSE V143: murallas conectadas | entrada arqueada despejada | puertas conservadas | trono de roble y terciopelo")
+	print("ECLIPSE V144: entrada de 16 m despejada | murallas limpias | puertas conservadas | trono listo")
 	return true
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
@@ -6361,12 +6512,13 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 		botin_castillo["Cristal lunar"] = 1
 	cofre_castillo.set_meta("botin", botin_castillo)
 	castillo.add_child(cofre_castillo)
-	caja(cofre_castillo, Vector3(1.8, 1.0, 1.25), Vector3(0, 0.55, 0), Color("#80542f"), true)
-	caja(cofre_castillo, Vector3(1.9, 0.2, 1.35), Vector3(0, 1.15, 0), Color("#b88948"))
-	for lado in [-1.0, 1.0]:
-		caja(cofre_castillo, Vector3(0.13, 1.08, 1.34), Vector3(lado * 0.57, 0.63, 0), Color("#d0a450"))
-	caja(cofre_castillo, Vector3(0.24, 0.34, 0.10), Vector3(0, 0.83, -0.67), Color("#e2bd70"))
-	caja(cofre_castillo, Vector3(0.075, 0.12, 0.035), Vector3(0, 0.81, -0.73), Color("#3d3730"))
+	if not _crear_visual_cofre_glb_v144(cofre_castillo):
+		caja(cofre_castillo, Vector3(1.8, 1.0, 1.25), Vector3(0, 0.55, 0), Color("#80542f"), true)
+		caja(cofre_castillo, Vector3(1.9, 0.2, 1.35), Vector3(0, 1.15, 0), Color("#b88948"))
+		for lado in [-1.0, 1.0]:
+			caja(cofre_castillo, Vector3(0.13, 1.08, 1.34), Vector3(lado * 0.57, 0.63, 0), Color("#d0a450"))
+		caja(cofre_castillo, Vector3(0.24, 0.34, 0.10), Vector3(0, 0.83, -0.67), Color("#e2bd70"))
+		caja(cofre_castillo, Vector3(0.075, 0.12, 0.035), Vector3(0, 0.81, -0.73), Color("#3d3730"))
 	var cartel_cofre = Label3D.new()
 	cartel_cofre.text = "TESORO"
 	cartel_cofre.position = Vector3(0, 2.0, 0)
@@ -6380,7 +6532,7 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	if not castillo_fab_cargado:
 		agregar_mamposteria_v63(muro, piedra_castillo, ancho, fondo)
 		aplicar_texturas_piedra_castillo_v127(castillo, piedra_castillo, piedra_clara, indice)
-	crear_jefe(castillo.to_global(Vector3(0, 0.0, -5.8)), indice, castillo)
+	crear_jefe(castillo.to_global(Vector3(0, 0.0, -7.1)), indice, castillo)
 
 
 # V126: detalles visuales de la torre central. Son mallas decorativas sin colisión;
@@ -6546,7 +6698,6 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	var jefe = CharacterBody3D.new()
 	jefe.collision_layer = 1
 	jefe.collision_mask = 1
-	jefe.position = pos
 	jefe.rotation.y = PI
 	jefe.set_meta("enemigo", true)
 	jefe.set_meta("jefe", true)
@@ -6555,36 +6706,52 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	jefe.set_meta("vida_max", 190 + indice * 50)
 	jefe.set_meta("recompensa", 120 + indice * 80)
 
+	var arquitectura_jefe_v144: Node3D = null
+	if is_instance_valid(castillo):
+		arquitectura_jefe_v144 = castillo.get_node_or_null("Arquitectura_Limpia_V143") as Node3D
+		if arquitectura_jefe_v144 == null:
+			arquitectura_jefe_v144 = castillo.get_node_or_null("Arquitectura_Fab_V141") as Node3D
+
 	var trono_instalado = is_instance_valid(castillo) and bool(castillo.get_meta("trono_instalado_v142", false))
 	var visual_sentado: Node3D = null
-	var arquitectura_jefe_v142: Node3D = null
-	if trono_instalado:
-		arquitectura_jefe_v142 = castillo.get_node_or_null("Arquitectura_Fab_V141") as Node3D
-	if trono_instalado and is_instance_valid(arquitectura_jefe_v142):
+	if trono_instalado and is_instance_valid(arquitectura_jefe_v144):
 		jefe.set_meta("dormido_castillo_v142", true)
 		jefe.set_meta("posicion_despertar_v142", pos)
 		jefe.visible = false
 		jefe.collision_layer = 0
 		jefe.collision_mask = 0
-		visual_sentado = crear_jefe_sentado_v142(arquitectura_jefe_v142, Vector3(0, 0, -7.1), indice)
+		visual_sentado = crear_jefe_sentado_v142(arquitectura_jefe_v144, Vector3(0, 0, -7.1), indice)
 		jefe.set_meta("sentado_visual_id_v142", visual_sentado.get_instance_id())
 	else:
 		jefe.set_meta("dormido_castillo_v142", false)
 
 	add_child(jefe)
-	esfera(jefe, Vector3(0, 1.05, 0), Vector3(1.0, 2.0, 0.85), Color("#343747"))
-	esfera(jefe, Vector3(0, 2.15, 0), Vector3(0.78, 0.78, 0.72), Color("#55576a"))
-	for x in [-0.22, 0.22]:
-		esfera(jefe, Vector3(x, 2.2, -0.34), Vector3(0.14, 0.14, 0.1), Color("#ffbd55"))
-	esfera(jefe, Vector3(0, 1.55, -0.52), Vector3(0.3, 0.8, 0.12), Color("#8b303d"))
+	jefe.global_position = pos
+
+	# El guardián real aparece al abrir el portón. El modelo es opcional hasta que se copie al proyecto.
+	var demonio_glb_v144 = _poner_glb_visual_v144(
+		jefe,
+		"res://assets/models/enemies/armored-demon-lord.glb",
+		"Modelo_Guardian_GLb_V144",
+		Vector3.ZERO,
+		Vector3(2.8, 3.1, 1.4),
+		0.0
+	)
+	if demonio_glb_v144 == null:
+		esfera(jefe, Vector3(0, 1.05, 0), Vector3(1.0, 2.0, 0.85), Color("#343747"))
+		esfera(jefe, Vector3(0, 2.15, 0), Vector3(0.78, 0.78, 0.72), Color("#55576a"))
+		for x in [-0.22, 0.22]:
+			esfera(jefe, Vector3(x, 2.2, -0.34), Vector3(0.14, 0.14, 0.1), Color("#ffbd55"))
+		esfera(jefe, Vector3(0, 1.55, -0.52), Vector3(0.3, 0.8, 0.12), Color("#8b303d"))
+		detallar_enemigo_v49(jefe, true, false)
+
 	var col = CollisionShape3D.new()
 	var shape = CapsuleShape3D.new()
-	shape.radius = 0.48
-	shape.height = 2.4
+	shape.radius = 0.62 if demonio_glb_v144 != null else 0.48
+	shape.height = 3.0 if demonio_glb_v144 != null else 2.4
 	col.shape = shape
-	col.position.y = 1.2
+	col.position.y = shape.height * 0.5
 	jefe.add_child(col)
-	detallar_enemigo_v49(jefe, true, false)
 	enemigos.append(jefe)
 	return jefe
 
@@ -9134,16 +9301,7 @@ func colocar(nombre: String):
 			crear_puente_colocable_v103(pieza, true)
 		"Fogata":
 			pieza.set_meta("fogata", true)
-			caja(pieza, Vector3(0.8, 0.2, 0.8),
-				Vector3(0, 0.1, 0), Color("#63594e"), true)
-			esfera(pieza, Vector3(0, 0.4, 0),
-				Vector3(0.45, 0.7, 0.45), Color("#ff8822"))
-			var fuego = OmniLight3D.new()
-			fuego.light_color = Color("#ff9a42")
-			fuego.light_energy = 2
-			fuego.omni_range = 6
-			fuego.position.y = 0.8
-			pieza.add_child(fuego)
+			_crear_visual_fogata_glb_v144(pieza, 2.0, 6.0)
 			registrar_peligro_fuego(pieza, 2.1, 10.0)
 
 	inventario[nombre] -= 1
