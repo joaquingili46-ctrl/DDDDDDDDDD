@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 146.3  ·  MAN-AT-ARMS ANIMADO"
+			version.text = "VERSIÓN 147.0  ·  ATAQUE PROPIO DEL GUARDIÁN"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6740,6 +6740,197 @@ func _reproducir_clip_glb_v146(raiz: Node, patron: String, repetir: bool = true)
 	return false
 
 
+func _buscar_esqueleto_guardian_v147(raiz: Node) -> Skeleton3D:
+	if raiz is Skeleton3D:
+		return raiz as Skeleton3D
+	for hijo in raiz.get_children():
+		var encontrado = _buscar_esqueleto_guardian_v147(hijo)
+		if encontrado != null:
+			return encontrado
+	return null
+
+
+func _preparar_huesos_ataque_guardian_v147(enemigo: Node3D) -> bool:
+	var modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V144") as Node3D
+	if modelo == null:
+		return false
+	var esqueleto = _buscar_esqueleto_guardian_v147(modelo)
+	if esqueleto == null:
+		push_warning("V147: Man-at-Arms no contiene un Skeleton3D visible para la animación propia.")
+		return false
+
+	var brazo_superior = -1
+	var antebrazo = -1
+	var torso = -1
+	var mano = -1
+	for i in range(esqueleto.get_bone_count()):
+		var nombre = esqueleto.get_bone_name(i).to_lower()
+		nombre = nombre.replace("_", "").replace("-", "").replace(":", "").replace(" ", "").replace(".", "")
+		var lado_derecho = ("right" in nombre) or nombre.begins_with("r") or ("armr" in nombre)
+		if lado_derecho and ("upperarm" in nombre or ("arm" in nombre and not ("fore" in nombre or "lower" in nombre or "hand" in nombre))):
+			if brazo_superior < 0:
+				brazo_superior = i
+		elif lado_derecho and ("forearm" in nombre or "lowerarm" in nombre):
+			if antebrazo < 0:
+				antebrazo = i
+		elif lado_derecho and "hand" in nombre:
+			if mano < 0:
+				mano = i
+		if ("spine" in nombre or "chest" in nombre or "upperbody" in nombre) and torso < 0:
+			torso = i
+
+	# En esqueletos con nombres simples (Arm_R, ForeArm_R), buscamos una alternativa.
+	if brazo_superior < 0:
+		for i in range(esqueleto.get_bone_count()):
+			var nombre = esqueleto.get_bone_name(i).to_lower().replace("_", "").replace("-", "").replace(" ", "")
+			if "arm" in nombre and not ("fore" in nombre or "lower" in nombre or "hand" in nombre):
+				brazo_superior = i
+				break
+
+	var poses_base: Dictionary = {}
+	if brazo_superior >= 0:
+		poses_base["brazo"] = {"indice": brazo_superior, "rotacion": esqueleto.get_bone_pose_rotation(brazo_superior)}
+	if antebrazo >= 0:
+		poses_base["antebrazo"] = {"indice": antebrazo, "rotacion": esqueleto.get_bone_pose_rotation(antebrazo)}
+	if torso >= 0:
+		poses_base["torso"] = {"indice": torso, "rotacion": esqueleto.get_bone_pose_rotation(torso)}
+	if mano >= 0:
+		poses_base["mano"] = {"indice": mano, "rotacion": esqueleto.get_bone_pose_rotation(mano)}
+
+	if poses_base.is_empty():
+		return false
+
+	# Detenemos solo los clips del personaje durante el ataque para que no pisen la pose propia.
+	var reproductores: Array[AnimationPlayer] = []
+	recopilar_animadores_fauna_v123(modelo, reproductores)
+	for reproductor in reproductores:
+		reproductor.stop()
+
+	enemigo.set_meta("ataque_esqueleto_v147", esqueleto)
+	enemigo.set_meta("ataque_huesos_base_v147", poses_base)
+	enemigo.set_meta("ataque_modelo_base_pos_v147", modelo.position)
+	enemigo.set_meta("ataque_modelo_base_rot_v147", modelo.rotation)
+	return true
+
+
+func _crear_destello_ataque_guardian_v147(enemigo: Node3D) -> void:
+	var modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V144") as Node3D
+	if modelo == null:
+		return
+	var destello = MeshInstance3D.new()
+	destello.name = "Destello_Ataque_Guardian_V147"
+	var malla = SphereMesh.new()
+	malla.radius = 0.18
+	malla.height = 0.36
+	malla.radial_segments = 12
+	malla.rings = 6
+	destello.mesh = malla
+	var material = StandardMaterial3D.new()
+	material.albedo_color = Color("#f6c76b")
+	material.emission_enabled = true
+	material.emission = Color("#ffb347")
+	material.emission_energy_multiplier = 2.8
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	destello.material_override = material
+	destello.position = Vector3(0.42, 1.25, -0.38)
+	modelo.add_child(destello)
+
+	var luz_destello = OmniLight3D.new()
+	luz_destello.light_color = Color("#ffbf66")
+	luz_destello.light_energy = 1.8
+	luz_destello.omni_range = 2.8
+	destello.add_child(luz_destello)
+
+	var direccion_local = Vector3(0, 0, -1)
+	if is_instance_valid(jugador):
+		var direccion_mundo = enemigo.global_position.direction_to(jugador.global_position)
+		direccion_local = enemigo.global_transform.basis.inverse() * direccion_mundo
+		direccion_local.y = 0.0
+		if direccion_local.length_squared() > 0.001:
+			direccion_local = direccion_local.normalized()
+	var inicio = destello.position
+	var final = inicio + direccion_local * 1.05
+	var tween = create_tween()
+	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(destello, "position", final, 0.26)
+	tween.parallel().tween_property(destello, "scale", Vector3(1.7, 1.7, 1.7), 0.26)
+	tween.tween_property(destello, "scale", Vector3(0.05, 0.05, 0.05), 0.18)
+	tween.tween_callback(Callable(destello, "queue_free"))
+
+
+func reproducir_animacion_enemigo_v146(enemigo: Node3D, patrones: Array[String], repetir: bool = false) -> float:
+	if not is_instance_valid(enemigo):
+		return 0.0
+
+	# V147: ataque propio por huesos; no exige que el GLB incluya un clip de golpe.
+	var duracion = 0.92
+	_preparar_huesos_ataque_guardian_v147(enemigo)
+	enemigo.set_meta("ataque_propio_activo_v147", true)
+	enemigo.set_meta("ataque_propio_reloj_v147", 0.0)
+	enemigo.set_meta("ataque_propio_duracion_v147", duracion)
+	_crear_destello_ataque_guardian_v147(enemigo)
+	return duracion
+
+
+func _actualizar_ataque_propio_guardian_v147(enemigo: Node3D, delta: float) -> bool:
+	if not is_instance_valid(enemigo) or not bool(enemigo.get_meta("ataque_propio_activo_v147", false)):
+		return false
+
+	var reloj = float(enemigo.get_meta("ataque_propio_reloj_v147", 0.0)) + delta
+	var duracion = maxf(0.1, float(enemigo.get_meta("ataque_propio_duracion_v147", 0.92)))
+	var progreso = clampf(reloj / duracion, 0.0, 1.0)
+	enemigo.set_meta("ataque_propio_reloj_v147", reloj)
+
+	# Tres fases: anticipación, golpe con energía y recuperación.
+	var anticipacion = smoothstep(0.0, 0.24, progreso) * (1.0 - smoothstep(0.32, 0.50, progreso))
+	var golpe = smoothstep(0.30, 0.49, progreso) * (1.0 - smoothstep(0.55, 0.82, progreso))
+	var torso_activacion = anticipacion * 0.20 - golpe * 0.28
+	var brazo_activacion = -anticipacion * 0.85 + golpe * 1.35
+	var codo_activacion = -anticipacion * 0.25 + golpe * 0.85
+
+	var esqueleto = enemigo.get_meta("ataque_esqueleto_v147", null) as Skeleton3D
+	var poses_base: Dictionary = enemigo.get_meta("ataque_huesos_base_v147", {})
+	if is_instance_valid(esqueleto):
+		for clave in poses_base.keys():
+			var dato: Dictionary = poses_base[clave]
+			var indice_hueso = int(dato.get("indice", -1))
+			var rotacion_base: Quaternion = dato.get("rotacion", Quaternion.IDENTITY)
+			if indice_hueso < 0 or indice_hueso >= esqueleto.get_bone_count():
+				continue
+			var rotacion_extra = Quaternion.IDENTITY
+			match str(clave):
+				"brazo":
+					rotacion_extra = Quaternion(Vector3.RIGHT, brazo_activacion)
+				"antebrazo":
+					rotacion_extra = Quaternion(Vector3.RIGHT, codo_activacion)
+				"mano":
+					rotacion_extra = Quaternion(Vector3.FORWARD, -golpe * 0.18)
+				"torso":
+					rotacion_extra = Quaternion(Vector3.UP, torso_activacion)
+			esqueleto.set_bone_pose_rotation(indice_hueso, rotacion_base * rotacion_extra)
+
+	var modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V144") as Node3D
+	if modelo != null:
+		var pos_base: Vector3 = enemigo.get_meta("ataque_modelo_base_pos_v147", modelo.position)
+		var rot_base: Vector3 = enemigo.get_meta("ataque_modelo_base_rot_v147", modelo.rotation)
+		modelo.position = pos_base + Vector3(0, 0, -0.20 * golpe)
+		modelo.rotation = rot_base + Vector3(-0.11 * golpe + 0.05 * anticipacion, 0, 0)
+
+	if reloj >= duracion:
+		for clave in poses_base.keys():
+			var dato: Dictionary = poses_base[clave]
+			var indice_hueso = int(dato.get("indice", -1))
+			var rotacion_base: Quaternion = dato.get("rotacion", Quaternion.IDENTITY)
+			if is_instance_valid(esqueleto) and indice_hueso >= 0 and indice_hueso < esqueleto.get_bone_count():
+				esqueleto.set_bone_pose_rotation(indice_hueso, rotacion_base)
+		if modelo != null:
+			modelo.position = enemigo.get_meta("ataque_modelo_base_pos_v147", modelo.position)
+			modelo.rotation = enemigo.get_meta("ataque_modelo_base_rot_v147", modelo.rotation)
+		enemigo.set_meta("ataque_propio_activo_v147", false)
+		return false
+	return true
+
+
 func _crear_jefe_sentado_glb_v146(padre: Node3D, ruta: String, posicion: Vector3) -> Node3D:
 	var sentado = _poner_glb_visual_v144(
 		padre,
@@ -10771,7 +10962,8 @@ func _physics_process(delta):
 				enemigo.rotation.y = lerp_angle(enemigo.rotation.y, rumbo_jefe_v145, clampf(delta * 7.0, 0.0, 1.0))
 			enemigo.set_meta("bloqueo_ataque_v146", bloqueo_ataque_v146)
 			enemigo.set_meta("animacion_ataque_v146", animacion_ataque_v146)
-			if animacion_ataque_v146 <= 0.0:
+			var ataque_propio_activo_v147 = _actualizar_ataque_propio_guardian_v147(enemigo, delta)
+			if animacion_ataque_v146 <= 0.0 and not ataque_propio_activo_v147:
 				animar_fauna_glb_v57(enemigo, rapidez_jefe_v145)
 
 		for animal in animales:
