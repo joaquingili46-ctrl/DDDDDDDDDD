@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 150  ·  MUROS VISIBLES Y ATAQUE AJUSTADO"
+			version.text = "VERSIÓN 151  ·  MUROS DE PIEDRA Y EFECTO MÁGICO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6469,8 +6469,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 
 	# Colisión continua y cerrada: los cuerpos no pasan entre las piezas.
 	_crear_colision_caja_castillo_v141(arquitectura, "Colision_Muralla_Trasera_V141", Vector3(25.0, 8.5, 1.1), Vector3(0, 4.25, -10.0))
-	for lado in [-1.0, 1.0]:
-		_crear_colision_caja_castillo_v141(arquitectura, "Colision_Muralla_Lateral_V141", Vector3(1.1, 8.5, 20.0), Vector3(lado * 12.0, 4.25, 0))
+	# V150: las paredes laterales visibles ya incluyen su propia colisión.
 
 	# Puertas dobles de madera y rastrillo elevable.
 	var grupo_puertas_castillo_v142 = "puertas_castillo_principal_v142_%d" % indice
@@ -6534,7 +6533,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		suelo_anterior.queue_free()
 	desactivar_visual_directo_castillo_v133(castillo)
 
-	print("ECLIPSE V149.1: CASTILLO ACTUALIZADO | adoquines exteriores y muros visibles de acceso cargados | trono con material restaurado")
+	print("ECLIPSE V151: CASTILLO ACTUALIZADO | muros laterales visibles de piedra y almenas | camino conservado")
 	return true
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
@@ -7035,9 +7034,8 @@ func reproducir_animacion_enemigo_v146(enemigo: Node3D, patrones: Array[String],
 	if not is_instance_valid(enemigo):
 		return 0.0
 
-	# V147: ataque propio por huesos; no exige que el GLB incluya un clip de golpe.
+	# V151: durante el ataque se usa un destello mágico visual, sin animar golpes con armas.
 	var duracion = 0.92
-	_preparar_huesos_ataque_guardian_v147(enemigo)
 	enemigo.set_meta("ataque_propio_activo_v147", true)
 	enemigo.set_meta("ataque_propio_reloj_v147", 0.0)
 	enemigo.set_meta("ataque_propio_duracion_v147", duracion)
@@ -7051,42 +7049,10 @@ func _actualizar_ataque_propio_guardian_v147(enemigo: Node3D, delta: float) -> b
 
 	var reloj = float(enemigo.get_meta("ataque_propio_reloj_v147", 0.0)) + delta
 	var duracion = maxf(0.1, float(enemigo.get_meta("ataque_propio_duracion_v147", 0.92)))
-	var progreso = clampf(reloj / duracion, 0.0, 1.0)
 	enemigo.set_meta("ataque_propio_reloj_v147", reloj)
 
-	# V150: golpe corto de un solo brazo, sin torsión del torso ni barrido por el pecho.
-	var anticipacion = smoothstep(0.0, 0.22, progreso) * (1.0 - smoothstep(0.32, 0.46, progreso))
-	var golpe = smoothstep(0.34, 0.52, progreso) * (1.0 - smoothstep(0.58, 0.82, progreso))
-	var brazo_activacion = -anticipacion * 0.12 + golpe * 0.34
-	var codo_activacion = -anticipacion * 0.08 + golpe * 0.25
-
-	var esqueleto = enemigo.get_meta("ataque_esqueleto_v147", null) as Skeleton3D
-	var poses_base: Dictionary = enemigo.get_meta("ataque_huesos_base_v147", {})
-	if is_instance_valid(esqueleto):
-		for clave in poses_base.keys():
-			var dato: Dictionary = poses_base[clave]
-			var indice_hueso = int(dato.get("indice", -1))
-			var rotacion_base: Quaternion = dato.get("rotacion", Quaternion.IDENTITY)
-			if indice_hueso < 0 or indice_hueso >= esqueleto.get_bone_count():
-				continue
-			var rotacion_extra = Quaternion.IDENTITY
-			match str(clave):
-				"brazo":
-					rotacion_extra = Quaternion(Vector3.RIGHT, brazo_activacion)
-				"antebrazo":
-					rotacion_extra = Quaternion(Vector3.RIGHT, codo_activacion)
-				"mano":
-					rotacion_extra = Quaternion(Vector3.FORWARD, -golpe * 0.045)
-			esqueleto.set_bone_pose_rotation(indice_hueso, rotacion_base * rotacion_extra)
-
-	# No mover ni girar el modelo completo: la espada permanece con la mano, no atraviesa el torso.
+	# El efecto mágico visual tiene duración breve. El modelo y su accesorio quedan quietos.
 	if reloj >= duracion:
-		for clave in poses_base.keys():
-			var dato: Dictionary = poses_base[clave]
-			var indice_hueso = int(dato.get("indice", -1))
-			var rotacion_base: Quaternion = dato.get("rotacion", Quaternion.IDENTITY)
-			if is_instance_valid(esqueleto) and indice_hueso >= 0 and indice_hueso < esqueleto.get_bone_count():
-				esqueleto.set_bone_pose_rotation(indice_hueso, rotacion_base)
 		enemigo.set_meta("ataque_propio_activo_v147", false)
 		return false
 	return true
