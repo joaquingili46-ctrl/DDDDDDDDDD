@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 141.0  ·  CASTILLO FAB RECONSTRUIDO"
+			version.text = "VERSIÓN 141.1  ·  CASTILLO, PUERTAS Y COLISIONES"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -2972,6 +2972,8 @@ func crear_cactus(pos: Vector3):
 
 func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	var dragon = StaticBody3D.new()
+	dragon.collision_layer = 1
+	dragon.collision_mask = 1
 	dragon.name = nombre.replace(" ", "_")
 	dragon.position = pos
 	dragon.scale = Vector3.ONE * escala
@@ -3625,13 +3627,20 @@ func crear_montana(pos: Vector3, ancho: float, alto: float):
 	var indice_montana_v105 = contador_montanas_v97
 	contador_montanas_v97 += 1
 
+	# Reservar una explanada alrededor de ambas fortalezas.
+	for centro_castillo_v141 in [Vector3(-365, 0, -115), Vector3(872, 0, 876)]:
+		var distancia_castillo_v141 = Vector2(pos.x - centro_castillo_v141.x, pos.z - centro_castillo_v141.z).length()
+		if distancia_castillo_v141 < ancho * 1.42 + 44.0:
+			print("ECLIPSE V141: montaña omitida para despejar la fortaleza | ", pos)
+			return
+
 	# Montañas procedurales cerradas: no se separan arbitrariamente las mallas de Hills.glb.
 	var variacion_radio_v105 = 1.0 + float(indice_montana_v105 % 4) * 0.08
 	var variacion_alto_v105 = 1.0 + float((indice_montana_v105 + 1) % 3) * 0.12
 	var radio_v105 = ancho * 1.42 * variacion_radio_v105
 	var altura_v105 = alto * 1.55 * variacion_alto_v105
 	crear_colina_v39(pos, radio_v105, altura_v105, false, false, indice_montana_v105)
-	print("ECLIPSE MONTAÑAS V105: montaña procedural cerrada | radio=", radio_v105, " | altura=", altura_v105, " | posición=", pos)
+	print("ECLIPSE MONTAÑAS V141: montaña procedural cerrada | radio=", radio_v105, " | altura=", altura_v105, " | posición=", pos)
 
 func crear_montanas_extra_v102():
 	var posiciones_v102 = [
@@ -6414,6 +6423,8 @@ func agregar_detalles_torre_homenaje_v126(torre: StaticBody3D, piedra: Color, pi
 
 func crear_jefe(pos: Vector3, indice: int):
 	var jefe = CharacterBody3D.new()
+	jefe.collision_layer = 1
+	jefe.collision_mask = 1
 	jefe.position = pos
 	jefe.set_meta("enemigo", true)
 	jefe.set_meta("jefe", true)
@@ -8046,13 +8057,30 @@ func interactuar():
 	elif obj.has_meta("dragon"):
 		domesticar_o_montar_dragon(obj)
 
+	elif obj.has_meta("puerta_porton_v141"):
+		var porton_abierto = bool(obj.get_meta("abierta", false))
+		obj.set_meta("abierta", not porton_abierto)
+		var destino_porton: Vector3 = obj.get_meta("posicion_cerrada_v141") if porton_abierto else obj.get_meta("posicion_abierta_v141")
+		var tween_porton = create_tween()
+		tween_porton.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween_porton.tween_property(obj, "position", destino_porton, 0.9)
+		mostrar_aviso("Rastrillo bajado" if porton_abierto else "Rastrillo levantado")
 	elif obj.has_meta("puerta"):
-		var abierta = bool(obj.get_meta("abierta"))
-		obj.set_meta("abierta", not abierta)
-		var tween = create_tween()
-		tween.tween_property(obj, "rotation:y",
-			0.0 if abierta else 1.57, 0.3)
-		mostrar_aviso("Puerta cerrada" if abierta else "Puerta abierta")
+		var grupo_puertas = str(obj.get_meta("grupo_puerta_v141", ""))
+		var puertas_a_mover: Array = [obj]
+		if grupo_puertas != "":
+			puertas_a_mover = get_tree().get_nodes_in_group(grupo_puertas)
+		var abrir_puertas = not bool(obj.get_meta("abierta", false))
+		for puerta_actual in puertas_a_mover:
+			if not (puerta_actual is Node3D):
+				continue
+			puerta_actual.set_meta("abierta", abrir_puertas)
+			var angulo_cerrado = float(puerta_actual.get_meta("rotacion_cerrada_v141", 0.0))
+			var angulo_abierto = float(puerta_actual.get_meta("rotacion_abierta_v141", 1.57))
+			var tween_puerta = create_tween()
+			tween_puerta.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			tween_puerta.tween_property(puerta_actual, "rotation:y", angulo_abierto if abrir_puertas else angulo_cerrado, 0.75)
+		mostrar_aviso("Puertas abiertas" if abrir_puertas else "Puertas cerradas")
 
 
 func abrir_cofre(cofre: Node3D):
@@ -9065,6 +9093,8 @@ func poner_modelo_v55(padre: Node3D, archivo: String, tamano: Vector3) -> bool:
 
 func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	var animal = CharacterBody3D.new()
+	animal.collision_layer = 1
+	animal.collision_mask = 1
 	animal.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	animal.floor_snap_length = 0.18
 	animal.safe_margin = 0.02
@@ -9907,8 +9937,9 @@ func actualizar_dragones(delta: float):
 		# V60: giro progresivo y patrullas sin cambios bruscos de rumbo.
 		var objetivo_rumbo: Vector3 = dragon.get_meta("rumbo_objetivo_v60", rumbo)
 		var espera = float(dragon.get_meta("espera_rumbo_v60", 0.0)) - delta
+		var dragon_evitar_pared_v141 = fase < float(dragon.get_meta("evitar_pared_hasta_v141", 0.0))
 		var dragon_persigue_jugador = distancia_jugador < 38.0 and not bool(dragon.get_meta("domesticado", false))
-		if dragon_persigue_jugador:
+		if dragon_persigue_jugador and not dragon_evitar_pared_v141:
 			var direccion_jugador = jugador.global_position - dragon.global_position
 			direccion_jugador.y = 0.0
 			if direccion_jugador.length_squared() > 0.01:
@@ -9927,7 +9958,28 @@ func actualizar_dragones(delta: float):
 		dragon.set_meta("espera_rumbo_v60", espera)
 		dragon.set_meta("rumbo", rumbo)
 		var factor_velocidad_ataque = 1.55 if dragon_persigue_jugador else 1.0
-		dragon.global_position += rumbo * velocidad_vuelo * delta * 2.2 * factor_velocidad_ataque
+		var avance_dragon_v141 = rumbo * velocidad_vuelo * delta * 2.2 * factor_velocidad_ataque
+		var bloqueado_dragon_v141 = false
+		var lateral_dragon_v141 = dragon.global_transform.basis.x.normalized()
+		var radio_dragon_v141 = 1.15 * maxf(1.0, absf(dragon.scale.x))
+		for desplazamiento_lateral_v141 in [-1.0, 0.0, 1.0]:
+			var origen_rayo_v141 = dragon.global_position + Vector3(0, 0.45, 0) + lateral_dragon_v141 * desplazamiento_lateral_v141 * radio_dragon_v141
+			var consulta_rayo_v141 = PhysicsRayQueryParameters3D.create(origen_rayo_v141, origen_rayo_v141 + avance_dragon_v141, 1, [dragon.get_rid()])
+			var impacto_rayo_v141 = get_world_3d().direct_space_state.intersect_ray(consulta_rayo_v141)
+			if not impacto_rayo_v141.is_empty():
+				var normal_pared_v141: Vector3 = impacto_rayo_v141["normal"]
+				normal_pared_v141.y = 0.0
+				if normal_pared_v141.length_squared() > 0.05:
+					objetivo_rumbo = rumbo.bounce(normal_pared_v141.normalized()).normalized()
+					if objetivo_rumbo.dot(normal_pared_v141) < 0.05:
+						objetivo_rumbo = (normal_pared_v141.normalized() + Vector3(-rumbo.z, 0, rumbo.x) * 0.65).normalized()
+					dragon.set_meta("rumbo_objetivo_v60", objetivo_rumbo)
+					dragon.set_meta("espera_rumbo_v60", 1.25)
+					dragon.set_meta("evitar_pared_hasta_v141", fase + 1.6)
+					bloqueado_dragon_v141 = true
+					break
+		if not bloqueado_dragon_v141:
+			dragon.global_position += avance_dragon_v141
 		dragon.global_position.x = clampf(dragon.global_position.x, -440.0, 440.0)
 		dragon.global_position.z = clampf(dragon.global_position.z, -440.0, 440.0)
 		var distancia_horizontal = Vector2(dragon.global_position.x - jugador.global_position.x, dragon.global_position.z - jugador.global_position.z).length()
@@ -10568,7 +10620,12 @@ func crear_paisajes_v39():
 			var fin_v66: Vector3 = tramo["fin"]
 			if distancia_a_segmento_2d(Vector2(p.x, p.z), Vector2(inicio_v66.x, inicio_v66.z), Vector2(fin_v66.x, fin_v66.z)) < 25.0 + float(tramo["ancho"]) + 2.0:
 				libre = false
-		if not libre or esta_en_lago_o_rio(p) or esta_cerca_de_montana_v102(p, 18.0):
+		var cerca_castillo_v141 = false
+		for centro_castillo_v141 in [Vector3(-365, 0, -115), Vector3(872, 0, 876)]:
+			if Vector2(p.x - centro_castillo_v141.x, p.z - centro_castillo_v141.z).length() < 58.0:
+				cerca_castillo_v141 = true
+				break
+		if not libre or esta_en_lago_o_rio(p) or esta_cerca_de_montana_v102(p, 18.0) or cerca_castillo_v141:
 			continue
 		var radio_colina_v102 = 20.0 + float(creadas % 4) * 3.0
 		var alto_colina_v102 = 8.0 + float(creadas % 4) * 2.0
