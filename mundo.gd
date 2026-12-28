@@ -6041,8 +6041,9 @@ func _crear_porton_vertical_castillo_v141(padre: Node3D, archivo: String, posici
 
 func _crear_tramo_muralla_v143(padre: Node3D, nombre: String, tamano: Vector3, posicion: Vector3, piedra: Color, piedra_clara: Color) -> void:
 	var muro_visual = caja(padre, tamano, posicion, piedra)
-	muro_visual.material_override = obtener_material_visual(piedra, 0.96, 0.0)
-	muro_visual.material_override.specular = 0.12
+	var material_muro_v145 = obtener_material_visual(piedra, 0.96, 0.0)
+	material_muro_v145.specular = 0.12
+	muro_visual.material_override = material_muro_v145
 	_crear_colision_caja_castillo_v141(padre, "Colision_" + nombre, tamano, posicion)
 
 	# Juntas de sillería discretas para que las paredes no parezcan bloques lisos.
@@ -6072,7 +6073,9 @@ func _crear_tramo_muralla_v143(padre: Node3D, nombre: String, tamano: Vector3, p
 	var cantidad_almenas = int(floor(largo / 3.2))
 	var borde_y = posicion.y + tamano.y * 0.5
 	var cornisa = caja(padre, Vector3(tamano.x + 0.45, 0.42, tamano.z + 0.45), Vector3(posicion.x, borde_y + 0.18, posicion.z), piedra_clara.darkened(0.08))
-	cornisa.material_override.specular = 0.12
+	var material_cornisa_v145 = obtener_material_visual(piedra_clara.darkened(0.08), 0.92, 0.0)
+	material_cornisa_v145.specular = 0.12
+	cornisa.material_override = material_cornisa_v145
 	for i in range(cantidad_almenas):
 		var desplazamiento = -largo * 0.5 + 1.6 + float(i) * (largo - 3.2) / maxf(1.0, float(cantidad_almenas - 1))
 		var tamano_almena = Vector3(1.15, 1.0, 1.35) if largo_horizontal else Vector3(1.35, 1.0, 1.15)
@@ -6411,7 +6414,9 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	for lado in [-1.0, 1.0]:
 		var x_lateral = lado * 5.25
 		var pared_pasillo = caja(arquitectura, Vector3(0.85, 6.2, 5.2), Vector3(x_lateral, 3.1, 11.2), piedra)
-		pared_pasillo.material_override.specular = 0.10
+		var material_pasillo_v145 = obtener_material_visual(piedra, 0.96, 0.0)
+		material_pasillo_v145.specular = 0.10
+		pared_pasillo.material_override = material_pasillo_v145
 		_crear_colision_caja_castillo_v141(arquitectura, "Colision_Pasillo_V145", Vector3(0.85, 6.2, 5.2), Vector3(x_lateral, 3.1, 11.2))
 		caja(arquitectura, Vector3(1.15, 0.38, 5.4), Vector3(x_lateral, 6.25, 11.2), piedra_clara)
 		caja(arquitectura, Vector3(1.2, 0.5, 2.5), Vector3(x_lateral, 0.25, 11.2), piedra_sombra)
