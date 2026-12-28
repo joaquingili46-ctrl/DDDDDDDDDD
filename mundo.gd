@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 141.2  ·  CASTILLO, PUERTAS Y COLISIONES"
+			version.text = "VERSIÓN 141.3  ·  CASTILLO FAB Y CRIATURAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -5985,6 +5985,7 @@ func _crear_puerta_glb_castillo_v141(padre: Node3D, archivo: String, nombre: Str
 		return null
 
 	var puerta = AnimatableBody3D.new()
+	puerta.sync_to_physics = true
 	puerta.name = nombre
 	puerta.position = posicion
 	puerta.collision_layer = 1
@@ -6022,6 +6023,7 @@ func _crear_porton_vertical_castillo_v141(padre: Node3D, archivo: String, posici
 		return null
 
 	var porton = AnimatableBody3D.new()
+	porton.sync_to_physics = true
 	porton.name = "Rastrillo_Entrada_Fab"
 	porton.position = posicion
 	porton.collision_layer = 1
@@ -9988,7 +9990,12 @@ func actualizar_dragones(delta: float):
 		dragon.rotation.y = lerp_angle(dragon.rotation.y, atan2(-rumbo.x, -rumbo.z), clampf(delta * 3.0, 0.0, 1.0))
 		var reloj = float(dragon.get_meta("reloj_ataque", 0.0)) - delta
 		var diferencia_altura_jugador = absf(dragon.global_position.y - (jugador.global_position.y + 1.0))
-		if distancia_horizontal < 4.2 and diferencia_altura_jugador < 4.5 and reloj <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
+		var origen_vista_dragon_v141 = dragon.global_position + Vector3(0, 1.0, 0)
+		var destino_vista_jugador_v141 = jugador.global_position + Vector3(0, 0.8, 0)
+		var consulta_vista_dragon_v141 = PhysicsRayQueryParameters3D.create(origen_vista_dragon_v141, destino_vista_jugador_v141, 1, [dragon.get_rid()])
+		var impacto_vista_dragon_v141 = get_world_3d().direct_space_state.intersect_ray(consulta_vista_dragon_v141)
+		var tiene_linea_ataque_dragon_v141 = impacto_vista_dragon_v141.is_empty() or impacto_vista_dragon_v141.get("collider") == jugador
+		if distancia_horizontal < 4.2 and diferencia_altura_jugador < 4.5 and reloj <= 0.0 and tiempo_proteccion_reaparicion <= 0.0 and tiene_linea_ataque_dragon_v141:
 			# Antes del impacto, orientar el cuerpo hacia la posición actual del jugador.
 			var objetivo_ataque = jugador.global_position - dragon.global_position
 			objetivo_ataque.y = 0.0
