@@ -162,6 +162,7 @@ var sol_visual: Node3D
 var luna_visual_v153: Node3D
 var aldeas_v153: Array[Node3D] = []
 var aldeanos_v153: Array[CharacterBody3D] = []
+var cache_glb_aldea_v153: Dictionary = {}
 var barco_montado = false
 var barco_actual: StaticBody3D = null
 var en_cueva = false
@@ -9131,7 +9132,14 @@ func crear_vendedor(pos: Vector3):
 
 func _resolver_glb_aldea_v153(candidatos: Array[String]) -> String:
 	for candidato in candidatos:
-		var ruta = buscar_modelo_castillo_en_carpeta_v128(candidato.to_lower(), "res://assets/models")
+		var clave = candidato.to_lower()
+		if cache_glb_aldea_v153.has(clave):
+			var ruta_cacheada = str(cache_glb_aldea_v153[clave])
+			if not ruta_cacheada.is_empty():
+				return ruta_cacheada
+			continue
+		var ruta = buscar_modelo_castillo_en_carpeta_v128(clave, "res://assets/models")
+		cache_glb_aldea_v153[clave] = ruta
 		if not ruta.is_empty() and ResourceLoader.exists(ruta):
 			return ruta
 	return ""
@@ -9196,7 +9204,7 @@ func crear_aldeano_v153(padre: Node3D, posicion: Vector3, color_ropa: Color, ind
 	aldeano.collision_mask = 0
 	padre.add_child(aldeano)
 
-	var candidatos: Array[String] = ["villager.glb", "villager-f.glb", "villager-female.glb"] if femenino else ["villager.glb", "villager-m.glb"]
+	var candidatos: Array[String] = ["villager-f.glb", "villager-female.glb", "villager.glb"] if femenino else ["villager.glb", "villager-m.glb"]
 	var ruta = _resolver_glb_aldea_v153(candidatos)
 	var modelo: Node3D = null
 	if not ruta.is_empty():
