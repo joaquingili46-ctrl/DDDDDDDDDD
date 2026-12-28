@@ -9140,8 +9140,8 @@ func _indexar_glb_decoracion_aldea_v154(ruta: String, salida: Array) -> void:
 	directorio.list_dir_begin()
 	var nombre = directorio.get_next()
 	while nombre != "":
+		var ruta_completa: String = ruta.path_join(nombre)
 		if nombre != "." and nombre != ".." and not nombre.begins_with("."):
-			var ruta_completa = ruta.path_join(nombre)
 			if directorio.current_is_dir():
 				_indexar_glb_decoracion_aldea_v154(ruta_completa, salida)
 			elif nombre.get_extension().to_lower() in ["glb", "gltf"]:
