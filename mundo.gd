@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 146.1  ·  CASTILLO FAB RESTAURADO"
+			version.text = "VERSIÓN 146.2  ·  CASTILLO FAB Y GUARDIÁN ANIMADO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6744,7 +6744,7 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	jefe.global_position = pos
 
 	var ruta_jefe_v145 = _resolver_modelo_glb_v145([
-		"cartoon-zombie-character.glb"
+		"realistic-zombie-man.glb"
 	])
 	var modelo_jefe_v145: Node3D = null
 	if not ruta_jefe_v145.is_empty():
@@ -6767,8 +6767,8 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 
 	var col = CollisionShape3D.new()
 	var shape = CapsuleShape3D.new()
-	shape.radius = 0.62 if modelo_jefe_v145 != null else 0.48
-	shape.height = 3.0 if modelo_jefe_v145 != null else 2.4
+	shape.radius = 0.38 if modelo_jefe_v145 != null else 0.48
+	shape.height = 2.15 if modelo_jefe_v145 != null else 2.4
 	col.shape = shape
 	col.position.y = shape.height * 0.5
 	jefe.add_child(col)
