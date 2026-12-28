@@ -163,6 +163,8 @@ var luna_visual_v153: Node3D
 var aldeas_v153: Array[Node3D] = []
 var aldeanos_v153: Array[CharacterBody3D] = []
 var cache_glb_aldea_v153: Dictionary = {}
+var indice_glb_decoracion_aldea_v154: Array = []
+var indice_glb_decoracion_aldea_v154_listo: bool = false
 var barco_montado = false
 var barco_actual: StaticBody3D = null
 var en_cueva = false
@@ -9130,6 +9132,59 @@ func crear_vendedor(pos: Vector3):
 
 
 
+# V154.5: índice recursivo de decoración GLB. Tolera nombres distintos del pack.
+func _indexar_glb_decoracion_aldea_v154(ruta: String, salida: Array) -> void:
+	var directorio = DirAccess.open(ruta)
+	if directorio == null:
+		return
+	directorio.list_dir_begin()
+	var nombre = directorio.get_next()
+	while nombre != "":
+		if nombre != "." and nombre != ".." and not nombre.begins_with("."):
+			var ruta_completa = ruta.path_join(nombre)
+			if directorio.current_is_dir():
+				_indexar_glb_decoracion_aldea_v154(ruta_completa, salida)
+		elif nombre.get_extension().to_lower() in ["glb", "gltf"]:
+			salida.append(ruta_completa)
+		nombre = directorio.get_next()
+	directorio.list_dir_end()
+
+
+func _buscar_glb_decoracion_aldea_v154(alias: Array) -> String:
+	if not indice_glb_decoracion_aldea_v154_listo:
+		_indexar_glb_decoracion_aldea_v154("res://assets/models/aldeas", indice_glb_decoracion_aldea_v154)
+		indice_glb_decoracion_aldea_v154.sort()
+		indice_glb_decoracion_aldea_v154_listo = true
+		print("ECLIPSE V154.5: GLB de decoración de aldeas encontrados: ", indice_glb_decoracion_aldea_v154.size())
+
+	# Primero se buscan coincidencias exactas para evitar elegir un modelo parecido.
+	for termino in alias:
+		var clave = str(termino).to_lower().replace("_", "-").replace(" ", "-")
+		for ruta in indice_glb_decoracion_aldea_v154:
+			var base = str(ruta).get_file().get_basename().to_lower().replace("_", "-").replace(" ", "-")
+			if base == clave:
+				return str(ruta)
+
+	# Si el pack agrega prefijos o sufijos al nombre, se acepta una coincidencia parcial.
+	for termino in alias:
+		var clave = str(termino).to_lower().replace("_", "-").replace(" ", "-")
+		for ruta in indice_glb_decoracion_aldea_v154:
+			var base = str(ruta).get_file().get_basename().to_lower().replace("_", "-").replace(" ", "-")
+			if clave.length() >= 4 and base.contains(clave):
+				return str(ruta)
+	return ""
+
+
+func _colocar_prop_aldea_v154(padre: Node3D, alias: Array, nombre: String, posicion: Vector3, tamano: Vector3, giro_y: float = 0.0) -> Node3D:
+	var ruta = _buscar_glb_decoracion_aldea_v154(alias)
+	if ruta.is_empty():
+		return null
+	var modelo = _poner_glb_visual_v144(padre, ruta, nombre, posicion, tamano, giro_y)
+	if modelo != null:
+		print("ECLIPSE V154.5: decoración GLB colocada: ", nombre, " <- ", ruta)
+	return modelo
+
+
 func _resolver_glb_aldea_v153(candidatos: Array) -> String:
 	for candidato in candidatos:
 		var clave = str(candidato).to_lower()
@@ -9344,12 +9399,17 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 	_crear_casa_aldea_v153(aldea, Vector3(-8.0, 0, -5.0), 0.18, indice * 2, false)
 	_crear_casa_aldea_v153(aldea, Vector3(8.5, 0, -4.0), -0.22, indice * 2 + 1, true)
 
-	# Un pozo común para que cada aldea tenga un punto reconocible.
-	crear_cilindro_visual(aldea, Vector3(0, 0.42, -1.0), 0.65, 0.78, 0.82, Color("#737b80"), 12)
-	crear_cilindro_visual(aldea, Vector3(0, 0.88, -1.0), 0.72, 0.82, 0.12, Color("#8f8b80"), 12)
-	for lado in [-1.0, 1.0]:
-		caja(aldea, Vector3(0.15, 1.45, 0.15), Vector3(lado * 0.68, 1.58, -1.0), Color("#65472f"))
-	caja(aldea, Vector3(1.72, 0.14, 0.16), Vector3(0, 2.32, -1.0), Color("#65472f"))
+	# V154.5: usar el pozo GLB si está en el paquete; mantener respaldo si no aparece.
+	var pozo_glb_v154 = _colocar_prop_aldea_v154(
+		aldea, ["water-well", "village-well", "well"], "Pozo_GLb_V154_%d" % indice,
+		Vector3(0, 0, -1.0), Vector3(2.4, 2.8, 2.4), 0.0
+	)
+	if pozo_glb_v154 == null:
+		crear_cilindro_visual(aldea, Vector3(0, 0.42, -1.0), 0.65, 0.78, 0.82, Color("#737b80"), 12)
+		crear_cilindro_visual(aldea, Vector3(0, 0.88, -1.0), 0.72, 0.82, 0.12, Color("#8f8b80"), 12)
+		for lado in [-1.0, 1.0]:
+			caja(aldea, Vector3(0.15, 1.45, 0.15), Vector3(lado * 0.68, 1.58, -1.0), Color("#65472f"))
+		caja(aldea, Vector3(1.72, 0.14, 0.16), Vector3(0, 2.32, -1.0), Color("#65472f"))
 
 	# Cartel con el nombre de la aldea.
 	var cartel = Label3D.new()
@@ -9362,6 +9422,20 @@ func crear_aldea_v153(centro: Vector3, nombre: String, color: Color, indice: int
 
 	# Solo un comerciante por aldea; todos ofrecen comida y provisiones.
 	crear_vendedor_isla(centro + Vector3(0, 0, 10.0), "Mercader de " + nombre, "comida", color)
+
+	# V154.5: decoración del pack low-poly, repartida sin saturar la plaza.
+	_colocar_prop_aldea_v154(aldea, ["market-goods", "market_goods", "marketgoods"], "Mercancia_Mercado_V154_%d" % indice, Vector3(0, 1.04, 10.0), Vector3(2.0, 1.0, 1.15), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["barrel", "wooden-barrel", "barrel-oak"], "Barril_Aldea_V154_%d" % indice, Vector3(-10.5, 0, 8.0), Vector3(1.0, 1.35, 1.0), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["crate", "wooden-crate", "crates"], "Cajon_Aldea_V154_%d" % indice, Vector3(10.5, 0, 11.5), Vector3(1.15, 0.85, 1.0), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["bench", "wooden-bench"], "Banco_Aldea_V154_%d" % indice, Vector3(-9.5, 0, 1.5), Vector3(2.0, 0.9, 0.75), 0.35)
+	_colocar_prop_aldea_v154(aldea, ["lantern", "street-lantern", "medieval-lantern"], "Farol_Aldea_Izq_V154_%d" % indice, Vector3(-12.0, 0, 5.0), Vector3(0.65, 2.25, 0.65), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["lantern", "street-lantern", "medieval-lantern"], "Farol_Aldea_Der_V154_%d" % indice, Vector3(12.0, 0, 5.0), Vector3(0.65, 2.25, 0.65), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["fence", "wooden-fence", "fence-section"], "Cerca_Aldea_Izq_V154_%d" % indice, Vector3(-11.0, 0, -11.5), Vector3(4.0, 1.3, 0.55), 0.0)
+	_colocar_prop_aldea_v154(aldea, ["fence", "wooden-fence", "fence-section"], "Cerca_Aldea_Der_V154_%d" % indice, Vector3(11.0, 0, -11.5), Vector3(4.0, 1.3, 0.55), 0.0)
+	if indice == 0 or indice == 3:
+		_colocar_prop_aldea_v154(aldea, ["cart", "wooden-cart", "medieval-cart"], "Carreta_Aldea_V154_%d" % indice, Vector3(0, 0, -11.0), Vector3(3.0, 1.8, 2.0), 0.0)
+	if indice == 1 or indice == 4:
+		_colocar_prop_aldea_v154(aldea, ["hay-bale", "hay"], "Heno_Aldea_V154_%d" % indice, Vector3(10.5, 0, 5.5), Vector3(1.35, 1.0, 1.1), 0.0)
 
 	# Dos vecinos recorren la plaza con rutas cortas. Los GLB se cargan si ya están instalados.
 	crear_aldeano_v153(aldea, Vector3(-3.5, 0, 5.0), color.darkened(0.12), indice * 2, false)
