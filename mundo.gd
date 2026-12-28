@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 147.0  ·  ATAQUE PROPIO DEL GUARDIÁN"
+			version.text = "VERSIÓN 147.1  ·  ATAQUE PROPIO DEL GUARDIÁN"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6754,6 +6754,9 @@ func _preparar_huesos_ataque_guardian_v147(enemigo: Node3D) -> bool:
 	var modelo = enemigo.get_node_or_null("Modelo_Guardian_GLb_V144") as Node3D
 	if modelo == null:
 		return false
+	# Guardamos la transformacion incluso si el GLB no expone los huesos esperados.
+	enemigo.set_meta("ataque_modelo_base_pos_v147", modelo.position)
+	enemigo.set_meta("ataque_modelo_base_rot_v147", modelo.rotation)
 	var esqueleto = _buscar_esqueleto_guardian_v147(modelo)
 	if esqueleto == null:
 		push_warning("V147: Man-at-Arms no contiene un Skeleton3D visible para la animación propia.")
