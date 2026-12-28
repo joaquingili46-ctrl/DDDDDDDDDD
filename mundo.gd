@@ -524,7 +524,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 149  ·  ENTRADA DEL CASTILLO, TRONO Y ESPADA"
+			version.text = "VERSIÓN 149.1  ·  CASTILLO Y GUARDIÁN"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -6524,7 +6524,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		suelo_anterior.queue_free()
 	desactivar_visual_directo_castillo_v133(castillo)
 
-	print("ECLIPSE V146: Gatehouse y murallas Fab GLB restaurados | pasillo y patio abierto | props integrados")
+	print("ECLIPSE V149.1: CASTILLO ACTUALIZADO | adoquines exteriores y muros visibles de acceso cargados | trono con material restaurado")
 	return true
 
 func crear_castillo(pos: Vector3, giro: float, indice: int):
@@ -6774,6 +6774,7 @@ func _restaurar_color_trono_v149(raiz: Node3D) -> void:
 		var malla_trono = nodo_trono as MeshInstance3D
 		if malla_trono != null and not mallas_trono.has(malla_trono):
 			mallas_trono.append(malla_trono)
+	print("ECLIPSE V149.1: restaurando materiales del trono; mallas = ", mallas_trono.size())
 	for malla_trono in mallas_trono:
 		if malla_trono.mesh == null:
 			continue
@@ -6798,28 +6799,47 @@ func _restaurar_color_trono_v149(raiz: Node3D) -> void:
 
 
 func _equipar_espada_guardian_v149(raiz_modelo: Node3D) -> void:
-	if raiz_modelo == null or raiz_modelo.get_node_or_null("Accesorio_Espada_Guardian_V149") != null:
+	if raiz_modelo == null:
 		return
-	var esqueleto_espada = _buscar_esqueleto_guardian_v147(raiz_modelo)
-	if esqueleto_espada == null:
-		return
-	var indice_mano_espada = -1
-	for i_espada in range(esqueleto_espada.get_bone_count()):
-		var nombre_mano_espada = esqueleto_espada.get_bone_name(i_espada).to_lower().replace("_", "").replace("-", "").replace(" ", "")
-		var mano_derecha_espada = ("right" in nombre_mano_espada) or nombre_mano_espada.begins_with("r") or ("armr" in nombre_mano_espada)
-		if mano_derecha_espada and "hand" in nombre_mano_espada:
-			indice_mano_espada = i_espada
-			break
-	if indice_mano_espada < 0:
+	var existente = raiz_modelo.find_child("Accesorio_Espada_Guardian_V149", true, false)
+	if existente != null:
 		return
 
-	var anclaje_espada = BoneAttachment3D.new()
-	anclaje_espada.name = "Accesorio_Espada_Guardian_V149"
-	anclaje_espada.bone_name = esqueleto_espada.get_bone_name(indice_mano_espada)
-	esqueleto_espada.add_child(anclaje_espada)
+	var padre_espada: Node3D = raiz_modelo
+	var posicion_espada = Vector3(0.43, 1.02, -0.20)
+	var esqueleto_espada = _buscar_esqueleto_guardian_v147(raiz_modelo)
+	var indice_mano_espada = -1
+	if esqueleto_espada != null:
+		for i_espada in range(esqueleto_espada.get_bone_count()):
+			var nombre_mano_espada = esqueleto_espada.get_bone_name(i_espada).to_lower().replace("_", "").replace("-", "").replace(":", "").replace(" ", "")
+			var mano_derecha_espada = ("right" in nombre_mano_espada) or nombre_mano_espada.begins_with("r") or ("armr" in nombre_mano_espada)
+			if mano_derecha_espada and "hand" in nombre_mano_espada:
+				indice_mano_espada = i_espada
+				break
+	if esqueleto_espada != null and indice_mano_espada >= 0:
+		var anclaje_espada = BoneAttachment3D.new()
+		anclaje_espada.name = "Accesorio_Espada_Guardian_V149"
+		anclaje_espada.bone_name = esqueleto_espada.get_bone_name(indice_mano_espada)
+		esqueleto_espada.add_child(anclaje_espada)
+		padre_espada = anclaje_espada
+		posicion_espada = Vector3(0, -0.04, 0)
+		print("ECLIPSE V149.1: espada vinculada al hueso ", anclaje_espada.bone_name)
+	else:
+		# Respaldo visible: si el GLB no expone la mano con un nombre reconocible,
+		# la espada se coloca junto al brazo derecho del guardián.
+		var accesorio_respaldo = Node3D.new()
+		accesorio_respaldo.name = "Accesorio_Espada_Guardian_V149"
+		accesorio_respaldo.position = posicion_espada
+		accesorio_respaldo.rotation.z = -0.22
+		raiz_modelo.add_child(accesorio_respaldo)
+		padre_espada = accesorio_respaldo
+		posicion_espada = Vector3.ZERO
+		print("ECLIPSE V149.1: espada colocada con anclaje visual de respaldo.")
+
 	var espada = Node3D.new()
 	espada.name = "Espada_Medieval_Guardian_V149"
-	anclaje_espada.add_child(espada)
+	espada.position = posicion_espada
+	padre_espada.add_child(espada)
 
 	var material_hoja = StandardMaterial3D.new()
 	material_hoja.albedo_color = Color("#b8c2cc")
