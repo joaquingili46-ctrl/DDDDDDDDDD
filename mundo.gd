@@ -6422,7 +6422,45 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 				arquitectura.queue_free()
 				return false
 
-	# El Gatehouse ya forma el frente de la fortaleza; no se superponen módulos delante del arco.
+	# V148: cerrar los huecos a ambos lados del acceso sin tapar las puertas.
+	var limites_entrada_v148 = AABB()
+	var primera_entrada_v148 = true
+	for nodo_v148 in entrada.find_children("*", "MeshInstance3D", true, false):
+		var malla_v148 = nodo_v148 as MeshInstance3D
+		if malla_v148 == null or malla_v148.mesh == null:
+			continue
+		var caja_v148: AABB = arquitectura.global_transform.affine_inverse() * malla_v148.global_transform * malla_v148.get_aabb()
+		if primera_entrada_v148:
+			limites_entrada_v148 = caja_v148
+			primera_entrada_v148 = false
+		else:
+			limites_entrada_v148 = limites_entrada_v148.merge(caja_v148)
+	if not primera_entrada_v148:
+		for lado_v148 in [-1.0, 1.0]:
+			var borde_v148: float = limites_entrada_v148.position.x if lado_v148 < 0 else limites_entrada_v148.end.x
+			var extremo_v148: float = lado_v148 * 12.0
+			var ancho_v148: float = (extremo_v148 - borde_v148) * lado_v148
+			if ancho_v148 > 0.05:
+				var centro_v148 = Vector3((borde_v148 + extremo_v148) * 0.5, 0, 9.5)
+				var ala_v148 = _poner_modelo_castillo_real_v141(arquitectura, archivo_muralla_corta, "Ala_Entrada_V148", centro_v148)
+				if ala_v148 != null:
+					# Ajustar el tramo a la distancia libre usando sus limites reales.
+					var caja_ala_v148 = AABB()
+					var primera_ala_v148 = true
+					for n_v148 in ala_v148.find_children("*", "MeshInstance3D", true, false):
+						var m_v148 = n_v148 as MeshInstance3D
+						if m_v148 == null or m_v148.mesh == null:
+							continue
+						var b_v148: AABB = ala_v148.global_transform.affine_inverse() * m_v148.global_transform * m_v148.get_aabb()
+						if primera_ala_v148:
+							caja_ala_v148 = b_v148
+							primera_ala_v148 = false
+						else:
+							caja_ala_v148 = caja_ala_v148.merge(b_v148)
+					if not primera_ala_v148 and caja_ala_v148.size.x > 0.01:
+						ala_v148.scale.x = (ancho_v148 + 0.12) / caja_ala_v148.size.x
+						ala_v148.position.x = centro_v148.x - caja_ala_v148.get_center().x * ala_v148.scale.x
+						_crear_colisiones_malla_castillo_v141(ala_v148)
 
 	# El Gatehouse incluye sus dos torres delanteras. Solo añadimos las dos torres traseras.
 	for lado in [-1.0, 1.0]:
