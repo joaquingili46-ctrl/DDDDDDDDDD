@@ -125,7 +125,7 @@ var xp = 0
 var monedas = 0
 var noches = 0
 var tiempo = 0.0
-var duracion = 1200.0
+var duracion = 720.0
 var noche = false
 var terminado = false
 var muriendo = false
@@ -532,7 +532,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 159  ·  PRIMER MAGO GLB INTEGRADO"
+			version.text = "VERSIÓN 160  ·  DIFICULTAD Y CICLO NOCTURNO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -889,7 +889,7 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	monedas = int(datos.get("monedas", monedas))
 	noches = int(datos.get("noches", noches))
 	tiempo = float(datos.get("tiempo", tiempo))
-	duracion = 1200.0 # V153: día de 10 min + noche de 10 min, incluso en partidas antiguas.
+	duracion = 720.0 # V160: día de 6 min + noche de 6 min, también para partidas antiguas.
 	noche = bool(datos.get("noche", noche))
 
 	var inventario_guardado = datos.get("inventario", {})
@@ -3051,8 +3051,10 @@ func crear_dragon(pos: Vector3, nombre: String, color: Color, escala: float):
 	dragon.set_meta("dragon", true)
 	dragon.set_meta("nombre_dragon", nombre)
 	dragon.set_meta("domesticado", false)
-	dragon.set_meta("vida", 95 if nombre != "Dragon ancestral" else 160)
-	dragon.set_meta("vida_max", 95 if nombre != "Dragon ancestral" else 160)
+	# Los dragones son amenazas de alto nivel, pero quedan por debajo de los magos guardianes.
+	var vida_dragon_v160 = 420 if nombre != "Dragon ancestral" else 780
+	dragon.set_meta("vida", vida_dragon_v160)
+	dragon.set_meta("vida_max", vida_dragon_v160)
 	dragon.set_meta("tipo", "dragon")
 	dragon.set_meta("ataque", 12 if nombre != "Dragon ancestral" else 20)
 	dragon.set_meta("altura_vuelo", 3.0 if nombre == "Dragon de bosque" else (9.0 if nombre == "Dragon de fuego" else (6.0 if nombre == "Dragon de hielo" else 13.0)))
@@ -4537,8 +4539,11 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.position = pos
 	mago.set_meta("mago", true)
 	mago.set_meta("enemigo", true)
-	mago.set_meta("vida", 125 + indice * 20)
-	mago.set_meta("vida_max", 125 + indice * 20)
+	# Los cuatro guardianes son enemigos de progresión avanzada; el Archimago tiene más vida.
+	var vidas_magicas_v160: Array[int] = [900, 1050, 1200, 1600]
+	var vida_guardian_v160 = vidas_magicas_v160[clampi(indice, 0, vidas_magicas_v160.size() - 1)]
+	mago.set_meta("vida", vida_guardian_v160)
+	mago.set_meta("vida_max", vida_guardian_v160)
 	mago.set_meta("recompensa", 55 + indice * 20)
 	mago.set_meta("reloj_lanzamiento", randf_range(1.0, 2.5))
 	mago.set_meta("danio_magico", 9 + indice * 2)
@@ -7264,8 +7269,10 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	jefe.set_meta("enemigo", true)
 	jefe.set_meta("jefe", true)
 	jefe.set_meta("indice_castillo_v139", indice)
-	jefe.set_meta("vida", 190 + indice * 50)
-	jefe.set_meta("vida_max", 190 + indice * 50)
+	# Los guardianes de castillo requieren equipo avanzado; escalan según el castillo.
+	var vida_jefe_v160 = 360 + indice * 100
+	jefe.set_meta("vida", vida_jefe_v160)
+	jefe.set_meta("vida_max", vida_jefe_v160)
 	jefe.set_meta("recompensa", 120 + indice * 80)
 	jefe.set_meta("offset_giro_modelo_v145", PI)
 
@@ -11010,8 +11017,10 @@ func crear_monstruo():
 	enemigo.position = jugador.position + Vector3(
 		cos(angulo) * 18, 1, sin(angulo) * 18)
 	enemigo.set_meta("enemigo", true)
-	enemigo.set_meta("vida", 25 + noches * 5)
-	enemigo.set_meta("vida_max", 25 + noches * 5)
+	# Las criaturas nocturnas también ganan resistencia con cada noche sobrevivida.
+	var vida_monstruo_v160 = 70 + noches * 12
+	enemigo.set_meta("vida", vida_monstruo_v160)
+	enemigo.set_meta("vida_max", vida_monstruo_v160)
 	add_child(enemigo)
 
 	esfera(enemigo, Vector3(0, 0.9, 0),
@@ -11732,8 +11741,11 @@ func _physics_process(delta):
 		if noche and not era_noche:
 			noches += 1
 			mostrar_aviso("¡Llegó la noche " + str(noches) + "!")
-			for i in range(min(noches + 1, 8)):
+			# Cada noche suma dos enemigos; el máximo evita saturar equipos modestos.
+			var cantidad_enemigos_noche_v160 = mini(2 + noches * 2, 18)
+			for i in range(cantidad_enemigos_noche_v160):
 				crear_monstruo()
+			print("ECLIPSE V160: noche ", noches, " | enemigos generados=", cantidad_enemigos_noche_v160)
 
 		if tiempo >= duracion:
 			tiempo = 0
