@@ -1,6 +1,6 @@
 extends Node3D
 
-# V173: Isla Volcánica compactada y decoración GLB agrupada.
+# V176: Isla Volcánica reducida y cofre ajustado a escala de utilería.
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
@@ -371,8 +371,8 @@ var danos = {
 
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
-	# Isla Volcánica centrada en (900, 0, -900); punto seco y despejado al sur del mago.
-	return Vector3(900.0, 2.0, -855.0)
+	# V176: punto de prueba reubicado hacia el centro de la isla compactada.
+	return Vector3(900.0, 2.0, -870.0)
 
 
 func _ready():
@@ -5146,8 +5146,8 @@ func crear_vegetacion_extendida_v99():
 
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
-	# V175: la Isla Volcánica se reduce nuevamente; las demás islas conservan su tamaño.
-	var escala_isla_v173 = 0.68 if indice == 5 else 1.0
+	# V176: Isla Volcánica todavía más pequeña; las demás islas mantienen su escala original.
+	var escala_isla_v173 = 0.52 if indice == 5 else 1.0
 	var acantilado = MeshInstance3D.new()
 	var forma_acantilado = CylinderMesh.new()
 	forma_acantilado.top_radius = 80.0 * escala_isla_v173
@@ -13107,8 +13107,8 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		return
 
 	# V175: distribución y escala de decoraciones ajustadas al tamaño reducido de la isla.
-	var factor_distribucion_v173 = 0.70
-	var factor_modelo_v173 = 0.82
+	var factor_distribucion_v173 = 0.56
+	var factor_modelo_v173 = 0.75
 	var usados: Array[String] = []
 	var cargados = 0
 	var ruta_volcan = _buscar_modelo_isla_fuego_v172(archivos, ["volcano", "volcan", "magma", "lava-mountain"])
@@ -13160,7 +13160,11 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		var altura = 0.22
 		var tamano = Vector3(6.0, 7.0, 6.0)
 
-		if "island" in nombre or "islet" in nombre or "floating" in nombre or "sky" in nombre:
+		# V176: los cofres son utilería pequeña, nunca estructuras del tamaño de una roca.
+		if "chest" in nombre or "cofre" in nombre or "treasure" in nombre:
+			radio = 25.0 + float(i % 3) * 3.0
+			tamano = Vector3(1.8, 1.25, 1.6)
+		elif "island" in nombre or "islet" in nombre or "floating" in nombre or "sky" in nombre:
 			radio = 49.0 + float(i % 3) * 5.0
 			altura = 3.5 if ("floating" in nombre or "sky" in nombre) else 0.22
 			tamano = Vector3(15.0, 8.0, 15.0)
@@ -13176,7 +13180,7 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		radio *= factor_distribucion_v173
 		tamano *= factor_modelo_v173
 		var punto = pos + Vector3(cos(angulo) * radio, altura, sin(angulo) * radio)
-		var punto_spawn_v173 = Vector2(0.0, 45.0)
+		var punto_spawn_v173 = Vector2(0.0, 30.0)
 		if Vector2(punto.x - pos.x, punto.z - pos.z).distance_to(punto_spawn_v173) < 15.0:
 			angulo = wrapf(angulo + PI, 0.0, TAU)
 			punto = pos + Vector3(cos(angulo) * radio, altura, sin(angulo) * radio)
@@ -13198,9 +13202,12 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		var indice_extra_v174 = int(round(float(i) * float(restantes.size() - 1) / float(maxi(1, cantidad_extra_v174 - 1))))
 		var ruta_extra_v174 = restantes[indice_extra_v174]
 		var nombre_extra_v174 = ruta_extra_v174.get_file().get_basename().to_lower()
-		var relativo_extra_v174: Vector3 = posiciones_extra_v174[i]
-		# Deja libre el área de aparición al sur de la isla.
-		if Vector2(relativo_extra_v174.x, relativo_extra_v174.z).distance_to(Vector2(0.0, 45.0)) < 17.0:
+		var relativo_extra_v174: Vector3 = posiciones_extra_v174[i] * factor_distribucion_v173
+		# No duplica cofres: ya se colocan una sola vez con escala pequeña en el anillo principal.
+		if "chest" in nombre_extra_v174 or "cofre" in nombre_extra_v174 or "treasure" in nombre_extra_v174:
+			continue
+		# Deja libre el área de aparición al sur de la isla compactada.
+		if Vector2(relativo_extra_v174.x, relativo_extra_v174.z).distance_to(Vector2(0.0, 30.0)) < 13.0:
 			continue
 		var tamano_extra_v174 = Vector3(5.5, 6.5, 5.5)
 		var altura_extra_v174 = 0.22
@@ -13222,6 +13229,6 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 	# Pequeñas vetas de lava en varios sectores para conectar visualmente las decoraciones.
 	crear_zona_lava(pos + Vector3(-45, 0.06, -12) * factor_distribucion_v173, Vector2(11, 8) * factor_modelo_v173)
 	crear_zona_lava(pos + Vector3(44, 0.06, 10) * factor_distribucion_v173, Vector2(11, 8) * factor_modelo_v173)
-	crear_zona_lava(pos + Vector3(-35, 0.06, 34), Vector2(7.5, 5.5))
-	crear_zona_lava(pos + Vector3(35, 0.06, -39), Vector2(7.5, 5.5))
+	crear_zona_lava(pos + Vector3(-35, 0.06, 34) * factor_distribucion_v173, Vector2(7.5, 5.5) * factor_modelo_v173)
+	crear_zona_lava(pos + Vector3(35, 0.06, -39) * factor_distribucion_v173, Vector2(7.5, 5.5) * factor_modelo_v173)
 	print("ECLIPSE V174: GLB de Isla de Fuego cargados: ", cargados, " | decoraciones extra: ", decoraciones_extra_cargadas_v174, " | GLB encontrados: ", archivos.size(), " | Archivos: ", archivos)
