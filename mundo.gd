@@ -10427,7 +10427,7 @@ func _buscar_modelo_cama_v190() -> String:
 		var contexto = _normalizar_ruta_modelo_v194(ruta)
 		var base = ruta.get_file().get_basename().to_lower()
 		var base_normalizada = _normalizar_ruta_modelo_v194(base)
-		if not "bed" in contexto and not "cama" in contexto:
+		if not ("bed" in contexto or "cama" in contexto):
 			continue
 		if "bedrock" in contexto or "bedroll" in contexto or "bedroom" in contexto or "lod1" in base_normalizada:
 			continue
