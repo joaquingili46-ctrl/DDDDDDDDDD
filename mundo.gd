@@ -1,6 +1,6 @@
 extends Node3D
 
-# V176: Isla Volcánica reducida y cofre ajustado a escala de utilería.
+# V178: Isla Volcánica reemplazada por Floating Volcano Island (GLB completo) y Mago de Fuego ajustado a su superficie.
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
@@ -371,7 +371,9 @@ var danos = {
 
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
-	# V176: punto de prueba reubicado hacia el centro de la isla compactada.
+	# V178: aparece sobre la isla flotante; luego se ajusta con un rayo a su superficie real.
+	if not _resolver_isla_fuego_flotante_v178().is_empty():
+		return Vector3(900.0, 110.0, -870.0)
 	return Vector3(900.0, 2.0, -870.0)
 
 
@@ -2513,7 +2515,8 @@ func crear_mundo():
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
 	crear_mago(Vector3(900, 0, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
-	crear_zona_lava(Vector3(900, 0.06, -900) + Vector3(25, 0, 20), Vector2(18, 13))
+	if _resolver_isla_fuego_flotante_v178().is_empty():
+		crear_zona_lava(Vector3(900, 0.06, -900) + Vector3(25, 0, 20), Vector2(18, 13))
 
 	# Una fortaleza remota protege el acceso al archipiélago arcano.
 	crear_castillo(Vector3(900, 0, 900) + Vector3(-28, 0, -24), -0.45, 3)
@@ -4666,6 +4669,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 
 	magos.append(mago)
 	objetos_mapa.append(pos)
+	if es_mago_fuego_v170 and not _resolver_isla_fuego_flotante_v178().is_empty():
+		call_deferred("_ajustar_nodo_a_isla_fuego_v178", mago, 0.05)
 
 
 func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
@@ -5145,70 +5150,177 @@ func crear_vegetacion_extendida_v99():
 	print("ECLIPSE VEGETACION V100: cobertura amplia, árboles y arbustos repartidos")
 
 
+# V178: detecta la isla completa descargada de MrEliptik dentro de mods/isla_fuego.
+# Fuente del modelo: Floating Volcano Island, MrEliptik, Sketchfab.
+# Licencia: Creative Commons Attribution 4.0 (CC BY 4.0).
+func _es_isla_fuego_flotante_v178(ruta: String) -> bool:
+	var nombre = ruta.get_file().get_basename().to_lower().replace("_", " ").replace("-", " ")
+	var compacto = nombre.replace(" ", "")
+	return (("floating" in nombre and "volcano" in nombre and "island" in nombre) or "floatingvolcanoisland" in compacto or "b2aa6c4676ab4808856ef28aa6ed8933" in nombre)
+
+
+func _resolver_isla_fuego_flotante_v178() -> String:
+	var archivos: Array[String] = []
+	var raices = [
+		"res://mods/isla_fuego",
+		"res://assets/models/isla_fuego",
+		"res://mods/Isla de Fuego",
+		"res://mods/Isla_de_Fuego",
+		"res://mods/isla-de-fuego"
+	]
+	for raiz in raices:
+		_listar_glb_recursivos_v172(raiz, archivos)
+	archivos.sort()
+	for ruta in archivos:
+		if _es_isla_fuego_flotante_v178(ruta) and ResourceLoader.exists(ruta):
+			return ruta
+	return ""
+
+
+func _crear_colisiones_isla_fuego_v178(raiz: Node3D) -> int:
+	if raiz == null or not is_instance_valid(raiz):
+		return 0
+	var mallas: Array[MeshInstance3D] = []
+	if raiz is MeshInstance3D:
+		mallas.append(raiz as MeshInstance3D)
+	for nodo in raiz.find_children("*", "MeshInstance3D", true, false):
+		var malla = nodo as MeshInstance3D
+		if malla != null and not mallas.has(malla):
+			mallas.append(malla)
+	var creadas = 0
+	for malla in mallas:
+		if malla.mesh == null or malla.mesh.get_surface_count() <= 0:
+			continue
+		var hijos_antes = malla.get_child_count()
+		malla.create_trimesh_collision()
+		if malla.get_child_count() > hijos_antes:
+			creadas += 1
+			for hijo in malla.get_children():
+				if hijo is StaticBody3D:
+					hijo.set_meta("suelo_excavable", true)
+					hijo.collision_layer = 1
+					hijo.collision_mask = 1
+	return creadas
+
+
+func _ajustar_nodo_a_isla_fuego_v178(nodo: Node3D, altura_extra: float = 0.0) -> void:
+	if nodo == null or not is_instance_valid(nodo):
+		return
+	# Espera a que Godot registre las colisiones del GLB en el mundo físico.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if nodo == null or not is_instance_valid(nodo):
+		return
+	var origen = nodo.global_position + Vector3(0, 180, 0)
+	var destino = nodo.global_position + Vector3(0, -240, 0)
+	var consulta = PhysicsRayQueryParameters3D.create(origen, destino)
+	consulta.collision_mask = 1
+	if nodo is CollisionObject3D:
+		consulta.exclude = [(nodo as CollisionObject3D).get_rid()]
+	var resultado = get_world_3d().direct_space_state.intersect_ray(consulta)
+	if resultado.is_empty() or not resultado.has("position"):
+		push_warning("V178: no se pudo encontrar la superficie de la nueva Isla de Fuego para ubicar: " + nodo.name)
+		return
+	var punto_superficie: Vector3 = resultado["position"]
+	nodo.global_position.y = punto_superficie.y + altura_extra
+	if nodo is CharacterBody3D:
+		(nodo as CharacterBody3D).velocity = Vector3.ZERO
+	print("ECLIPSE V178: ", nodo.name, " colocado sobre la Isla de Fuego en Y=", nodo.global_position.y)
+
+
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
-	# V176: Isla Volcánica todavía más pequeña; las demás islas mantienen su escala original.
-	var escala_isla_v173 = 0.52 if indice == 5 else 1.0
-	var acantilado = MeshInstance3D.new()
-	var forma_acantilado = CylinderMesh.new()
-	forma_acantilado.top_radius = 80.0 * escala_isla_v173
-	forma_acantilado.bottom_radius = 101.0 * escala_isla_v173
-	forma_acantilado.height = 9.0
-	forma_acantilado.radial_segments = 48
-	acantilado.mesh = forma_acantilado
-	var material_acantilado = StandardMaterial3D.new()
-	material_acantilado.albedo_color = Color("#30282a") if indice == 5 else Color("#746b5d")
-	material_acantilado.roughness = 1.0
-	acantilado.material_override = material_acantilado
-	acantilado.position = pos + Vector3(0, -4.5, 0)
-	add_child(acantilado)
+	# V178: si está descargado Floating Volcano Island, se utiliza como escenario completo.
+	var ruta_isla_fuego_v178 = _resolver_isla_fuego_flotante_v178() if indice == 5 else ""
+	var usar_isla_fuego_nueva_v178 = false
+	if not ruta_isla_fuego_v178.is_empty():
+		var visual_isla_fuego_v178 = _poner_glb_visual_v144(
+			self,
+			ruta_isla_fuego_v178,
+			"Isla_Flotante_Fuego_MrEliptik_V178",
+			pos,
+			Vector3(92, 92, 92),
+			0.0
+		)
+		if visual_isla_fuego_v178 != null:
+			var colisiones_isla_v178 = _crear_colisiones_isla_fuego_v178(visual_isla_fuego_v178)
+			if colisiones_isla_v178 > 0:
+				usar_isla_fuego_nueva_v178 = true
+				print("ECLIPSE V178: nueva isla completa cargada: ", ruta_isla_fuego_v178, " | mallas con colisión=", colisiones_isla_v178)
+			else:
+				visual_isla_fuego_v178.queue_free()
+				push_warning("V178: el GLB de la isla se cargó, pero no generó colisiones. Se utilizará la isla de respaldo.")
+		else:
+			push_warning("V178: no se pudo instanciar la nueva isla. Se utilizará la isla de respaldo.")
 
-	var playa = MeshInstance3D.new()
-	var forma_playa = CylinderMesh.new()
-	forma_playa.top_radius = 84.0 * escala_isla_v173
-	forma_playa.bottom_radius = 84.0 * escala_isla_v173
-	forma_playa.height = 0.08
-	forma_playa.radial_segments = 64
-	playa.mesh = forma_playa
-	var material_playa = StandardMaterial3D.new()
-	material_playa.albedo_color = Color("#493632") if indice == 5 else Color("#b6a477")
-	material_playa.roughness = 1.0
-	playa.material_override = material_playa
-	playa.position = pos + Vector3(0, 0.04, 0)
-	add_child(playa)
+	# La plataforma cilíndrica solo se crea para las islas que no tienen un GLB completo.
+	if not usar_isla_fuego_nueva_v178:
+		var escala_isla_v173 = 0.52 if indice == 5 else 1.0
+		var acantilado = MeshInstance3D.new()
+		var forma_acantilado = CylinderMesh.new()
+		forma_acantilado.top_radius = 80.0 * escala_isla_v173
+		forma_acantilado.bottom_radius = 101.0 * escala_isla_v173
+		forma_acantilado.height = 9.0
+		forma_acantilado.radial_segments = 48
+		acantilado.mesh = forma_acantilado
+		var material_acantilado = StandardMaterial3D.new()
+		material_acantilado.albedo_color = Color("#30282a") if indice == 5 else Color("#746b5d")
+		material_acantilado.roughness = 1.0
+		acantilado.material_override = material_acantilado
+		acantilado.position = pos + Vector3(0, -4.5, 0)
+		add_child(acantilado)
 
-	var terreno = StaticBody3D.new()
-	terreno.position = pos
-	terreno.set_meta("suelo_excavable", true)
-	add_child(terreno)
-	var colision_terreno = CollisionShape3D.new()
-	var forma_colision = CylinderShape3D.new()
-	forma_colision.radius = 80.0 * escala_isla_v173
-	forma_colision.height = 0.20
-	colision_terreno.shape = forma_colision
-	colision_terreno.position.y = 0.10
-	terreno.add_child(colision_terreno)
+		var playa = MeshInstance3D.new()
+		var forma_playa = CylinderMesh.new()
+		forma_playa.top_radius = 84.0 * escala_isla_v173
+		forma_playa.bottom_radius = 84.0 * escala_isla_v173
+		forma_playa.height = 0.08
+		forma_playa.radial_segments = 64
+		playa.mesh = forma_playa
+		var material_playa = StandardMaterial3D.new()
+		material_playa.albedo_color = Color("#493632") if indice == 5 else Color("#b6a477")
+		material_playa.roughness = 1.0
+		playa.material_override = material_playa
+		playa.position = pos + Vector3(0, 0.04, 0)
+		add_child(playa)
 
-	var superficie = MeshInstance3D.new()
-	var forma_superficie = CylinderMesh.new()
-	forma_superficie.top_radius = 79.0 * escala_isla_v173
-	forma_superficie.bottom_radius = 79.0 * escala_isla_v173
-	forma_superficie.height = 0.12
-	forma_superficie.radial_segments = 64
-	superficie.mesh = forma_superficie
-	var material_superficie = StandardMaterial3D.new()
-	material_superficie.albedo_color = Color("#603d36") if indice == 5 else color
-	material_superficie.roughness = 1.0
-	superficie.material_override = material_superficie
-	superficie.position.y = 0.14
-	terreno.add_child(superficie)
+		var terreno = StaticBody3D.new()
+		terreno.position = pos
+		terreno.set_meta("suelo_excavable", true)
+		add_child(terreno)
+		var colision_terreno = CollisionShape3D.new()
+		var forma_colision = CylinderShape3D.new()
+		forma_colision.radius = 80.0 * escala_isla_v173
+		forma_colision.height = 0.20
+		colision_terreno.shape = forma_colision
+		colision_terreno.position.y = 0.10
+		terreno.add_child(colision_terreno)
+
+		var superficie = MeshInstance3D.new()
+		var forma_superficie = CylinderMesh.new()
+		forma_superficie.top_radius = 79.0 * escala_isla_v173
+		forma_superficie.bottom_radius = 79.0 * escala_isla_v173
+		forma_superficie.height = 0.12
+		forma_superficie.radial_segments = 64
+		superficie.mesh = forma_superficie
+		var material_superficie = StandardMaterial3D.new()
+		material_superficie.albedo_color = Color("#603d36") if indice == 5 else color
+		material_superficie.roughness = 1.0
+		superficie.material_override = material_superficie
+		superficie.position.y = 0.14
+		terreno.add_child(superficie)
 
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
 	var cartel = Label3D.new()
 	cartel.text = nombre
-	cartel.position = pos + Vector3(0, 2.8, 0)
+	if usar_isla_fuego_nueva_v178:
+		# Crédito visible del modelo con licencia CC BY 4.0.
+		cartel.text = "Isla Volcánica\nFloating Volcano Island · MrEliptik\nCC BY 4.0"
+		cartel.font_size = 26
+	else:
+		cartel.font_size = 42
+	cartel.position = pos + Vector3(0, 2.8 if not usar_isla_fuego_nueva_v178 else 94.0, 0)
 	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	cartel.font_size = 42
 	cartel.pixel_size = 0.009
 	cartel.modulate = Color("#fff2d2")
 	add_child(cartel)
@@ -5218,8 +5330,10 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		crear_decoracion_isla_hielo_v161(pos)
 		return
 
-	# V172: la Isla Volcánica usa los modelos GLB descargados, sin la vegetación genérica.
+	# V178: la isla flotante ya trae volcán, lava y decoración; no se mezclan los packs viejos.
 	if indice == 5:
+		if usar_isla_fuego_nueva_v178:
+			return
 		crear_decoracion_isla_fuego_v172(pos)
 		return
 
@@ -8237,6 +8351,8 @@ func crear_jugador():
 	# V171: spawn temporal de prueba en la Isla Volcánica, cerca del Mago de Fuego.
 	jugador.position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else Vector3(0, 2, 0)
 	add_child(jugador)
+	if MODO_PRUEBA_ISLA_FUEGO_V171 and not _resolver_isla_fuego_flotante_v178().is_empty():
+		call_deferred("_ajustar_nodo_a_isla_fuego_v178", jugador, 1.0)
 
 	var col = CollisionShape3D.new()
 	var forma = CapsuleShape3D.new()
@@ -9953,6 +10069,8 @@ func crear_vendedor_isla(pos: Vector3, nombre: String, tipo: String, color: Colo
 	vendedor.add_child(cartel)
 	vendedores.append(vendedor)
 	objetos_mapa.append(pos)
+	if nombre == "Forjador Volcánico" and not _resolver_isla_fuego_flotante_v178().is_empty():
+		call_deferred("_ajustar_nodo_a_isla_fuego_v178", vendedor, 0.0)
 
 
 func catalogo_vendedor(tipo: String) -> Array:
@@ -13143,6 +13261,9 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 	for raiz in raices:
 		_listar_glb_recursivos_v172(raiz, archivos)
 	archivos.sort()
+	for ruta_completa_v178 in archivos.duplicate():
+		if _es_isla_fuego_flotante_v178(ruta_completa_v178):
+			archivos.erase(ruta_completa_v178)
 
 	if archivos.is_empty():
 		push_warning("V172: no se encontraron GLB de Isla de Fuego. Revisá que ambos packs estén dentro de assets/models/isla_fuego/ o mods/Isla de Fuego/.")
