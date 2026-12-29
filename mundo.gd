@@ -10268,11 +10268,12 @@ func _buscar_modelo_refugio_v190() -> String:
 		if not ("mountain refuge hut" in minuscula or "mountain-refuge-hut" in minuscula or "mountain_refuge_hut" in minuscula):
 			continue
 		var archivo = ruta.get_file().to_lower()
-		if "lod1" in archivo or "lod_1" in archivo:
+		var archivo_normalizado = archivo.replace(" ", "").replace("_", "").replace("-", "")
+		if "lod1" in archivo_normalizado:
 			continue
 		if primera_opcion.is_empty():
 			primera_opcion = ruta
-		if "lod0" in archivo or "lod_0" in archivo:
+		if "lod0" in archivo_normalizado:
 			return ruta
 		if not ("-hd" in archivo or "_hd" in archivo):
 			return ruta
@@ -10288,7 +10289,8 @@ func _buscar_modelo_cama_v190() -> String:
 		var base = ruta.get_file().get_basename().to_lower()
 		if not ("bed" in base or "cama" in base):
 			continue
-		if "bedrock" in base or "bedroll" in base or "bedroom" in base or "lod1" in base or "lod_1" in base:
+		var base_normalizada = base.replace(" ", "").replace("_", "").replace("-", "")
+		if "bedrock" in base_normalizada or "bedroll" in base_normalizada or "bedroom" in base_normalizada or "lod1" in base_normalizada:
 			continue
 		var puntuacion = 0
 		if base == "bed" or base == "cama":
@@ -10342,9 +10344,9 @@ func _configurar_puerta_refugio_v190(modelo: Node3D) -> void:
 
 	var colision = CollisionShape3D.new()
 	var forma = BoxShape3D.new()
-	forma.size = Vector3(0.16, 2.0, 1.0)
+	forma.size = Vector3(1.0, 2.0, 0.16)
 	colision.shape = forma
-	colision.position = Vector3(0.0, 1.0, 0.5)
+	colision.position = Vector3(0.5, 1.0, 0.0)
 	cuerpo_puerta.add_child(colision)
 	print("ECLIPSE V190: puerta animable y collider enlazados al pivote door.")
 
