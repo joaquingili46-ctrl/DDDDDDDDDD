@@ -13183,7 +13183,42 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		if _colocar_modelo_isla_fuego_v172(ruta, "Decoracion_Fuego_V173_%02d" % i, punto, tamano, angulo + 0.4):
 			cargados += 1
 
-	# Dos charcas de lava complementan las piezas GLB y hacen legible el bioma volcánico.
+	# V174: segunda capa de decoración GLB para llenar los espacios grandes de la isla.
+	# Reutiliza piezas distintas del pack a escala menor, distribuidas por sectores.
+	var posiciones_extra_v174: Array[Vector3] = [
+		Vector3(-52, 0, -34), Vector3(-59, 0, -3), Vector3(-49, 0, 31),
+		Vector3(-29, 0, 52), Vector3(29, 0, 52), Vector3(50, 0, 34),
+		Vector3(59, 0, 2), Vector3(43, 0, -40), Vector3(-34, 0, -45),
+		Vector3(-39, 0, 18), Vector3(39, 0, 19), Vector3(32, 0, -32)
+	]
+	var decoraciones_extra_cargadas_v174 = 0
+	for i in range(mini(posiciones_extra_v174.size(), restantes.size())):
+		var ruta_extra_v174 = restantes[i]
+		var nombre_extra_v174 = ruta_extra_v174.get_file().get_basename().to_lower()
+		var relativo_extra_v174: Vector3 = posiciones_extra_v174[i]
+		# Deja libre el área de aparición al sur de la isla.
+		if Vector2(relativo_extra_v174.x, relativo_extra_v174.z).distance_to(Vector2(0.0, 45.0)) < 17.0:
+			continue
+		var tamano_extra_v174 = Vector3(5.5, 6.5, 5.5)
+		var altura_extra_v174 = 0.22
+		if "island" in nombre_extra_v174 or "islet" in nombre_extra_v174 or "floating" in nombre_extra_v174 or "sky" in nombre_extra_v174:
+			tamano_extra_v174 = Vector3(11.0, 7.0, 11.0)
+			altura_extra_v174 = 3.2
+		elif "lava" in nombre_extra_v174 or "pool" in nombre_extra_v174 or "river" in nombre_extra_v174:
+			tamano_extra_v174 = Vector3(9.0, 1.8, 8.0)
+		elif "spike" in nombre_extra_v174 or "pillar" in nombre_extra_v174 or "crystal" in nombre_extra_v174 or "shard" in nombre_extra_v174:
+			tamano_extra_v174 = Vector3(4.5, 8.5, 4.5)
+		elif "rock" in nombre_extra_v174 or "obsidian" in nombre_extra_v174 or "boulder" in nombre_extra_v174:
+			tamano_extra_v174 = Vector3(6.5, 5.5, 6.5)
+		tamano_extra_v174 *= factor_modelo_v173 * 0.88
+		var punto_extra_v174 = pos + Vector3(relativo_extra_v174.x, altura_extra_v174, relativo_extra_v174.z)
+		if _colocar_modelo_isla_fuego_v172(ruta_extra_v174, "Detalle_Extra_Fuego_V174_%02d" % i, punto_extra_v174, tamano_extra_v174, float(i) * 0.71):
+			decoraciones_extra_cargadas_v174 += 1
+			cargados += 1
+
+	# Pequeñas vetas de lava en varios sectores para conectar visualmente las decoraciones.
 	crear_zona_lava(pos + Vector3(-45, 0.06, -12) * factor_distribucion_v173, Vector2(11, 8) * factor_modelo_v173)
 	crear_zona_lava(pos + Vector3(44, 0.06, 10) * factor_distribucion_v173, Vector2(11, 8) * factor_modelo_v173)
-	print("ECLIPSE V172: modelos GLB de Isla de Fuego cargados: ", cargados, " / ", archivos.size(), " | Archivos: ", archivos)
+	crear_zona_lava(pos + Vector3(-35, 0.06, 34), Vector2(7.5, 5.5))
+	crear_zona_lava(pos + Vector3(35, 0.06, -39), Vector2(7.5, 5.5))
+	print("ECLIPSE V174: GLB de Isla de Fuego cargados: ", cargados, " | decoraciones extra: ", decoraciones_extra_cargadas_v174, " | GLB encontrados: ", archivos.size(), " | Archivos: ", archivos)
