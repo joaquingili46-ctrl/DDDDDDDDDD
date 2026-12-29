@@ -1,11 +1,11 @@
 extends Node3D
 
-# V190: refugios Mountain Refuge Hut compactos, interiores con cama/cofre y puerta interactiva.
-# El modo de prueba y el bloqueo de guardado permanecen hasta validar el océano de Isla de Fuego.
+# V191: restaurado el inicio normal y el sistema completo de partidas.
+# La Isla de Fuego ya no fuerza el punto de aparición ni bloquea guardar/cargar.
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
-const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
-const MODO_GUARDADO_DESACTIVADO_V185: bool = true
+const MODO_PRUEBA_ISLA_FUEGO_V171: bool = false
+const MODO_GUARDADO_DESACTIVADO_V185: bool = false
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
 var mezcla_movimiento_v47: float = 0.0
@@ -12241,7 +12241,36 @@ func _resolver_proyectil_enemigo_noche_v187(proyectil: Node3D, destino: Vector3,
 			iniciar_muerte()
 
 
-# IA para enemigos terrestres, hechicero volador y mini dragón volador.
+# V191: búsqueda recursiva de los GLB definitivos de los tres enemigos nocturnos.
+# Revisa assets/models y sus subcarpetas para no depender de una carpeta con nombre exacto.
+func _normalizar_nombre_modelo_noche_v191(nombre: String) -> String:
+	return nombre.to_lower().replace(" ", "").replace("_", "").replace("-", "").replace(".glb", "").replace(".gltf", "")
+
+
+func _buscar_modelo_enemigo_noche_v191(candidatos: Array[String]) -> String:
+	_preparar_indice_modelos_aldea_v190()
+	# Primero coincidencia exacta del nombre del archivo.
+	for candidato in candidatos:
+		var clave = _normalizar_nombre_modelo_noche_v191(candidato)
+		for elemento in indice_glb_modelos_v155:
+			var ruta = str(elemento)
+			var base = _normalizar_nombre_modelo_noche_v191(ruta.get_file().get_basename())
+			if base == clave and ResourceLoader.exists(ruta):
+				return ruta
+	# Como respaldo, permite sufijos de versión/exportación, evitando términos demasiado cortos.
+	for candidato in candidatos:
+		var clave = _normalizar_nombre_modelo_noche_v191(candidato)
+		if clave.length() < 5:
+			continue
+		for elemento in indice_glb_modelos_v155:
+			var ruta = str(elemento)
+			var base = _normalizar_nombre_modelo_noche_v191(ruta.get_file().get_basename())
+			if base.contains(clave) and ResourceLoader.exists(ruta):
+				return ruta
+	return ""
+
+
+# IA para enemigos terrestres y hechicero volador: solo tres arquetipos nocturnos.
 func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, direccion: Vector3, distancia: float) -> void:
 	var tipo = str(enemigo.get_meta("enemigo_noche_tipo_v187", "espada"))
 	var cooldown = maxf(0.0, float(enemigo.get_meta("reloj_ataque_noche_v187", 0.0)) - delta)
@@ -12339,21 +12368,27 @@ func crear_monstruo():
 		0:
 			tipo_noche_v188 = "espada"
 			nombre_noche_v188 = "Guerrero nocturno"
-			ruta_modelo_v188 = "res://assets/models/Orc Enemy.glb"
+			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["guardian_nocturno", "night-warrior", "man-at-arms", "orc enemy"])
+			if ruta_modelo_v188.is_empty():
+				ruta_modelo_v188 = "res://assets/models/Orc Enemy.glb"
 			tamano_modelo_v188 = Vector3(2.0, 2.8, 2.0)
 			color_respaldo_v188 = Color("#756a50")
 			vida_base_v188 = 125
 		1:
 			tipo_noche_v188 = "garras"
 			nombre_noche_v188 = "Bestia de garras"
-			ruta_modelo_v188 = "res://assets/models/enemigos/low-poly-demon.glb" if ResourceLoader.exists("res://assets/models/enemigos/low-poly-demon.glb") else "res://assets/models/Blue Demon.glb"
+			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["bestia_garras", "bestia-de-garras", "claw-beast", "beast-claws", "low-poly-demon", "blue demon"])
+			if ruta_modelo_v188.is_empty():
+				ruta_modelo_v188 = "res://assets/models/Blue Demon.glb"
 			tamano_modelo_v188 = Vector3(2.3, 2.8, 2.2)
 			color_respaldo_v188 = Color("#3f5677")
 			vida_base_v188 = 145
 		2:
 			tipo_noche_v188 = "volador_magico"
 			nombre_noche_v188 = "Hechicero volador"
-			ruta_modelo_v188 = "res://assets/models/Wizard.glb" if ResourceLoader.exists("res://assets/models/Wizard.glb") else "res://assets/models/Ghost.glb"
+			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["hechicero_volador", "hechicero-volador", "old-wizard", "wizard"])
+			if ruta_modelo_v188.is_empty():
+				ruta_modelo_v188 = "res://assets/models/Wizard.glb" if ResourceLoader.exists("res://assets/models/Wizard.glb") else "res://assets/models/Ghost.glb"
 			tamano_modelo_v188 = Vector3(2.1, 2.8, 2.1)
 			color_respaldo_v188 = Color("#766a9b")
 			vida_base_v188 = 110
@@ -14335,4 +14370,4 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 	crear_zona_lava(pos + Vector3(44, 0.06, 10) * factor_distribucion_v173, Vector2(11, 8) * factor_modelo_v173)
 	crear_zona_lava(pos + Vector3(-35, 0.06, 34) * factor_distribucion_v173, Vector2(7.5, 5.5) * factor_modelo_v173)
 	crear_zona_lava(pos + Vector3(35, 0.06, -39) * factor_distribucion_v173, Vector2(7.5, 5.5) * factor_modelo_v173)
-	print("ECLIPSE V177: GLB de Isla de Fuego cargados: ", cargados, " | decoraciones extra: ", decoraciones_extra_cargadas_v174, " | GLB encontrados: ", archivos.size(), " | Archivos: ", archivos)
+	print("ECLIPSE V191: Isla de Fuego | modelos colocados: %d | decoraciones extra: %d | GLB encontrados: %d" % [cargados, decoraciones_extra_cargadas_v174, archivos.size()])
