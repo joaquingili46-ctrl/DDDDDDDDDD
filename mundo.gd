@@ -13252,14 +13252,20 @@ func actualizar_respawns_v202(delta: float) -> void:
 	# Los relojes avanzan únicamente mientras la partida está activa.
 	for clave_castillo_v202 in respawn_castillos_v202.keys():
 		var indice_castillo_v202 = int(str(clave_castillo_v202))
-		var jefe_activo_v202 = false
+		var jefe_inicial_v202: Node3D = null
 		for enemigo_v202 in enemigos:
 			if is_instance_valid(enemigo_v202) and bool(enemigo_v202.get_meta("jefe", false)) and int(enemigo_v202.get_meta("indice_castillo_v139", -1)) == indice_castillo_v202:
-				jefe_activo_v202 = true
+				jefe_inicial_v202 = enemigo_v202
 				break
-		if jefe_activo_v202:
-			respawn_castillos_v202.erase(clave_castillo_v202)
-			continue
+		# Al cargar una partida el mapa crea primero los jefes por defecto.
+		# Si hay un reloj guardado, quitamos esa copia inicial y respetamos el tiempo restante.
+		if is_instance_valid(jefe_inicial_v202):
+			var id_visual_sentado_v202 = int(jefe_inicial_v202.get_meta("sentado_visual_id_v142", 0))
+			var visual_sentado_v202 = instance_from_id(id_visual_sentado_v202) as Node3D if id_visual_sentado_v202 != 0 else null
+			if is_instance_valid(visual_sentado_v202):
+				visual_sentado_v202.queue_free()
+			enemigos.erase(jefe_inicial_v202)
+			jefe_inicial_v202.queue_free()
 		var restante_castillo_v202 = float(respawn_castillos_v202.get(clave_castillo_v202, 1800.0)) - delta
 		if restante_castillo_v202 <= 0.0:
 			var castillo_v202 = get_node_or_null("Fortaleza_%d" % indice_castillo_v202) as Node3D
@@ -13275,14 +13281,17 @@ func actualizar_respawns_v202(delta: float) -> void:
 
 	for clave_mago_v202 in respawn_magos_v202.keys():
 		var indice_mago_v202 = int(str(clave_mago_v202))
-		var mago_activo_v202 = false
+		var mago_inicial_v202: Node3D = null
 		for mago_v202 in magos:
 			if is_instance_valid(mago_v202) and int(mago_v202.get_meta("indice_mago_v202", -1)) == indice_mago_v202:
-				mago_activo_v202 = true
+				mago_inicial_v202 = mago_v202
 				break
-		if mago_activo_v202:
-			respawn_magos_v202.erase(clave_mago_v202)
-			continue
+		# Al cargar la escena también se crean los cuatro magos iniciales.
+		# Si el guardado dice que uno está esperando su respawn, se elimina esa copia.
+		if is_instance_valid(mago_inicial_v202):
+			magos.erase(mago_inicial_v202)
+			enemigos.erase(mago_inicial_v202)
+			mago_inicial_v202.queue_free()
 		var restante_mago_v202 = float(respawn_magos_v202.get(clave_mago_v202, 5400.0)) - delta
 		if restante_mago_v202 <= 0.0:
 			_crear_mago_por_indice_v202(indice_mago_v202)
