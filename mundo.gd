@@ -1221,7 +1221,7 @@ func _capturar_dragones_domesticados_v139() -> Array:
 	var salida: Array = []
 	for dragon in dragones:
 		if is_instance_valid(dragon) and str(dragon.get_meta("nombre_dragon", "")) == "Dragon de fuego" and bool(dragon.get_meta("domesticado", false)):
-			salida.append({}
+			salida.append({
 				"indice": int(dragon.get_meta("indice_dragon_v139", -1)),
 				"nombre": str(dragon.get_meta("nombre_dragon", "Dragón")),
 				"companero": dragon == dragon_companero
