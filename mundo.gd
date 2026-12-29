@@ -5146,8 +5146,8 @@ func crear_vegetacion_extendida_v99():
 
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
-	# V173: la Isla Volcánica se reduce sin modificar las dimensiones de las demás islas.
-	var escala_isla_v173 = 0.82 if indice == 5 else 1.0
+	# V175: la Isla Volcánica se reduce nuevamente; las demás islas conservan su tamaño.
+	var escala_isla_v173 = 0.68 if indice == 5 else 1.0
 	var acantilado = MeshInstance3D.new()
 	var forma_acantilado = CylinderMesh.new()
 	forma_acantilado.top_radius = 80.0 * escala_isla_v173
@@ -13106,9 +13106,9 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		print("ECLIPSE V172: 0 GLB de fuego encontrados. Raíces revisadas: ", raices)
 		return
 
-	# V173: concentración de decoración para una isla un 18% más compacta.
-	var factor_distribucion_v173 = 0.82
-	var factor_modelo_v173 = 0.92
+	# V175: distribución y escala de decoraciones ajustadas al tamaño reducido de la isla.
+	var factor_distribucion_v173 = 0.70
+	var factor_modelo_v173 = 0.82
 	var usados: Array[String] = []
 	var cargados = 0
 	var ruta_volcan = _buscar_modelo_isla_fuego_v172(archivos, ["volcano", "volcan", "magma", "lava-mountain"])
