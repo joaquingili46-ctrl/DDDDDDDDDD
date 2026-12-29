@@ -1,7 +1,7 @@
 extends Node3D
 
-# V195: Mountain Refuge Hut aplicado SOLO a las cabañas dispersas; casas de aldeas restauradas a timber-house.
-# Camas/cofres dentro de cabañas GLB y cofres de cabañas persistentes en partidas.
+# V196: GLB mineros (vetas, portal, soportes, vagoneta, pico y pala) y selector nocturno por ruta/carpeta.
+# V195: refugios Mountain Refuge Hut solo en cabañas dispersas; aldeas mantienen sus casas previas.
 
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
@@ -570,7 +570,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 195  ·  REFUGIOS DISPERSOS"
+			version.text = "VERSIÓN 196  ·  GLB MINERÍA Y ENEMIGOS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -5855,6 +5855,97 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		crear_recurso_especial(pos + Vector3(35, 0.20, 30), "Cristal dracónico", Color("#a77be8"))
 
 
+# V196: buscador GLB flexible. Reconoce el nombre del archivo o una carpeta que contenga LOD0.glb.
+func _normalizar_alias_modelo_v196(nombre: String) -> String:
+	return nombre.to_lower().replace(" ", "").replace("_", "").replace("-", "").replace(".", "").replace("&", "and")
+
+
+func _buscar_glb_por_alias_v196(candidatos: Array, carpeta_preferida: String = "") -> String:
+	_preparar_indice_modelos_aldea_v190()
+	var mejor_ruta = ""
+	var mejor_puntuacion = -1
+	for elemento in indice_glb_modelos_v155:
+		var ruta = str(elemento)
+		if ruta.get_extension().to_lower() != "glb" or not ResourceLoader.exists(ruta):
+			continue
+		var ruta_min = ruta.to_lower()
+		if "lod1" in _normalizar_alias_modelo_v196(ruta_min) or "allassets" in _normalizar_alias_modelo_v196(ruta_min):
+			continue
+		var base = _normalizar_alias_modelo_v196(ruta.get_file().get_basename())
+		var segmentos = ruta.get_base_dir().split("/")
+		var puntuacion = -1
+		for candidato in candidatos:
+			var clave = _normalizar_alias_modelo_v196(str(candidato))
+			if clave.length() < 3:
+				continue
+			if base == clave:
+				puntuacion = maxi(puntuacion, 1200 + clave.length())
+			elif base.contains(clave):
+				puntuacion = maxi(puntuacion, 900 + clave.length())
+			for segmento in segmentos:
+				var carpeta = _normalizar_alias_modelo_v196(str(segmento))
+				if carpeta == clave:
+					puntuacion = maxi(puntuacion, 700 + clave.length())
+				elif carpeta.contains(clave):
+					puntuacion = maxi(puntuacion, 500 + clave.length())
+		if puntuacion >= 0 and not carpeta_preferida.is_empty() and ruta_min.contains(carpeta_preferida.to_lower()):
+			puntuacion += 40
+		if puntuacion > mejor_puntuacion:
+			mejor_puntuacion = puntuacion
+			mejor_ruta = ruta
+	if not mejor_ruta.is_empty():
+		print("ECLIPSE V196: GLB seleccionado | categoría=", carpeta_preferida, " | ", mejor_ruta)
+	return mejor_ruta
+
+
+func _buscar_modelo_mineral_v196(recurso: String) -> String:
+	var alias: Array = []
+	match recurso:
+		"Hierro":
+			alias = ["iron-ore-rock", "iron-ore", "ore-iron", "iron-vein", "iron"]
+		"Oro":
+			alias = ["gold-ore-rock", "gold-ore", "ore-gold", "gold-vein", "gold"]
+		"Cobre":
+			alias = ["copper-ore-rock", "copper-ore", "ore-copper", "copper-vein", "copper"]
+		"Carbón", "Carbon":
+			alias = ["coal-seam-rock", "coal-ore", "ore-coal", "coal-vein", "coal"]
+		"Obsidiana":
+			alias = ["obsidian-ore", "obsidian-vein", "obsidian"]
+		"Cristal dracónico":
+			alias = ["dragon-crystal-ore", "dragon-crystal", "draconic-crystal", "crystal-ore"]
+		"Cristal lunar":
+			alias = ["moon-crystal-ore", "moon-crystal", "lunar-crystal", "crystal-ore"]
+		"Esencia arcana":
+			alias = ["arcane-crystal-ore", "arcane-crystal", "arcane-ore", "crystal-ore"]
+	return _buscar_glb_por_alias_v196(alias, "minerales")
+
+
+func _poner_herramienta_glb_en_mano_v196(tipo: String) -> bool:
+	var alias: Array = []
+	var categoria = "herramientas_mineria"
+	match tipo:
+		"pico":
+			alias = ["mining-pickaxe", "mining-pick", "pickaxe", "pick-axe", "pico-mineria", "pico"]
+		"pala":
+			alias = ["mining-shovel", "shovel", "spade", "pala-mineria", "pala"]
+		_:
+			return false
+	var ruta = _buscar_glb_por_alias_v196(alias, categoria)
+	if ruta.is_empty():
+		return false
+	var visual = _poner_glb_visual_v144(
+		mano, ruta, "Herramienta_GLb_V196",
+		Vector3(0.0, 0.0, -0.30),
+		Vector3(0.88, 0.88, 0.88),
+		0.0
+	)
+	if visual == null:
+		push_warning("ECLIPSE V196: se encontró herramienta GLB pero no se pudo instanciar: " + ruta)
+		return false
+	print("ECLIPSE V196: herramienta en mano | tipo=", tipo, " | ", ruta)
+	return true
+
+
 # V129: escalera abierta de mina, sin puerta ni plataforma de ascensor.
 func crear_escalera_abierta_mina_v129(padre: Node3D, ancho: float = 2.8, cantidad_pasos: int = 9, altura_inicio: float = 0.9, desnivel: float = 0.19, sentido_z: float = -1.0, ascendente: bool = false):
 	var madera = Color("#69472f")
@@ -5908,11 +5999,10 @@ func crear_escalera_abierta_mina_v129(padre: Node3D, ancho: float = 2.8, cantida
 
 # V129: entrada irregular de mina. La boca está abierta y la escalera se pierde bajo tierra.
 func crear_boca_mina_abierta_v129(entrada: StaticBody3D):
-	var ruta_portal_v153 = _resolver_glb_aldea_v153([
-		"mine-entrance-wooden-portal.glb",
-		"mine-entrance.glb",
-		"mine-entrance-wood.glb"
-	])
+	var ruta_portal_v153 = _buscar_glb_por_alias_v196([
+		"mine-entrance-wooden-portal", "wooden-mine-entrance",
+		"mine-entrance", "mine-portal", "mine-entrance-frame"
+	], "minas")
 	var portal_glb_v153: Node3D = null
 	if not ruta_portal_v153.is_empty():
 		portal_glb_v153 = _poner_glb_visual_v144(
@@ -6201,11 +6291,22 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 		caja_cueva(estructura, Vector3(0.8, 8.0, 22), Vector3(lado * 66.0, 4.0, 0), piedra_pared, true)
 		caja_cueva(estructura, Vector3(23, 0.65, 22), Vector3(x_sala, 8.1, 0), piedra_pared)
 
-		# Armazones de madera espaciados para dar profundidad visual al túnel.
+		# V196: si el pack trae un marco de soporte GLB, se usa en lugar de los postes básicos.
+		var ruta_soporte_mina_v196 = _buscar_glb_por_alias_v196(
+			["mine-support-frame", "wooden-mine-support", "timber-mine-support", "mine-frame", "support-frame"],
+			"minas"
+		)
 		for avance in [23.0, 31.0, 39.0]:
-			caja(estructura, Vector3(0.34, 7.1, 0.34), Vector3(lado * avance, 3.65, -2.82), madera_soporte)
-			caja(estructura, Vector3(0.34, 7.1, 0.34), Vector3(lado * avance, 3.65, 2.82), madera_soporte)
-			caja(estructura, Vector3(0.42, 0.38, 6.2), Vector3(lado * avance, 7.25, 0), Color("#79573a"))
+			var soporte_glb_v196: Node3D = null
+			if not ruta_soporte_mina_v196.is_empty():
+				soporte_glb_v196 = _poner_glb_visual_v144(
+					estructura, ruta_soporte_mina_v196, "Soporte_Mina_GLb_V196",
+					Vector3(lado * avance, 0.0, 0.0), Vector3(6.0, 7.3, 6.1), 0.0
+				)
+			if soporte_glb_v196 == null:
+				caja(estructura, Vector3(0.34, 7.1, 0.34), Vector3(lado * avance, 3.65, -2.82), madera_soporte)
+				caja(estructura, Vector3(0.34, 7.1, 0.34), Vector3(lado * avance, 3.65, 2.82), madera_soporte)
+				caja(estructura, Vector3(0.42, 0.38, 6.2), Vector3(lado * avance, 7.25, 0), Color("#79573a"))
 
 		# Estalactitas y estalagmitas para evitar que las salas parezcan cajas vacías.
 		for punto_roca in [Vector2(-7.0, -7.0), Vector2(6.0, -6.0), Vector2(-6.0, 7.0), Vector2(7.0, 6.0)]:
@@ -6220,14 +6321,25 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 		luz_galeria.light_color = Color("#e2a76a") if nivel < 3 else Color("#9e83dc")
 		estructura.add_child(luz_galeria)
 
-		# Un pequeño carro minero decorativo, separado del recorrido principal.
-		var carro = Node3D.new()
-		estructura.add_child(carro)
-		carro.position = Vector3(x_sala, 0.0, 7.6)
-		caja(carro, Vector3(1.55, 0.62, 1.1), Vector3(0, 0.68, 0), Color("#765338"))
-		caja(carro, Vector3(1.75, 0.12, 1.3), Vector3(0, 1.02, 0), Color("#8c6746"))
-		for rueda_x in [-0.68, 0.68]:
-			var rueda = esfera(carro, Vector3(rueda_x, 0.30, 0.0), Vector3(0.28, 0.28, 0.28), Color("#34383b"))
+		# V196: carro GLB del pack de minería; respaldo procedural si el pack no incluye uno.
+		var ruta_carro_mina_v196 = _buscar_glb_por_alias_v196(
+			["mine-cart", "minecart", "mining-cart", "ore-cart", "ore-wagon"],
+			"minas"
+		)
+		var carro_glb_v196: Node3D = null
+		if not ruta_carro_mina_v196.is_empty():
+			carro_glb_v196 = _poner_glb_visual_v144(
+				estructura, ruta_carro_mina_v196, "Carro_Mina_GLb_V196",
+				Vector3(x_sala, 0.0, 7.6), Vector3(1.9, 1.55, 1.65), 0.0
+			)
+		if carro_glb_v196 == null:
+			var carro = Node3D.new()
+			estructura.add_child(carro)
+			carro.position = Vector3(x_sala, 0.0, 7.6)
+			caja(carro, Vector3(1.55, 0.62, 1.1), Vector3(0, 0.68, 0), Color("#765338"))
+			caja(carro, Vector3(1.75, 0.12, 1.3), Vector3(0, 1.02, 0), Color("#8c6746"))
+			for rueda_x in [-0.68, 0.68]:
+				var rueda = esfera(carro, Vector3(rueda_x, 0.30, 0.0), Vector3(0.28, 0.28, 0.28), Color("#34383b"))
 
 		# Los minerales se vuelven más raros en las cámaras profundas.
 		if nivel == 1:
@@ -6417,7 +6529,9 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 		"Esencia arcana":
 			candidatos_mena_v153 = ["arcane-crystal-ore.glb", "arcane-crystal.glb", "crystal-ore.glb"]
 
-	var ruta_mena_v153 = _resolver_glb_aldea_v153(candidatos_mena_v153)
+	var ruta_mena_v153 = _buscar_modelo_mineral_v196(recurso)
+	if ruta_mena_v153.is_empty():
+		ruta_mena_v153 = _resolver_glb_aldea_v153(candidatos_mena_v153)
 	var visual_mena_v153: Node3D = null
 	if not ruta_mena_v153.is_empty():
 		visual_mena_v153 = _poner_glb_visual_v144(nodo, ruta_mena_v153, "Mena_GLb_V153", Vector3(0, 0, 0), Vector3(2.3, 2.0, 2.1), 0.0)
@@ -9535,8 +9649,13 @@ func equipar(nombre: String):
 	elif nombre == "Piedra":
 		esfera(mano, Vector3.ZERO, Vector3(0.32, 0.25, 0.3), Color("#777e83"))
 	elif nombre == "Pala":
-		caja(mano, Vector3(0.09, 0.09, 0.78), Vector3(0, 0, -0.28), Color("#805332"))
-		caja(mano, Vector3(0.34, 0.11, 0.30), Vector3(0, -0.02, -0.73), Color("#9ba4aa"))
+		if not _poner_herramienta_glb_en_mano_v196("pala"):
+			caja(mano, Vector3(0.09, 0.09, 0.78), Vector3(0, 0, -0.28), Color("#805332"))
+			caja(mano, Vector3(0.34, 0.11, 0.30), Vector3(0, -0.02, -0.73), Color("#9ba4aa"))
+	elif nombre.begins_with("Pico"):
+		if not _poner_herramienta_glb_en_mano_v196("pico"):
+			caja(mano, Vector3(0.08, 0.08, 0.72), Vector3(0, 0, -0.25), Color("#805332"))
+			caja(mano, Vector3(0.62, 0.11, 0.13), Vector3(0, 0.08, -0.52), Color("#929ba5"))
 	else:
 		caja(mano, Vector3(0.07, 0.07, 0.65), Vector3.ZERO, Color("#805332"))
 		var metal = Color("#929ba5") if nombre.contains("hierro") else Color("#777f88")
@@ -12440,26 +12559,7 @@ func _normalizar_nombre_modelo_noche_v191(nombre: String) -> String:
 
 
 func _buscar_modelo_enemigo_noche_v191(candidatos: Array[String]) -> String:
-	_preparar_indice_modelos_aldea_v190()
-	# Primero coincidencia exacta del nombre del archivo.
-	for candidato in candidatos:
-		var clave = _normalizar_nombre_modelo_noche_v191(candidato)
-		for elemento in indice_glb_modelos_v155:
-			var ruta = str(elemento)
-			var base = _normalizar_nombre_modelo_noche_v191(ruta.get_file().get_basename())
-			if base == clave and ResourceLoader.exists(ruta):
-				return ruta
-	# Como respaldo, permite sufijos de versión/exportación, evitando términos demasiado cortos.
-	for candidato in candidatos:
-		var clave = _normalizar_nombre_modelo_noche_v191(candidato)
-		if clave.length() < 5:
-			continue
-		for elemento in indice_glb_modelos_v155:
-			var ruta = str(elemento)
-			var base = _normalizar_nombre_modelo_noche_v191(ruta.get_file().get_basename())
-			if base.contains(clave) and ResourceLoader.exists(ruta):
-				return ruta
-	return ""
+	return _buscar_glb_por_alias_v196(candidatos, "enemies")
 
 
 # IA para enemigos terrestres y hechicero volador: solo tres arquetipos nocturnos.
@@ -12560,7 +12660,7 @@ func crear_monstruo():
 		0:
 			tipo_noche_v188 = "espada"
 			nombre_noche_v188 = "Guerrero nocturno"
-			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["guardian_nocturno", "night-warrior", "man-at-arms", "orc enemy"])
+			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["guardian_nocturno", "night-warrior", "night-knight", "dark-knight", "undead-knight", "man-at-arms", "orc enemy"])
 			if ruta_modelo_v188.is_empty():
 				ruta_modelo_v188 = "res://assets/models/Orc Enemy.glb"
 			tamano_modelo_v188 = Vector3(2.0, 2.8, 2.0)
@@ -12569,7 +12669,7 @@ func crear_monstruo():
 		1:
 			tipo_noche_v188 = "garras"
 			nombre_noche_v188 = "Bestia de garras"
-			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["bestia_garras", "bestia-de-garras", "claw-beast", "beast-claws", "low-poly-demon", "blue demon"])
+			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["bestia_garras", "bestia-de-garras", "claw-beast", "beast-claws", "clawbeast", "beast-of-claws", "werewolf", "low-poly-demon", "blue demon"])
 			if ruta_modelo_v188.is_empty():
 				ruta_modelo_v188 = "res://assets/models/Blue Demon.glb"
 			tamano_modelo_v188 = Vector3(2.3, 2.8, 2.2)
@@ -12578,7 +12678,7 @@ func crear_monstruo():
 		2:
 			tipo_noche_v188 = "volador_magico"
 			nombre_noche_v188 = "Hechicero volador"
-			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["hechicero_volador", "hechicero-volador", "old-wizard", "wizard"])
+			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["hechicero_volador", "hechicero-volador", "flying-wizard", "old-wizard", "warlock", "sorcerer", "wizard", "mage"])
 			if ruta_modelo_v188.is_empty():
 				ruta_modelo_v188 = "res://assets/models/Wizard.glb" if ResourceLoader.exists("res://assets/models/Wizard.glb") else "res://assets/models/Ghost.glb"
 			tamano_modelo_v188 = Vector3(2.1, 2.8, 2.1)
@@ -12628,7 +12728,7 @@ func crear_monstruo():
 
 	if tipo_noche_v188 == "volador_magico":
 		enemigo.global_position.y = jugador.global_position.y + 4.0
-	print("ECLIPSE V188: enemigo nocturno | tipo=", nombre_noche_v188, " | vida=", int(vida_enemigo_v188), " | GLB=", ruta_modelo_v188 if modelo_enemigo_v188 != null else "respaldo")
+	print("ECLIPSE V196: enemigo nocturno | tipo=", nombre_noche_v188, " | vida=", int(vida_enemigo_v188), " | GLB=", ruta_modelo_v188 if modelo_enemigo_v188 != null else "respaldo procedural")
 	enemigos.append(enemigo)
 
 func iniciar_muerte():
