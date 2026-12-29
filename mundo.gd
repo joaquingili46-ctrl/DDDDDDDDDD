@@ -1,6 +1,6 @@
 extends Node3D
 
-# V201: protagonista Plate King S seleccionado; requiere GLB importado.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
+# V202: respawn de guardianes y magos; semilla y domesticación exclusiva del dragón de fuego; Plate King S.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
 
 const CAPACIDAD_AGUA_V186: int = 10
@@ -4801,6 +4801,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.position = pos
 	mago.set_meta("mago", true)
 	mago.set_meta("enemigo", true)
+	mago.set_meta("indice_mago_v202", indice)
 	var es_mago_hielo_v163 = nombre == "Mago de hielo"
 	var es_mago_fuego_v170 = nombre == "Mago de fuego"
 	# V170: fuego comparte el controlador, el rig y el movimiento del guardián de hielo.
@@ -4893,6 +4894,18 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	objetos_mapa.append(pos)
 	if es_mago_fuego_v170 and not _resolver_isla_fuego_flotante_v178().is_empty():
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", mago, 0.05)
+
+
+func _crear_mago_por_indice_v202(indice: int) -> void:
+	match indice:
+		0:
+			crear_mago(Vector3(-922, 0, -878), "Mago de sombras", Color("#79589f"), 0)
+		1:
+			crear_mago(Vector3(878, 0, -878), "Mago de fuego", Color("#c66b45"), 1)
+		2:
+			crear_mago(Vector3(-922, 0, 922), "Mago de hielo", Color("#71b6d3"), 2)
+		3:
+			crear_mago(Vector3(878, 0, 922), "Archimago", Color("#a78be8"), 3)
 
 
 func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
@@ -9274,6 +9287,15 @@ func crear_drop(recurso: String, posicion: Vector3):
 			material.emission_enabled = true
 			material.emission = Color("#8e5bd6")
 			material.emission_energy_multiplier = 0.65
+		"Semilla de dragón de fuego":
+			var semilla_malla_v202 = SphereMesh.new()
+			semilla_malla_v202.radius = 0.19
+			semilla_malla_v202.height = 0.32
+			forma = semilla_malla_v202
+			material.albedo_color = Color("#d84b25")
+			material.emission_enabled = true
+			material.emission = Color("#ff6b26")
+			material.emission_energy_multiplier = 0.9
 		_: # Piedra y hierro usan fragmentos de roca.
 			var fragmento = SphereMesh.new()
 			fragmento.radius = 0.13
@@ -10233,6 +10255,9 @@ func recolectar():
 	if obj.has_meta("enemigo"):
 		if obj.has_meta("mago"):
 			var posicion_drop_mago_v199 = obj.global_position
+			var indice_mago_derrotado_v202 = int(obj.get_meta("indice_mago_v202", -1))
+			if indice_mago_derrotado_v202 >= 0:
+				respawn_magos_v202[str(indice_mago_derrotado_v202)] = 5400.0
 			inventario["Esencia arcana"] = int(inventario.get("Esencia arcana", 0)) + 3
 			inventario["Cristal lunar"] = int(inventario.get("Cristal lunar", 0)) + 1
 			monedas += int(obj.get_meta("recompensa", 55))
@@ -10248,6 +10273,13 @@ func recolectar():
 		var es_guardian_mina = bool(obj.get_meta("guardian_mina", false))
 		var es_hechicero_nocturno_v199 = str(obj.get_meta("enemigo_noche_tipo_v187", "")) == "volador_magico"
 		var posicion_drop_enemigo_v199 = obj.global_position
+		var indice_castillo_caido_v202 = int(obj.get_meta("indice_castillo_v139", -1))
+		var solto_semilla_fuego_v202 = false
+		if es_jefe and indice_castillo_caido_v202 >= 0:
+			respawn_castillos_v202[str(indice_castillo_caido_v202)] = 1800.0
+			if randf() < 0.20:
+				crear_drop("Semilla de dragón de fuego", posicion_drop_enemigo_v199 + Vector3(0.0, 0.35, 0.0))
+				solto_semilla_fuego_v202 = true
 		var premio = int(obj.get_meta("recompensa", 10 + noches * 2))
 		monedas += premio
 		if es_guardian_mina:
@@ -10260,7 +10292,8 @@ func recolectar():
 			inventario["Hierro"] = int(inventario.get("Hierro", 0)) + 8
 			if not herramientas.has("Espada del guardián"):
 				herramientas.append("Espada del guardián")
-			mostrar_aviso("¡JEFE DERROTADO! +%d monedas y ESPADA DEL GUARDIÁN" % premio)
+			var aviso_semilla_v202 = " | ¡Soltó la semilla del dragón de fuego!" if solto_semilla_fuego_v202 else ""
+			mostrar_aviso("¡JEFE DERROTADO! +%d monedas. Reaparece en 30 minutos.%s" % [premio, aviso_semilla_v202])
 		elif es_guardian_mina:
 			ganar_xp(35)
 			mostrar_aviso("Guardián de la mina derrotado: +4 obsidiana y +1 cristal lunar")
@@ -13121,6 +13154,50 @@ func _intentar_soltar_baculo_arcano_v199(posicion: Vector3) -> bool:
 	return true
 
 
+func actualizar_respawns_v202(delta: float) -> void:
+	# Los relojes avanzan únicamente mientras la partida está activa.
+	for clave_castillo_v202 in respawn_castillos_v202.keys():
+		var indice_castillo_v202 = int(str(clave_castillo_v202))
+		var jefe_activo_v202 = false
+		for enemigo_v202 in enemigos:
+			if is_instance_valid(enemigo_v202) and bool(enemigo_v202.get_meta("jefe", false)) and int(enemigo_v202.get_meta("indice_castillo_v139", -1)) == indice_castillo_v202:
+				jefe_activo_v202 = true
+				break
+		if jefe_activo_v202:
+			respawn_castillos_v202.erase(clave_castillo_v202)
+			continue
+		var restante_castillo_v202 = float(respawn_castillos_v202.get(clave_castillo_v202, 1800.0)) - delta
+		if restante_castillo_v202 <= 0.0:
+			var castillo_v202 = get_node_or_null("Fortaleza_%d" % indice_castillo_v202) as Node3D
+			if castillo_v202 != null:
+				var pos_jefe_v202 = castillo_v202.to_global(Vector3(0, 0, -7.1))
+				crear_jefe(pos_jefe_v202, indice_castillo_v202, castillo_v202)
+				mostrar_aviso("¡El guardián del castillo volvió a aparecer!")
+				respawn_castillos_v202.erase(clave_castillo_v202)
+			else:
+				respawn_castillos_v202[clave_castillo_v202] = 10.0
+		else:
+			respawn_castillos_v202[clave_castillo_v202] = restante_castillo_v202
+
+	for clave_mago_v202 in respawn_magos_v202.keys():
+		var indice_mago_v202 = int(str(clave_mago_v202))
+		var mago_activo_v202 = false
+		for mago_v202 in magos:
+			if is_instance_valid(mago_v202) and int(mago_v202.get_meta("indice_mago_v202", -1)) == indice_mago_v202:
+				mago_activo_v202 = true
+				break
+		if mago_activo_v202:
+			respawn_magos_v202.erase(clave_mago_v202)
+			continue
+		var restante_mago_v202 = float(respawn_magos_v202.get(clave_mago_v202, 5400.0)) - delta
+		if restante_mago_v202 <= 0.0:
+			_crear_mago_por_indice_v202(indice_mago_v202)
+			mostrar_aviso("¡El guardián mágico volvió a su isla!")
+			respawn_magos_v202.erase(clave_mago_v202)
+		else:
+			respawn_magos_v202[clave_mago_v202] = restante_mago_v202
+
+
 func iniciar_muerte():
 	if muriendo or reapareciendo:
 		return
@@ -13569,6 +13646,7 @@ func _physics_process(delta):
 			nube.position.x = origen.x + sin(Time.get_ticks_msec() * 0.000025 + fase_nube) * 35.0
 	actualizar_flash_danio(delta)
 	actualizar_dragones(delta)
+	actualizar_respawns_v202(delta)
 	actualizar_tiburones(delta)
 	actualizar_barcos_oceano_v185()
 	actualizar_magia(delta)
