@@ -1,6 +1,6 @@
 extends Node3D
 
-# V210: seis Castle with keep idénticos, cuatro en islas cardinales, jefes con botín propio y respawn ligado a su trono.
+# V211: protagonista humano Villager como prioridad para equipar armaduras visibles; conserva respaldo Plate King S.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -953,7 +953,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 210,
+		"version_guardado": 211,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -9923,26 +9923,51 @@ func crear_jugador():
 func _instalar_modelo_personaje_principal_v199() -> void:
 	if cuerpo_ref == null:
 		return
-	var ruta = _buscar_glb_por_alias_v196(["plate-king-s", "platekings", "plate-king"], "player")
+
+	# V211: prioriza el humano normal Villager para que las armaduras se vean
+	# como piezas equipadas encima de su cuerpo, no como una skin ya acorazada.
+	var ruta_villager_v211 = "res://assets/models/player/villager.glb"
+	var ruta = ""
+	if ResourceLoader.exists(ruta_villager_v211):
+		ruta = ruta_villager_v211
+	else:
+		ruta = _buscar_glb_por_alias_v196(
+			["villager", "villager-male", "human-villager", "casual-character"],
+			"player"
+		)
+
+	# Respaldo por si el GLB Villager todavía no se importó en este proyecto.
 	if ruta.is_empty():
-		push_warning("ECLIPSE V199: no se encontró Plate King S en assets/models/player/.")
+		ruta = _buscar_glb_por_alias_v196(
+			["plate-king-s", "platekings", "plate-king"],
+			"player"
+		)
+		if not ruta.is_empty():
+			push_warning("ECLIPSE V211: Villager no encontrado; se usa Plate King S como respaldo.")
+
+	if ruta.is_empty():
+		push_warning("ECLIPSE V211: no se encontró Villager en assets/models/player/.")
 		return
+
 	for hijo in cuerpo_ref.get_children():
 		if hijo is Node3D:
 			(hijo as Node3D).visible = false
+
 	modelo_jugador_v199 = _poner_glb_visual_v144(
-		cuerpo_ref, ruta, "Personaje_Principal_PlateKingS_V201",
+		cuerpo_ref, ruta, "Personaje_Principal_Villager_V211",
 		Vector3.ZERO, Vector3(0.92, 1.82, 0.92), PI
 	)
+
 	if modelo_jugador_v199 == null:
 		modelo_jugador_v199 = null
 		for hijo in cuerpo_ref.get_children():
 			if hijo is Node3D:
 				(hijo as Node3D).visible = true
-		push_error("ECLIPSE V199: Plate King S no se pudo instanciar.")
+		push_error("ECLIPSE V211: no se pudo instanciar el GLB de Villager.")
 		return
+
 	_preparar_animaciones_personaje_principal_v199(modelo_jugador_v199)
-	print("ECLIPSE V199: protagonista Plate King S GLB cargado | ", ruta)
+	print("ECLIPSE V211: protagonista humano Villager cargado | ", ruta)
 
 
 func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
