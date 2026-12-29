@@ -218,6 +218,9 @@ var barcos_oceano_v185: Array[Node3D] = []
 var aviso_modelo_tiburon_v185: bool = false
 var aviso_modelo_barco_v185: bool = false
 var magos: Array[Node3D] = []
+# V202: tiempos de reaparición persistentes; avanzan durante juego activo.
+var respawn_castillos_v202: Dictionary = {}
+var respawn_magos_v202: Dictionary = {}
 var fuentes_danio_fuego: Array[Node3D] = []
 var fuentes_danio_contacto: Array[Node3D] = []
 var zonas_lava: Array[Dictionary] = []
@@ -321,7 +324,8 @@ var inventario = {
 	"Escalera de cuerda": 0,
 	"Puente de madera": 0,
 	"Puente colgante": 0,
-	"Altar de Vínculo": 0
+	"Altar de Vínculo": 0,
+	"Semilla de dragón de fuego": 0
 }
 
 var herramientas = ["Manos"]
@@ -924,7 +928,9 @@ func guardar_partida_v139(slot: int) -> bool:
 		"jefes_vivos": _capturar_jefes_vivos_v139(),
 		"cofres": _capturar_cofres_v139(),
 		"estructuras": _capturar_estructuras_v139(),
-		"dragones_domesticados": _capturar_dragones_domesticados_v139()
+		"dragones_domesticados": _capturar_dragones_domesticados_v139(),
+		"respawn_castillos_v202": respawn_castillos_v202.duplicate(true),
+		"respawn_magos_v202": respawn_magos_v202.duplicate(true)
 	}
 	var archivo = FileAccess.open(_ruta_guardado_v139(slot), FileAccess.WRITE)
 	if archivo == null:
@@ -960,6 +966,10 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	nivel = int(datos.get("nivel", nivel))
 	xp = int(datos.get("xp", xp))
 	monedas = int(datos.get("monedas", monedas))
+	var castillos_guardados_v202 = datos.get("respawn_castillos_v202", {})
+	respawn_castillos_v202 = castillos_guardados_v202.duplicate(true) if castillos_guardados_v202 is Dictionary else {}
+	var magos_guardados_v202 = datos.get("respawn_magos_v202", {})
+	respawn_magos_v202 = magos_guardados_v202.duplicate(true) if magos_guardados_v202 is Dictionary else {}
 	noches = int(datos.get("noches", noches))
 	tiempo = float(datos.get("tiempo", tiempo))
 	duracion = 720.0 # V160: día de 6 min + noche de 6 min, también para partidas antiguas.
