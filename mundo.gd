@@ -1,7 +1,7 @@
 extends Node3D
 
-# V191: restaurado el inicio normal y el sistema completo de partidas.
-# La Isla de Fuego ya no fuerza el punto de aparición ni bloquea guardar/cargar.
+# V192: castillo reforzado visualmente con piedra contrastada, saeteras y torres defensivas.
+# Se conservan el guardado normal, la isla, las aldeas y las interacciones.
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = false
@@ -6852,8 +6852,25 @@ func _poner_modelo_castillo_real_v141(padre: Node3D, archivo: String, nombre_nod
 
 	var ajuste = Vector3(-limites.get_center().x, -limites.position.y, -limites.get_center().z)
 	pivote.position += Basis(Vector3.UP, giro_y) * ajuste
+	# V192: piedra menos lavada y sombras activas en la arquitectura principal.
 	for malla in mallas:
-		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if malla.mesh == null:
+			continue
+		for superficie in range(malla.mesh.get_surface_count()):
+			var material_original = malla.get_active_material(superficie)
+			if material_original is StandardMaterial3D:
+				var material_piedra_v192 = (material_original as StandardMaterial3D).duplicate() as StandardMaterial3D
+				material_piedra_v192.albedo_color = material_piedra_v192.albedo_color * Color(0.76, 0.75, 0.72, 1.0)
+				material_piedra_v192.roughness = maxf(material_piedra_v192.roughness, 0.90)
+				material_piedra_v192.specular = minf(material_piedra_v192.specular, 0.22)
+				if material_piedra_v192.emission_enabled:
+					material_piedra_v192.emission_energy_multiplier = minf(material_piedra_v192.emission_energy_multiplier, 0.30)
+				malla.set_surface_override_material(superficie, material_piedra_v192)
+			# El adoquinado no necesita proyectar sombras; muros y torres sí, incluso en calidad baja.
+		if not "adoquin" in nombre_nodo.to_lower() and not "camino" in nombre_nodo.to_lower():
+			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		else:
+			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return pivote
 
 
@@ -7302,6 +7319,96 @@ func _crear_rastrillo_procedural_v144(padre: Node3D, posicion: Vector3) -> Anima
 	return porton
 
 
+# V192: torres redondas de esquina, con saeteras, anillos y almenas.
+func _crear_torre_esquina_castillo_v192(arquitectura: Node3D, x: float, z: float) -> void:
+	var torre = StaticBody3D.new()
+	torre.name = "Torre_Esquina_Entrada_V192_%s" % ("Izq" if x < 0.0 else "Der")
+	torre.position = Vector3(x, 0.0, z)
+	torre.collision_layer = 1
+	torre.collision_mask = 1
+	torre.set_meta("ef_no_desactivar_colision", true)
+	arquitectura.add_child(torre)
+
+	var colision_torre = CollisionShape3D.new()
+	var forma_torre = CylinderShape3D.new()
+	forma_torre.radius = 2.42
+	forma_torre.height = 13.6
+	colision_torre.shape = forma_torre
+	colision_torre.position.y = 6.8
+	torre.add_child(colision_torre)
+
+	var cuerpo_visual = MeshInstance3D.new()
+	var malla_cuerpo = CylinderMesh.new()
+	malla_cuerpo.top_radius = 2.15
+	malla_cuerpo.bottom_radius = 2.55
+	malla_cuerpo.height = 13.0
+	malla_cuerpo.radial_segments = 16
+	cuerpo_visual.mesh = malla_cuerpo
+	cuerpo_visual.material_override = obtener_material_visual(Color("#77736b"), 0.94)
+	cuerpo_visual.position.y = 6.5
+	cuerpo_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	torre.add_child(cuerpo_visual)
+
+	# Zócalo y anillos de piedra más oscura para dar profundidad.
+	var zocalo = MeshInstance3D.new()
+	var malla_zocalo = CylinderMesh.new()
+	malla_zocalo.top_radius = 2.66
+	malla_zocalo.bottom_radius = 2.66
+	malla_zocalo.height = 0.58
+	malla_zocalo.radial_segments = 16
+	zocalo.mesh = malla_zocalo
+	zocalo.material_override = obtener_material_visual(Color("#4e5157"), 0.96)
+	zocalo.position.y = 0.42
+	torre.add_child(zocalo)
+
+	for y_anillo_v192 in [4.1, 8.2, 12.55]:
+		var anillo = MeshInstance3D.new()
+		var malla_anillo = CylinderMesh.new()
+		malla_anillo.top_radius = 2.34
+		malla_anillo.bottom_radius = 2.34
+		malla_anillo.height = 0.24
+		malla_anillo.radial_segments = 16
+		anillo.mesh = malla_anillo
+		anillo.material_override = obtener_material_visual(Color("#aaa18e"), 0.92)
+		anillo.position.y = y_anillo_v192
+		torre.add_child(anillo)
+
+	# Saeteras orientadas a los cuatro puntos cardinales, dos alturas.
+	for altura_saetera in [4.9, 8.6]:
+		for direccion_saetera in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			var ranura = caja(
+				torre,
+				Vector3(0.075, 1.18, 0.25) if absf(direccion_saetera.x) > 0.5 else Vector3(0.25, 1.18, 0.075),
+				Vector3(direccion_saetera.x * 2.20, altura_saetera, direccion_saetera.y * 2.20),
+				Color("#282d33"),
+				false
+			)
+			ranura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Coronamiento defensivo con almenas gruesas.
+	var corona = MeshInstance3D.new()
+	var malla_corona = CylinderMesh.new()
+	malla_corona.top_radius = 2.72
+	malla_corona.bottom_radius = 2.72
+	malla_corona.height = 0.48
+	malla_corona.radial_segments = 16
+	corona.mesh = malla_corona
+	corona.material_override = obtener_material_visual(Color("#969082"), 0.93)
+	corona.position.y = 13.12
+	torre.add_child(corona)
+
+	for i_almena in range(12):
+		var angulo_almena = TAU * float(i_almena) / 12.0
+		var almena = caja(
+			torre,
+			Vector3(0.82, 1.05, 0.78),
+			Vector3(cos(angulo_almena) * 2.25, 13.85, sin(angulo_almena) * 2.25),
+			Color("#aaa18f"),
+			false
+		)
+		almena.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
 # V184: muralla lateral continua, alineada con el patio y las torres del Gatehouse.
 func _crear_muralla_lateral_castillo_v186(arquitectura: Node3D, lado: float) -> void:
 	var nombre_lado = "Izquierda" if lado < 0.0 else "Derecha"
@@ -7323,31 +7430,45 @@ func _crear_muralla_lateral_castillo_v186(arquitectura: Node3D, lado: float) -> 
 	colision_muro.position = Vector3(0, 4.5, 0)
 	muro.add_child(colision_muro)
 
-	# Paño de mampostería color piedra clara, a juego con el Gatehouse.
-	caja(muro, Vector3(1.30, 8.25, 22.35), Vector3(0, 4.18, 0), Color("#b9b6aa"), false)
-	caja(muro, Vector3(1.52, 0.62, 22.55), Vector3(0, 0.31, 0), Color("#8d8c83"), false)
-	caja(muro, Vector3(1.50, 0.42, 22.55), Vector3(0, 8.30, 0), Color("#d2cfc2"), false)
+	# V192: mampostería gris cálida, con base oscura y coronamiento de piedra.
+	var pared_piedra_v192 = Color("#77766f")
+	var piedra_base_v192 = Color("#50535a")
+	var piedra_borde_v192 = Color("#969184")
+	var piedra_contrafuerte_v192 = Color("#858176")
+	caja(muro, Vector3(1.30, 8.25, 22.35), Vector3(0, 4.18, 0), pared_piedra_v192, false)
+	var paño_principal_v192 = muro.get_child(muro.get_child_count() - 1) as MeshInstance3D
+	if paño_principal_v192 != null:
+		paño_principal_v192.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	caja(muro, Vector3(1.52, 0.62, 22.55), Vector3(0, 0.31, 0), piedra_base_v192, false)
+	caja(muro, Vector3(1.50, 0.42, 22.55), Vector3(0, 8.30, 0), piedra_borde_v192, false)
 
-	# Contrafuertes que conectan visualmente el muro con las torres.
+	# Contrafuertes marcados que conectan el muro con las torres.
 	for z_pilastra in [-10.6, -7.0, -3.5, 0.0, 3.5, 7.0, 10.6]:
-		caja(muro, Vector3(1.62, 8.65, 0.92), Vector3(0, 4.33, z_pilastra), Color("#c6c2b5"), false)
-		caja(muro, Vector3(1.75, 0.34, 1.08), Vector3(0, 8.72, z_pilastra), Color("#dedacd"), false)
+		caja(muro, Vector3(1.62, 8.65, 0.92), Vector3(0, 4.33, z_pilastra), piedra_contrafuerte_v192, false)
+		caja(muro, Vector3(1.75, 0.34, 1.08), Vector3(0, 8.72, z_pilastra), Color("#a29b8c"), false)
 
-	# Juntas horizontales de sillares.
+	# Juntas de sillares más oscuras para romper el aspecto de bloque liso.
 	for y_banda in [1.55, 3.25, 4.95, 6.65]:
-		caja(muro, Vector3(1.34, 0.10, 22.4), Vector3(0, y_banda, 0), Color("#96948b"), false)
+		caja(muro, Vector3(1.34, 0.10, 22.4), Vector3(0, y_banda, 0), Color("#5e5e59"), false)
 
-	# Almenas grandes y espaciadas a lo largo de toda la muralla.
+	# Almenas con piedra contrastada en toda la muralla.
 	for i in range(12):
 		var z_almena = -10.4 + float(i) * 1.9
-		caja(muro, Vector3(1.42, 0.92, 1.08), Vector3(0, 8.95, z_almena), Color("#cfccbf"), false)
+		caja(muro, Vector3(1.42, 0.92, 1.08), Vector3(0, 8.95, z_almena), Color("#a19a8c"), false)
 
-	# Bloques terminales que solapan físicamente con el muro trasero y el Gatehouse.
+	# Ventanas de saetera en ambas caras: oscuras, estrechas y sin huecos de colisión.
+	for cara_muro_v192 in [-1.0, 1.0]:
+		for z_saetera_v192 in [-7.6, -3.8, 0.0, 3.8, 7.6]:
+			caja(muro, Vector3(0.055, 1.22, 0.24), Vector3(cara_muro_v192 * 0.665, 4.85, z_saetera_v192), Color("#292e34"), false)
+			caja(muro, Vector3(0.075, 1.38, 0.055), Vector3(cara_muro_v192 * 0.68, 4.85, z_saetera_v192 - 0.17), piedra_borde_v192, false)
+			caja(muro, Vector3(0.075, 1.38, 0.055), Vector3(cara_muro_v192 * 0.68, 4.85, z_saetera_v192 + 0.17), piedra_borde_v192, false)
+
+	# Bloques terminales solapados con la muralla trasera y el Gatehouse.
 	for z_terminal in [-11.15, 10.65]:
-		caja(muro, Vector3(1.72, 9.15, 1.15), Vector3(0, 4.55, z_terminal), Color("#c9c5b8"), false)
+		caja(muro, Vector3(1.72, 9.15, 1.15), Vector3(0, 4.55, z_terminal), Color("#817d73"), false)
 
-	# Las murallas se mantienen activas incluso a distancia para que nunca se puedan atravesar.
-	print("ECLIPSE V186: muralla lateral sólida creada: ", muro.name, " | collider=1.55 x 9 x 22.6")
+	# Las murallas siguen siendo sólidas incluso a distancia.
+	print("ECLIPSE V192: muralla reforzada y texturizada: ", muro.name, " | collider=1.55 x 9 x 22.6")
 
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int) -> bool:
 	var carpeta = "res://assets/models/castillo_fab/"
@@ -7400,6 +7521,10 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	# V184: dos murallas laterales continuas, alineadas con el portón y el muro trasero.
 	_crear_muralla_lateral_castillo_v186(arquitectura, -1.0)
 	_crear_muralla_lateral_castillo_v186(arquitectura, 1.0)
+
+	# V192: torres delanteras que cierran las esquinas y enmarcan la entrada.
+	_crear_torre_esquina_castillo_v192(arquitectura, -10.9, 8.35)
+	_crear_torre_esquina_castillo_v192(arquitectura, 10.9, 8.35)
 
 	# V152: dos paños cortos pegados a los laterales del arco de entrada.
 	# No son las murallas laterales largas del castillo: enmarcan solamente el portón.
