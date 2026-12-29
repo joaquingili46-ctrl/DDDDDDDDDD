@@ -1,6 +1,6 @@
 extends Node3D
 
-# V208: corregir frente +Z, recuperar portones dobles interiores y control Ctrl por eventos.
+# V209: Castle with keep sólido con colisiones de malla, entrada libre sin portones extra, trono girado y Ctrl para agacharse.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -477,7 +477,7 @@ func _ready():
 	crear_menu_principal()
 	get_viewport().size_changed.connect(actualizar_layout_resolucion)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | ESPACIO: subir | CTRL: bucear | SHIFT: acelerar | ESC: pausa | F3: FPS")
+	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | ESPACIO: subir | CTRL: agacharse / bucear en agua | SHIFT: acelerar | ESC: pausa | F3: FPS")
 	if MODO_PRUEBA_ISLA_FUEGO_V171:
 		iniciar_juego()
 		mostrar_aviso("MODO DE PRUEBA: apareciste en la Isla de Fuego.")
@@ -8122,7 +8122,7 @@ func _actualizar_agachado_v206() -> void:
 		if is_instance_valid(cuerpo_ref):
 			cuerpo_ref.scale.y = 0.78
 			cuerpo_ref.position.y = -0.12
-		print("ECLIPSE V207: jugador agachado con CTRL.")
+		print("ECLIPSE V209: jugador agachado con CTRL.")
 		mostrar_aviso("Agachado. Soltá CTRL para levantarte.")
 	else:
 		forma_jugador_v206.height = ALTURA_JUGADOR_NORMAL_V206
@@ -8131,7 +8131,7 @@ func _actualizar_agachado_v206() -> void:
 		if is_instance_valid(cuerpo_ref):
 			cuerpo_ref.scale.y = 1.0
 			cuerpo_ref.position.y = -0.02
-		print("ECLIPSE V207: jugador de pie.")
+		print("ECLIPSE V209: jugador de pie.")
 		mostrar_aviso("Te pusiste de pie.")
 
 
@@ -8226,7 +8226,7 @@ func _crear_reja_interactiva_castle_keep_v206(padre: Node3D) -> void:
 
 	objetivo_reja.set_meta("visual_reja_id_v206", visual_reja.get_instance_id())
 	objetivo_reja.set_meta("posicion_reja_cerrada_v206", visual_reja.position)
-	print("ECLIPSE V206: reja interactiva instalada en el arco; tecla E para levantarla.")
+	print("ECLIPSE V206: helper antiguo de reja no utilizado en Castle with keep.")
 
 
 func _crear_puerta_respaldo_castle_keep_v207(padre: Node3D, nombre: String, posicion: Vector3, lado: float, grupo: String, indice: int) -> AnimatableBody3D:
@@ -8308,7 +8308,7 @@ func _crear_puertas_dobles_castle_keep_v207(padre: Node3D, indice: int) -> void:
 		if is_instance_valid(puerta_derecha):
 			ids.append(puerta_derecha.get_instance_id())
 		objetivo_reja.set_meta("puertas_dobles_ids_v207", ids)
-	print("ECLIPSE V207: portones dobles interiores instalados: ", puerta_izquierda != null and puerta_derecha != null)
+	print("ECLIPSE V207: helper de portones dobles conservado como respaldo, no instanciado.")
 
 
 func _retirar_portones_del_glb_castle_keep_v209(raiz: Node) -> void:
@@ -8451,7 +8451,7 @@ func _montar_castle_with_keep_v205(castillo: Node3D, indice: int) -> bool:
 	castillo.set_meta("trono_jefe_id_v142", trono.get_instance_id())
 	castillo.set_meta("posicion_jefe_local_v205", posicion_jefe_local)
 	castillo.set_meta("rotacion_jefe_local_v205", giro_jefe_local)
-	print("ECLIPSE V205: Castle with keep cargado: ", ruta_castillo, " | escala=0.60 | colisiones perimetrales con entrada libre | jefe en patio interior.")
+	print("ECLIPSE V209: Castle with keep cargado: ", ruta_castillo, " | escala=0.60 | colisiones de malla reales | entrada libre | jefe en patio interior.")
 	return true
 
 
