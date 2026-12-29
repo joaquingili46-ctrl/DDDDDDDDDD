@@ -1,6 +1,6 @@
 extends Node3D
 
-# V182: muros laterales del castillo, carga de partidas en su posición real y vegetación más abundante.
+# V184: murallas laterales continuas en posición fija y jefes de castillo con 600 de vida.
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = false
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
@@ -7102,6 +7102,46 @@ func _crear_rastrillo_procedural_v144(padre: Node3D, posicion: Vector3) -> Anima
 	return porton
 
 
+# V184: muralla lateral continua, alineada con el patio y las torres del Gatehouse.
+func _crear_muralla_lateral_castillo_v184(arquitectura: Node3D, lado: float) -> void:
+	var nombre_lado = "Izquierda" if lado < 0.0 else "Derecha"
+	var muro = StaticBody3D.new()
+	muro.name = "Muralla_Lateral_" + nombre_lado + "_V184"
+	muro.position = Vector3(lado * 10.55, 0.0, -0.45)
+	muro.collision_layer = 1
+	muro.collision_mask = 1
+	arquitectura.add_child(muro)
+
+	# Un único volumen continuo evita huecos y piezas separadas.
+	var colision_muro = CollisionShape3D.new()
+	var forma_muro = BoxShape3D.new()
+	forma_muro.size = Vector3(0.95, 7.4, 19.0)
+	colision_muro.shape = forma_muro
+	colision_muro.position = Vector3(0, 3.7, 0)
+	muro.add_child(colision_muro)
+
+	# Paño principal de piedra, zócalo y cornisa superior.
+	caja(muro, Vector3(0.88, 7.1, 18.9), Vector3(0, 3.58, 0), Color("#7b8289"), false)
+	caja(muro, Vector3(1.12, 0.55, 19.15), Vector3(0, 0.28, 0), Color("#626b74"), false)
+	caja(muro, Vector3(1.16, 0.38, 19.2), Vector3(0, 7.22, 0), Color("#9a9fa3"), false)
+
+	# Pilastras de refuerzo: extremos, centro y dos apoyos intermedios.
+	for z_pilastra in [-9.1, -4.55, 0.0, 4.55, 9.1]:
+		caja(muro, Vector3(1.12, 7.65, 0.92), Vector3(0, 3.78, z_pilastra), Color("#858c92"), false)
+		caja(muro, Vector3(1.28, 0.32, 1.08), Vector3(0, 7.63, z_pilastra), Color("#a2a6a8"), false)
+
+	# Almenas regulares para que el lateral mantenga la silueta medieval del frente.
+	for i in range(9):
+		var z_almena = -8.0 + float(i) * 2.0
+		caja(muro, Vector3(1.05, 0.82, 1.02), Vector3(0, 7.82, z_almena), Color("#92989d"), false)
+
+	# Juntas y bandas horizontales de piedra.
+	for y_banda in [1.65, 4.45, 6.35]:
+		caja(muro, Vector3(0.94, 0.12, 18.95), Vector3(0, y_banda, 0), Color("#68717a"), false)
+
+	registrar_culling_visual(muro, 430.0)
+
+
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int) -> bool:
 	var carpeta = "res://assets/models/castillo_fab/"
 	var archivo_porton = carpeta + "SM_F16_Gatehouse_Block.glb"
@@ -7150,26 +7190,9 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		arquitectura.queue_free()
 		return false
 
-	# V182: murallas laterales visibles. V150 había conservado su colisión,
-	# pero faltaba volver a colocar los paños de piedra en el lado izquierdo y derecho.
-	for lado_muro_v182 in [-1.0, 1.0]:
-		for tramo_muro_v182 in [-4.9, 4.9]:
-			var muro_lateral_v182 = _poner_modelo_castillo_real_v141(
-				arquitectura,
-				archivo_muralla,
-				"Muro_Lateral_%s_%s_V182" % ["Izquierdo" if lado_muro_v182 < 0.0 else "Derecho", "A" if tramo_muro_v182 < 0.0 else "B"],
-				Vector3(lado_muro_v182 * 11.4, 0, tramo_muro_v182),
-				PI * 0.5
-			)
-			if muro_lateral_v182 == null:
-				arquitectura.queue_free()
-				return false
-		_crear_colision_caja_castillo_v141(
-			arquitectura,
-			"Muro_Lateral_Colision_%s_V182" % ("Izquierdo" if lado_muro_v182 < 0.0 else "Derecho"),
-			Vector3(1.05, 8.5, 20.0),
-			Vector3(lado_muro_v182 * 11.4, 4.25, 0.0)
-		)
+	# V184: dos murallas laterales continuas, alineadas con el portón y el muro trasero.
+	_crear_muralla_lateral_castillo_v184(arquitectura, -1.0)
+	_crear_muralla_lateral_castillo_v184(arquitectura, 1.0)
 
 	# V152: dos paños cortos pegados a los laterales del arco de entrada.
 	# No son las murallas laterales largas del castillo: enmarcan solamente el portón.
@@ -7852,10 +7875,10 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	jefe.set_meta("enemigo", true)
 	jefe.set_meta("jefe", true)
 	jefe.set_meta("indice_castillo_v139", indice)
-	# Los guardianes de castillo requieren equipo avanzado; escalan según el castillo.
-	var vida_jefe_v160 = 360 + indice * 40
-	jefe.set_meta("vida", vida_jefe_v160)
-	jefe.set_meta("vida_max", vida_jefe_v160)
+	# V184: cada jefe de castillo tiene 600 puntos de vida.
+	var vida_jefe_v184 = 600
+	jefe.set_meta("vida", vida_jefe_v184)
+	jefe.set_meta("vida_max", vida_jefe_v184)
 	jefe.set_meta("recompensa", 120 + indice * 80)
 	jefe.set_meta("offset_giro_modelo_v145", PI)
 
