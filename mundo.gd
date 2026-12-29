@@ -1182,8 +1182,8 @@ func _recorrer_restauracion_cofres_v139(nodo: Node, cofres_castillo: Dictionary,
 func _capturar_dragones_domesticados_v139() -> Array:
 	var salida: Array = []
 	for dragon in dragones:
-		if is_instance_valid(dragon) and bool(dragon.get_meta("domesticado", false)):
-			salida.append({
+		if is_instance_valid(dragon) and str(dragon.get_meta("nombre_dragon", "")) == "Dragon de fuego" and bool(dragon.get_meta("domesticado", false)):
+			salida.append({}
 				"indice": int(dragon.get_meta("indice_dragon_v139", -1)),
 				"nombre": str(dragon.get_meta("nombre_dragon", "Dragón")),
 				"companero": dragon == dragon_companero
@@ -1202,11 +1202,14 @@ func _restaurar_dragones_domesticados_v139(registros: Array):
 		if not is_instance_valid(dragon):
 			continue
 		var indice = int(dragon.get_meta("indice_dragon_v139", -1))
-		if domesticados.has(indice):
+		var es_dragon_fuego_v202 = str(dragon.get_meta("nombre_dragon", "")) == "Dragon de fuego"
+		if es_dragon_fuego_v202 and domesticados.has(indice):
 			var registro: Dictionary = domesticados[indice]
 			dragon.set_meta("domesticado", true)
 			if bool(registro.get("companero", false)):
 				dragon_companero = dragon
+		else:
+			dragon.set_meta("domesticado", false)
 
 
 func _capturar_estructuras_v139() -> Array:
@@ -3543,39 +3546,30 @@ void fragment() {
 func domesticar_o_montar_dragon(dragon: Node3D):
 	if not is_instance_valid(dragon):
 		return
+	var especie = str(dragon.get_meta("nombre_dragon", "Dragon"))
+	if especie != "Dragon de fuego":
+		mostrar_aviso("Solo los dragones de fuego se pueden domesticar.")
+		return
 	if not bool(dragon.get_meta("domesticado", false)):
-		var especie = str(dragon.get_meta("nombre_dragon", "Dragon de bosque"))
-		var comida = "Bayas"
-		var cantidad = 6
-		if especie == "Dragon de fuego":
-			comida = "Carne cocida"
-			cantidad = 4
-		elif especie == "Dragon de hielo":
-			comida = "Pescado"
-			cantidad = 4
-		elif especie == "Dragon ancestral":
-			comida = "Cristal dracónico"
-			cantidad = 3
-		if int(inventario.get(comida, 0)) < cantidad:
-			mostrar_aviso("%s necesita %d %s para confiar en vos" % [especie, cantidad, comida])
+		var semillas_v202 = int(inventario.get("Semilla de dragón de fuego", 0))
+		if semillas_v202 < 1:
+			mostrar_aviso("Necesitás una Semilla de dragón de fuego. La sueltan algunos guardianes del castillo.")
 			return
-		inventario[comida] -= cantidad
+		inventario["Semilla de dragón de fuego"] = semillas_v202 - 1
 		dragon.set_meta("domesticado", true)
 		dragon_companero = dragon
-		mostrar_aviso("¡Domesticaste al %s! Volvé a interactuar para montarlo." % str(dragon.get_meta("nombre_dragon")))
+		mostrar_aviso("¡Domesticaste al Dragón de fuego! Volvé a interactuar para montarlo.")
 		actualizar_hud()
 		return
 	if dragon_companero == dragon and not dragon_montado:
 		dragon_montado = true
-		var pos = dragon.global_position
 		dragon.get_parent().remove_child(dragon)
 		jugador.add_child(dragon)
 		dragon.position = Vector3(0, -1.25, -0.65)
 		dragon.rotation = Vector3.ZERO
-		mostrar_aviso("Montura activada: SHIFT para acelerar, ESPACIO para volar")
+		mostrar_aviso("¡Montura activada! SHIFT para acelerar y ESPACIO para volar.")
 	else:
 		desmontar_dragon()
-
 
 func desmontar_dragon():
 	if not dragon_montado or not is_instance_valid(dragon_companero):
