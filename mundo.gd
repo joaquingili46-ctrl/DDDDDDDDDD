@@ -1,7 +1,7 @@
 extends Node3D
 
-# V192: castillo reforzado visualmente con piedra contrastada, saeteras y torres defensivas.
-# Se conservan el guardado normal, la isla, las aldeas y las interacciones.
+# V193: corrección de materiales Godot 4.8 y búsqueda/logs más robustos de casa y cama GLB.
+# Se conservan las mejoras visuales del castillo y los sistemas de partida anteriores.
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = false
@@ -1670,7 +1670,7 @@ func obtener_material_visual(color: Color, rugosidad: float = 0.84, metalico: fl
 	material.albedo_color = color
 	material.roughness = rugosidad
 	material.metallic = metalico
-	material.specular = 0.38
+	material.metallic_specular = 0.38
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	materiales_compartidos[clave] = material
 	return material
@@ -6590,7 +6590,7 @@ func material_piedra_castillo_v127(color: Color, indice: int) -> StandardMateria
 	material.albedo_color = color.lightened(0.62)
 	material.roughness = 0.96
 	material.metallic = 0.0
-	material.specular = 0.22
+	material.metallic_specular = 0.22
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	material.uv1_triplanar = true
 	material.uv1_world_triplanar = true
@@ -6862,7 +6862,7 @@ func _poner_modelo_castillo_real_v141(padre: Node3D, archivo: String, nombre_nod
 				var material_piedra_v192 = (material_original as StandardMaterial3D).duplicate() as StandardMaterial3D
 				material_piedra_v192.albedo_color = material_piedra_v192.albedo_color * Color(0.76, 0.75, 0.72, 1.0)
 				material_piedra_v192.roughness = maxf(material_piedra_v192.roughness, 0.90)
-				material_piedra_v192.specular = minf(material_piedra_v192.specular, 0.22)
+				material_piedra_v192.metallic_specular = minf(material_piedra_v192.metallic_specular, 0.22)
 				if material_piedra_v192.emission_enabled:
 					material_piedra_v192.emission_energy_multiplier = minf(material_piedra_v192.emission_energy_multiplier, 0.30)
 				malla.set_surface_override_material(superficie, material_piedra_v192)
@@ -6995,7 +6995,7 @@ func _crear_porton_vertical_castillo_v141(padre: Node3D, archivo: String, posici
 func _crear_tramo_muralla_v143(padre: Node3D, nombre: String, tamano: Vector3, posicion: Vector3, piedra: Color, piedra_clara: Color) -> void:
 	var muro_visual = caja(padre, tamano, posicion, piedra)
 	var material_muro_v145 = obtener_material_visual(piedra, 0.96, 0.0)
-	material_muro_v145.specular = 0.12
+	material_muro_v145.metallic_specular = 0.12
 	muro_visual.material_override = material_muro_v145
 	_crear_colision_caja_castillo_v141(padre, "Colision_" + nombre, tamano, posicion)
 
@@ -7027,7 +7027,7 @@ func _crear_tramo_muralla_v143(padre: Node3D, nombre: String, tamano: Vector3, p
 	var borde_y = posicion.y + tamano.y * 0.5
 	var cornisa = caja(padre, Vector3(tamano.x + 0.45, 0.42, tamano.z + 0.45), Vector3(posicion.x, borde_y + 0.18, posicion.z), piedra_clara.darkened(0.08))
 	var material_cornisa_v145 = obtener_material_visual(piedra_clara.darkened(0.08), 0.92, 0.0)
-	material_cornisa_v145.specular = 0.12
+	material_cornisa_v145.metallic_specular = 0.12
 	cornisa.material_override = material_cornisa_v145
 	for i in range(cantidad_almenas):
 		var desplazamiento = -largo * 0.5 + 1.6 + float(i) * (largo - 3.2) / maxf(1.0, float(cantidad_almenas - 1))
@@ -10389,8 +10389,9 @@ func _buscar_modelo_refugio_v190() -> String:
 	var primera_opcion = ""
 	for elemento in indice_glb_modelos_v155:
 		var ruta = str(elemento)
-		var minuscula = ruta.to_lower()
-		if not ("mountain refuge hut" in minuscula or "mountain-refuge-hut" in minuscula or "mountain_refuge_hut" in minuscula):
+		var contexto = ruta.to_lower().replace("_", " ").replace("-", " ")
+		var es_refugio = ("mountain" in contexto and "refuge" in contexto) or "mountain refuge hut" in contexto
+		if not es_refugio:
 			continue
 		var archivo = ruta.get_file().to_lower()
 		var archivo_normalizado = archivo.replace(" ", "").replace("_", "").replace("-", "")
@@ -10398,10 +10399,16 @@ func _buscar_modelo_refugio_v190() -> String:
 			continue
 		if primera_opcion.is_empty():
 			primera_opcion = ruta
-		if "lod0" in archivo_normalizado:
+		if "lod0" in archivo_normalizado and ruta.get_extension().to_lower() == "glb":
+			print("ECLIPSE V193: refugio GLB seleccionado (LOD0): ", ruta)
 			return ruta
-		if not ("-hd" in archivo or "_hd" in archivo):
+		if ruta.get_extension().to_lower() == "glb" and not ("hd" in archivo_normalizado):
+			print("ECLIPSE V193: refugio GLB seleccionado: ", ruta)
 			return ruta
+	if not primera_opcion.is_empty():
+		print("ECLIPSE V193: refugio seleccionado como alternativa: ", primera_opcion)
+	else:
+		push_warning("ECLIPSE V193: no se encontró Mountain Refuge Hut dentro de res://assets/models. Revisá que el GLB esté extraído allí.")
 	return primera_opcion
 
 
@@ -10412,7 +10419,8 @@ func _buscar_modelo_cama_v190() -> String:
 	for elemento in indice_glb_modelos_v155:
 		var ruta = str(elemento)
 		var base = ruta.get_file().get_basename().to_lower()
-		if not ("bed" in base or "cama" in base):
+		var contexto = ruta.to_lower()
+		if not ("bed" in base or "cama" in base or "/bed" in contexto or "/cama" in contexto):
 			continue
 		var base_normalizada = base.replace(" ", "").replace("_", "").replace("-", "")
 		if "bedrock" in base_normalizada or "bedroll" in base_normalizada or "bedroom" in base_normalizada or "lod1" in base_normalizada:
@@ -10424,13 +10432,19 @@ func _buscar_modelo_cama_v190() -> String:
 			puntuacion += 6
 		if "single" in base or "simple" in base:
 			puntuacion += 4
-		if "furniture" in ruta.to_lower() or "mueble" in ruta.to_lower():
+		if "furniture" in contexto or "mueble" in contexto:
 			puntuacion += 3
 		if ruta.get_extension().to_lower() == "glb":
 			puntuacion += 2
+		if "lod0" in base_normalizada:
+			puntuacion += 3
 		if puntuacion > mejor_puntuacion:
 			mejor_puntuacion = puntuacion
 			mejor_ruta = ruta
+	if mejor_ruta.is_empty():
+		push_warning("ECLIPSE V193: no se encontró GLB de cama en res://assets/models. Revisá la carpeta y el nombre.")
+	else:
+		print("ECLIPSE V193: cama GLB seleccionada: ", mejor_ruta)
 	return mejor_ruta
 
 
@@ -10490,6 +10504,10 @@ func _crear_interior_casa_refugio_v190(padre: Node3D, indice: int) -> void:
 	if not ruta_cama.is_empty():
 		visual_cama = _poner_glb_visual_v144(cama, ruta_cama, "Modelo_Cama_GLb_V190", Vector3.ZERO, Vector3(1.55, 0.90, 2.0), 0.0)
 	if visual_cama == null:
+		if not ruta_cama.is_empty():
+			push_warning("ECLIPSE V193: se encontró la cama GLB pero no se pudo instanciar: " + ruta_cama)
+		else:
+			push_warning("ECLIPSE V193: no se cargó cama GLB; se usa respaldo visual hasta instalar un modelo reconocido.")
 		caja(cama, Vector3(1.42, 0.28, 1.95), Vector3(0, 0.24, 0), Color("#654b39"))
 		caja(cama, Vector3(1.34, 0.18, 1.82), Vector3(0, 0.47, 0), Color("#b8b2a0"))
 		caja(cama, Vector3(1.25, 0.14, 0.43), Vector3(0, 0.64, -0.66), Color("#e0d5bd"))
@@ -10538,6 +10556,10 @@ func _crear_casa_aldea_v153(padre: Node3D, posicion: Vector3, giro: float, indic
 	var modelo: Node3D = null
 	if not ruta.is_empty():
 		modelo = _poner_glb_visual_v144(padre, ruta, nombre_nodo, posicion, tamano_objetivo, giro)
+		if modelo == null:
+			push_warning("ECLIPSE V193: se encontró el GLB de la casa pero no se pudo crear: " + ruta)
+	elif not mercado:
+		push_warning("ECLIPSE V193: no se encontró Mountain Refuge Hut; se usará casa de respaldo.")
 
 	if modelo != null:
 		modelo.set_meta("edificio_aldea_v156", true)
