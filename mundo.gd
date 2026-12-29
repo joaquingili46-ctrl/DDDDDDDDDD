@@ -2503,7 +2503,7 @@ func crear_mundo():
 	crear_vendedor_isla(Vector3(0, 0, -640) + Vector3(48, 0, -6), "Cazador Boreal", "cazador", Color("#78949a"))
 	crear_vendedor_isla(Vector3(0, 0, 640) + Vector3(48, 0, -6), "Marinero Tropical", "marinero", Color("#6c9a58"))
 	crear_vendedor_isla(Vector3(-900, 0, -900) + Vector3(48, 0, -6), "Mercader de las Sombras", "ocultista", Color("#655b78"))
-	crear_vendedor_isla(Vector3(900, 0, -900) + Vector3(48, 0, -6), "Forjador Volcánico", "forjador", Color("#a36a4b"))
+	crear_vendedor_isla(Vector3(900, 0, -900) + Vector3(28, 0, -10), "Forjador Volcánico", "forjador", Color("#a36a4b"))
 	crear_vendedor_isla(Vector3(-900, 0, 900) + Vector3(48, 0, -6), "Cristalero", "cristalero", Color("#7891b7"))
 	crear_vendedor_isla(Vector3(900, 0, 900) + Vector3(48, 0, -6), "Comerciante Arcano", "arcano", Color("#587e9b"))
 
@@ -13266,7 +13266,7 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 			archivos.erase(ruta_completa_v178)
 
 	if archivos.is_empty():
-		push_warning("V172: no se encontraron GLB de Isla de Fuego. Revisá que ambos packs estén dentro de assets/models/isla_fuego/ o mods/Isla de Fuego/.")
+		push_warning("V178: no se encontraron GLB de Isla de Fuego. Revisá que Floating Volcano Island esté dentro de mods/isla_fuego/ (o assets/models/isla_fuego/).")
 		print("ECLIPSE V172: 0 GLB de fuego encontrados. Raíces revisadas: ", raices)
 		return
 
