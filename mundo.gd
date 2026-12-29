@@ -12165,7 +12165,7 @@ func crear_monstruo():
 	enemigo.set_meta("nombre_enemigo_noche_v187", nombre_noche_v188)
 	enemigo.set_meta("recompensa", 12 + noches * 3)
 	# Vida y resistencia aumentan cada noche, con un máximo para mantener el combate jugable.
-	var vida_enemigo_v188 = mini(vida_base_v188 + maxf(0.0, float(noches - 1)) * 24.0, 600.0)
+	var vida_enemigo_v188 = minf(float(vida_base_v188) + maxf(0.0, float(noches - 1)) * 24.0, 600.0)
 	enemigo.set_meta("vida", vida_enemigo_v188)
 	enemigo.set_meta("vida_max", vida_enemigo_v188)
 	enemigo.set_meta("reloj_ataque_noche_v187", randf_range(0.25, 0.85))
