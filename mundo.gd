@@ -1,6 +1,6 @@
 extends Node3D
 
-# V180: reconoce floating_volcano.glb por su nombre real y lo carga como isla principal sin plataforma de respaldo.
+# V181: colisiones correctas para Base.001_*; isla de tamaño normal y aparición sobre su superficie superior.
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
@@ -371,9 +371,9 @@ var danos = {
 
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
-	# V178: aparece sobre la isla flotante; luego se ajusta con un rayo a su superficie real.
+	# V181: aparece sobre el centro del terreno; luego se ajusta por raycast a la superficie superior.
 	if not _resolver_isla_fuego_flotante_v178().is_empty():
-		return Vector3(900.0, 110.0, -870.0)
+		return Vector3(900.0, 110.0, -900.0)
 	return Vector3(900.0, 2.0, -870.0)
 
 
@@ -5200,10 +5200,11 @@ func _crear_colisiones_isla_fuego_v178(raiz: Node3D) -> int:
 			mallas.append(malla)
 	var creadas = 0
 	for malla in mallas:
-		# V180: Base.001 contiene la roca/superficie principal de la isla.
-		# No se crean colisiones sobre humo, nubes, lava decorativa ni palmeras.
-		var nombre_malla = malla.name.to_lower().replace("_", "").replace(" ", "")
-		if nombre_malla != "base.001" and nombre_malla != "base001":
+		# V181: Godot agrega sufijos únicos a los nodos GLB:
+		# Base.001_bb6fe2, Base.001_83fe88, Base.001_927070.
+		# Se reconoce el prefijo, no un nombre exacto.
+		var nombre_malla = malla.name.to_lower().replace(" ", "")
+		if not nombre_malla.begins_with("base.001"):
 			continue
 		if malla.mesh == null or malla.mesh.get_surface_count() <= 0:
 			continue
@@ -5213,11 +5214,13 @@ func _crear_colisiones_isla_fuego_v178(raiz: Node3D) -> int:
 			creadas += 1
 			for hijo in malla.get_children():
 				if hijo is StaticBody3D:
+					hijo.name = "Colision_Terreno_Isla_Fuego_V181"
 					hijo.set_meta("suelo_excavable", true)
 					hijo.collision_layer = 1
 					hijo.collision_mask = 1
+			print("ECLIPSE V181: colisión creada para ", malla.name)
 	if creadas == 0:
-		push_warning("V180: no se encontró la malla Base.001 para crear el suelo de Isla de Fuego.")
+		push_warning("V181: no se pudieron crear colisiones en las mallas Base.001_* del GLB.")
 	return creadas
 
 func _ajustar_nodo_a_isla_fuego_v178(nodo: Node3D, altura_extra: float = 0.0) -> void:
@@ -5256,14 +5259,14 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 			ruta_isla_fuego_v178,
 			"Isla_Flotante_Fuego_MrEliptik_V178",
 			pos,
-			Vector3(320, 320, 320),
+			Vector3(230, 230, 230),
 			0.0
 		)
 		if visual_isla_fuego_v178 != null:
 			var colisiones_isla_v178 = _crear_colisiones_isla_fuego_v178(visual_isla_fuego_v178)
 			if colisiones_isla_v178 > 0:
 				usar_isla_fuego_nueva_v178 = true
-				print("ECLIPSE V180: floating_volcano.glb cargado como isla principal (320 unidades): ", ruta_isla_fuego_v178, " | malla de terreno con colisión=", colisiones_isla_v178)
+				print("ECLIPSE V181: floating_volcano.glb como isla principal (230 unidades): ", ruta_isla_fuego_v178, " | mallas de terreno con colisión=", colisiones_isla_v178)
 			else:
 				visual_isla_fuego_v178.queue_free()
 				push_warning("V180: el GLB se cargó, pero no apareció la colisión de Base.001. Se utilizará la isla de respaldo.")
