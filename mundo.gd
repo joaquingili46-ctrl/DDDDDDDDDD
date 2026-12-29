@@ -5874,20 +5874,22 @@ func _buscar_glb_por_alias_v196(candidatos: Array, carpeta_preferida: String = "
 		var base = _normalizar_alias_modelo_v196(ruta.get_file().get_basename())
 		var segmentos = ruta.get_base_dir().split("/")
 		var puntuacion = -1
-		for candidato in candidatos:
-			var clave = _normalizar_alias_modelo_v196(str(candidato))
+		for indice_alias in range(candidatos.size()):
+			var clave = _normalizar_alias_modelo_v196(str(candidatos[indice_alias]))
 			if clave.length() < 3:
 				continue
+			# Los alias más específicos aparecen primero y tienen prioridad sobre nombres genéricos (Wizard, Pickaxe, Gold).
+			var prioridad_alias = (candidatos.size() - indice_alias) * 220
 			if base == clave:
-				puntuacion = maxi(puntuacion, 1200 + clave.length())
+				puntuacion = maxi(puntuacion, 1200 + clave.length() + prioridad_alias)
 			elif base.contains(clave):
-				puntuacion = maxi(puntuacion, 900 + clave.length())
+				puntuacion = maxi(puntuacion, 900 + clave.length() + prioridad_alias)
 			for segmento in segmentos:
 				var carpeta = _normalizar_alias_modelo_v196(str(segmento))
 				if carpeta == clave:
-					puntuacion = maxi(puntuacion, 700 + clave.length())
+					puntuacion = maxi(puntuacion, 700 + clave.length() + prioridad_alias)
 				elif carpeta.contains(clave):
-					puntuacion = maxi(puntuacion, 500 + clave.length())
+					puntuacion = maxi(puntuacion, 500 + clave.length() + prioridad_alias)
 		if puntuacion >= 0 and not carpeta_preferida.is_empty() and ruta_min.contains(carpeta_preferida.to_lower()):
 			puntuacion += 40
 		if puntuacion > mejor_puntuacion:
