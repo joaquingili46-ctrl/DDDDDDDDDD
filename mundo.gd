@@ -1,7 +1,7 @@
 extends Node3D
 
-# V181: colisiones correctas para Base.001_*; isla de tamaño normal y aparición sobre su superficie superior.
-const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
+# V182: muros laterales del castillo, carga de partidas en su posición real y vegetación más abundante.
+const MODO_PRUEBA_ISLA_FUEGO_V171: bool = false
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
 var mezcla_movimiento_v47: float = 0.0
@@ -888,8 +888,8 @@ func guardar_partida_v139(slot: int) -> bool:
 func _aplicar_guardado_v139(datos: Dictionary):
 	if jugador == null or not is_instance_valid(jugador):
 		return
-	# V171: durante las pruebas, cargar cualquier partida también lleva a la Isla Volcánica.
-	jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else _vector3_guardado_v139(datos.get("posicion_jugador", []), jugador.global_position)
+	# V182: siempre se respeta la ubicación exacta registrada en el guardado.
+	jugador.global_position = _vector3_guardado_v139(datos.get("posicion_jugador", []), jugador.global_position)
 	jugador.rotation = _vector3_guardado_v139(datos.get("rotacion_jugador", []), jugador.rotation)
 	if camara != null:
 		camara.rotation = _vector3_guardado_v139(datos.get("rotacion_camara", []), camara.rotation)
@@ -2557,6 +2557,95 @@ func crear_mundo():
 	crear_tiburon(Vector3(-615, -0.10, -125), 7)
 	crear_tiburon(Vector3(760, -0.10, 820), 8)
 	crear_tiburon(Vector3(-780, -0.10, -820), 9)
+	# V182: densifica el bosque central sin tapar pueblos, lagos ni castillos.
+	crear_bosque_central_v182()
+
+
+# V182: refuerza el bosque del continente con grupos adicionales, respetando lagos,
+# montañas, edificios y recursos existentes. La cantidad está moderada para PC modestos.
+func crear_bosque_central_v182() -> void:
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 182026
+	var arboles_creados = 0
+	var intentos = 0
+	while arboles_creados < 105 and intentos < 1800:
+		intentos += 1
+		var angulo = rng.randf_range(0.0, TAU)
+		var radio = sqrt(rng.randf_range(58.0 * 58.0, 248.0 * 248.0))
+		var punto = Vector3(cos(angulo) * radio, 0.0, sin(angulo) * radio)
+		if esta_en_lago_o_rio(punto) or esta_cerca_de_montana_v102(punto, 11.0):
+			continue
+		var libre = true
+		for existente in objetos_mapa:
+			if Vector2(punto.x - existente.x, punto.z - existente.z).length() < 9.0:
+				libre = false
+				break
+		if not libre:
+			continue
+		for zona in zonas_tierra_segura:
+			var centro_zona: Vector3 = zona.get("centro", Vector3.ZERO)
+			var radio_zona: Vector2 = zona.get("radio", Vector2.ZERO)
+			if Vector2(punto.x - centro_zona.x, punto.z - centro_zona.z).length() < maxf(radio_zona.x, radio_zona.y) + 7.0:
+				libre = false
+				break
+		if not libre:
+			continue
+		crear_arbol(punto, rng.randi_range(0, 5))
+		arboles_creados += 1
+
+	var arbustos_creados = 0
+	intentos = 0
+	while arbustos_creados < 78 and intentos < 1400:
+		intentos += 1
+		var angulo_arbusto = rng.randf_range(0.0, TAU)
+		var radio_arbusto = sqrt(rng.randf_range(45.0 * 45.0, 255.0 * 255.0))
+		var punto_arbusto = Vector3(cos(angulo_arbusto) * radio_arbusto, 0.0, sin(angulo_arbusto) * radio_arbusto)
+		if esta_en_lago_o_rio(punto_arbusto) or esta_cerca_de_montana_v102(punto_arbusto, 7.0):
+			continue
+		var libre_arbusto = true
+		for existente in objetos_mapa:
+			if Vector2(punto_arbusto.x - existente.x, punto_arbusto.z - existente.z).length() < 4.0:
+				libre_arbusto = false
+				break
+		if not libre_arbusto:
+			continue
+		crear_arbusto(punto_arbusto)
+		arbustos_creados += 1
+	print("ECLIPSE V182: bosque central reforzado | árboles=", arboles_creados, " | arbustos=", arbustos_creados)
+
+
+# V182: añade árboles sobre las zonas planas de la isla volcánica usando la colisión real del GLB.
+func crear_vegetacion_isla_fuego_v182(pos: Vector3) -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 182905
+	var creados = 0
+	var intentos = 0
+	while creados < 14 and intentos < 240:
+		intentos += 1
+		var angulo = rng.randf_range(0.0, TAU)
+		var radio = sqrt(rng.randf_range(20.0 * 20.0, 72.0 * 72.0))
+		var xz = Vector3(pos.x + cos(angulo) * radio, 0.0, pos.z + sin(angulo) * radio)
+		var ocupado = false
+		for existente in objetos_mapa:
+			if Vector2(xz.x - existente.x, xz.z - existente.z).length() < 10.0:
+				ocupado = true
+				break
+		if ocupado:
+			continue
+		var consulta = PhysicsRayQueryParameters3D.create(xz + Vector3(0, 500, 0), xz + Vector3(0, -500, 0))
+		consulta.collision_mask = 1
+		var resultado = get_world_3d().direct_space_state.intersect_ray(consulta)
+		if resultado.is_empty() or not resultado.has("position"):
+			continue
+		var normal: Vector3 = resultado.get("normal", Vector3.UP)
+		if normal.y < 0.76:
+			continue
+		var punto = resultado["position"] + Vector3(0, 0.04, 0)
+		crear_arbol(punto, [0, 1, 5][rng.randi_range(0, 2)])
+		creados += 1
+	print("ECLIPSE V182: vegetación volcánica colocada sobre la isla | árboles=", creados)
 
 
 func crear_cielo_detallado():
@@ -5354,32 +5443,34 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	# V178: la isla flotante ya trae volcán, lava y decoración; no se mezclan los packs viejos.
 	if indice == 5:
 		if usar_isla_fuego_nueva_v178:
+			# La isla volcánica recibe vegetación adaptada, colocada sobre superficies caminables.
+			call_deferred("crear_vegetacion_isla_fuego_v182", pos)
 			return
 		crear_decoracion_isla_fuego_v172(pos)
 		return
 
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 8100 + indice * 73
-	for i in range(16):
+	for i in range(25):
 		var angulo = rng.randf_range(0.0, TAU)
-		var distancia = rng.randf_range(18.0, 61.0)
+		var distancia = rng.randf_range(18.0, 68.0)
 		var punto = Vector3(pos.x + cos(angulo) * distancia, 0.20, pos.z + sin(angulo) * distancia)
 		if indice == 1 and i % 3 == 0:
 			crear_roca(punto)
 		else:
 			crear_arbol(punto)
-	for i in range(10):
+	for i in range(17):
 		var angulo_arbusto = rng.randf_range(0.0, TAU)
 		var distancia_arbusto = rng.randf_range(20.0, 65.0)
 		crear_arbusto(Vector3(pos.x + cos(angulo_arbusto) * distancia_arbusto, 0.20, pos.z + sin(angulo_arbusto) * distancia_arbusto))
-	for i in range(5):
+	for i in range(7):
 		var angulo_roca = rng.randf_range(0.0, TAU)
 		var distancia_roca = rng.randf_range(22.0, 66.0)
 		crear_roca(Vector3(pos.x + cos(angulo_roca) * distancia_roca, 0.20, pos.z + sin(angulo_roca) * distancia_roca))
 	crear_lago(pos + Vector3(18, 0.20, -18), Vector2(10, 7), 1.6)
 	crear_cueva(pos + Vector3(-30, 0.20, 28), nombre + " - Cueva")
 	# Cobertura vegetal adicional sobre la superficie seca de esta isla.
-	crear_cobertura_bioma(pos, Vector2(148.0, 148.0), color, 990 + indice, 170)
+	crear_cobertura_bioma(pos, Vector2(148.0, 148.0), color, 990 + indice, 250)
 	if indice == 1 or indice == 3:
 		crear_recurso_especial(pos + Vector3(35, 0.20, 30), "Cristal dracónico", Color("#a77be8"))
 
@@ -6916,6 +7007,27 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	if muro_trasero_a == null or muro_trasero_b == null or muro_trasero_c == null:
 		arquitectura.queue_free()
 		return false
+
+	# V182: murallas laterales visibles. V150 había conservado su colisión,
+	# pero faltaba volver a colocar los paños de piedra en el lado izquierdo y derecho.
+	for lado_muro_v182 in [-1.0, 1.0]:
+		for tramo_muro_v182 in [-4.9, 4.9]:
+			var muro_lateral_v182 = _poner_modelo_castillo_real_v141(
+				arquitectura,
+				archivo_muralla,
+				"Muro_Lateral_%s_%s_V182" % ["Izquierdo" if lado_muro_v182 < 0.0 else "Derecho", "A" if tramo_muro_v182 < 0.0 else "B"],
+				Vector3(lado_muro_v182 * 11.4, 0, tramo_muro_v182),
+				PI * 0.5
+			)
+			if muro_lateral_v182 == null:
+				arquitectura.queue_free()
+				return false
+		_crear_colision_caja_castillo_v141(
+				arquitectura,
+				"Muro_Lateral_Colision_%s_V182" % ("Izquierdo" if lado_muro_v182 < 0.0 else "Derecho"),
+				Vector3(1.05, 8.5, 20.0),
+				Vector3(lado_muro_v182 * 11.4, 4.25, 0.0)
+			)
 
 	# V152: dos paños cortos pegados a los laterales del arco de entrada.
 	# No son las murallas laterales largas del castillo: enmarcan solamente el portón.
