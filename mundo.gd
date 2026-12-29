@@ -1,6 +1,6 @@
 extends Node3D
 
-# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
+# V201: protagonista Plate King S seleccionado; requiere GLB importado.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
 
 const CAPACIDAD_AGUA_V186: int = 10
@@ -579,7 +579,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 200  ·  FABRICACIÓN E INVENTARIO"
+			version.text = "VERSIÓN 201  ·  PLATE KING S"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -9444,15 +9444,15 @@ func crear_jugador():
 func _instalar_modelo_personaje_principal_v199() -> void:
 	if cuerpo_ref == null:
 		return
-	var ruta = _buscar_glb_por_alias_v196(["man-at-arms", "manatarms"], "player")
+	var ruta = _buscar_glb_por_alias_v196(["plate-king-s", "platekings", "plate-king"], "player")
 	if ruta.is_empty():
-		push_warning("ECLIPSE V199: no se encontró Man-at-arms.glb en assets/models/player/.")
+		push_warning("ECLIPSE V199: no se encontró Plate King S en assets/models/player/.")
 		return
 	for hijo in cuerpo_ref.get_children():
 		if hijo is Node3D:
 			(hijo as Node3D).visible = false
 	modelo_jugador_v199 = _poner_glb_visual_v144(
-		cuerpo_ref, ruta, "Personaje_Principal_ManAtArms_V199",
+		cuerpo_ref, ruta, "Personaje_Principal_PlateKingS_V201",
 		Vector3.ZERO, Vector3(0.92, 1.82, 0.92), PI
 	)
 	if modelo_jugador_v199 == null:
@@ -9460,10 +9460,10 @@ func _instalar_modelo_personaje_principal_v199() -> void:
 		for hijo in cuerpo_ref.get_children():
 			if hijo is Node3D:
 				(hijo as Node3D).visible = true
-		push_error("ECLIPSE V199: Man-at-arms.glb no se pudo instanciar.")
+		push_error("ECLIPSE V199: Plate King S no se pudo instanciar.")
 		return
 	_preparar_animaciones_personaje_principal_v199(modelo_jugador_v199)
-	print("ECLIPSE V199: protagonista Man-at-arms GLB cargado | ", ruta)
+	print("ECLIPSE V199: protagonista Plate King S GLB cargado | ", ruta)
 
 
 func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
