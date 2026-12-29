@@ -1,6 +1,8 @@
 extends Node3D
 
-# V185: prueba rápida en Isla de Fuego, pausa temporal de guardados, hundimiento gradual y GLB marinos opcionales.
+# V186: murallas de castillo reforzadas y sólidas, pozos de agua finitos y capacidad de cantimplora limitada.
+const CAPACIDAD_AGUA_V186: int = 10
+const RESERVA_POZO_AGUA_V186: int = 12
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
 const MODO_GUARDADO_DESACTIVADO_V185: bool = true
 
@@ -7278,44 +7280,51 @@ func _crear_rastrillo_procedural_v144(padre: Node3D, posicion: Vector3) -> Anima
 
 
 # V184: muralla lateral continua, alineada con el patio y las torres del Gatehouse.
-func _crear_muralla_lateral_castillo_v184(arquitectura: Node3D, lado: float) -> void:
+func _crear_muralla_lateral_castillo_v186(arquitectura: Node3D, lado: float) -> void:
 	var nombre_lado = "Izquierda" if lado < 0.0 else "Derecha"
 	var muro = StaticBody3D.new()
-	muro.name = "Muralla_Lateral_" + nombre_lado + "_V184"
-	muro.position = Vector3(lado * 10.55, 0.0, -0.45)
+	muro.name = "Muralla_Lateral_" + nombre_lado + "_V186"
+	muro.position = Vector3(lado * 10.9, 0.0, -0.25)
 	muro.collision_layer = 1
 	muro.collision_mask = 1
+	# V186: el culling no debe desactivar nunca la colisión de estas murallas.
+	muro.set_meta("ef_no_desactivar_colision", true)
 	arquitectura.add_child(muro)
 
-	# Un único volumen continuo evita huecos y piezas separadas.
+	# Un único collider largo, ancho y alto: el jugador no atraviesa las juntas visuales.
 	var colision_muro = CollisionShape3D.new()
+	colision_muro.name = "Colision_Continua_Muralla_V186"
 	var forma_muro = BoxShape3D.new()
-	forma_muro.size = Vector3(0.95, 7.4, 19.0)
+	forma_muro.size = Vector3(1.55, 9.0, 22.6)
 	colision_muro.shape = forma_muro
-	colision_muro.position = Vector3(0, 3.7, 0)
+	colision_muro.position = Vector3(0, 4.5, 0)
 	muro.add_child(colision_muro)
 
-	# Paño principal de piedra, zócalo y cornisa superior.
-	caja(muro, Vector3(0.88, 7.1, 18.9), Vector3(0, 3.58, 0), Color("#7b8289"), false)
-	caja(muro, Vector3(1.12, 0.55, 19.15), Vector3(0, 0.28, 0), Color("#626b74"), false)
-	caja(muro, Vector3(1.16, 0.38, 19.2), Vector3(0, 7.22, 0), Color("#9a9fa3"), false)
+	# Paño de mampostería color piedra clara, a juego con el Gatehouse.
+	caja(muro, Vector3(1.30, 8.25, 22.35), Vector3(0, 4.18, 0), Color("#b9b6aa"), false)
+	caja(muro, Vector3(1.52, 0.62, 22.55), Vector3(0, 0.31, 0), Color("#8d8c83"), false)
+	caja(muro, Vector3(1.50, 0.42, 22.55), Vector3(0, 8.30, 0), Color("#d2cfc2"), false)
 
-	# Pilastras de refuerzo: extremos, centro y dos apoyos intermedios.
-	for z_pilastra in [-9.1, -4.55, 0.0, 4.55, 9.1]:
-		caja(muro, Vector3(1.12, 7.65, 0.92), Vector3(0, 3.78, z_pilastra), Color("#858c92"), false)
-		caja(muro, Vector3(1.28, 0.32, 1.08), Vector3(0, 7.63, z_pilastra), Color("#a2a6a8"), false)
+	# Contrafuertes que conectan visualmente el muro con las torres.
+	for z_pilastra in [-10.6, -7.0, -3.5, 0.0, 3.5, 7.0, 10.6]:
+		caja(muro, Vector3(1.62, 8.65, 0.92), Vector3(0, 4.33, z_pilastra), Color("#c6c2b5"), false)
+		caja(muro, Vector3(1.75, 0.34, 1.08), Vector3(0, 8.72, z_pilastra), Color("#dedacd"), false)
 
-	# Almenas regulares para que el lateral mantenga la silueta medieval del frente.
-	for i in range(9):
-		var z_almena = -8.0 + float(i) * 2.0
-		caja(muro, Vector3(1.05, 0.82, 1.02), Vector3(0, 7.82, z_almena), Color("#92989d"), false)
+	# Juntas horizontales de sillares.
+	for y_banda in [1.55, 3.25, 4.95, 6.65]:
+		caja(muro, Vector3(1.34, 0.10, 22.4), Vector3(0, y_banda, 0), Color("#96948b"), false)
 
-	# Juntas y bandas horizontales de piedra.
-	for y_banda in [1.65, 4.45, 6.35]:
-		caja(muro, Vector3(0.94, 0.12, 18.95), Vector3(0, y_banda, 0), Color("#68717a"), false)
+	# Almenas grandes y espaciadas a lo largo de toda la muralla.
+	for i in range(12):
+		var z_almena = -10.4 + float(i) * 1.9
+		caja(muro, Vector3(1.42, 0.92, 1.08), Vector3(0, 8.95, z_almena), Color("#cfccbf"), false)
 
-	registrar_culling_visual(muro, 430.0)
+	# Bloques terminales que solapan físicamente con el muro trasero y el Gatehouse.
+	for z_terminal in [-11.15, 10.65]:
+		caja(muro, Vector3(1.72, 9.15, 1.15), Vector3(0, 4.55, z_terminal), Color("#c9c5b8"), false)
 
+	# Las murallas se mantienen activas incluso a distancia para que nunca se puedan atravesar.
+	print("ECLIPSE V186: muralla lateral sólida creada: ", muro.name, " | collider=1.55 x 9 x 22.6")
 
 func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visuales_porton: Array[MeshInstance3D], indice: int) -> bool:
 	var carpeta = "res://assets/models/castillo_fab/"
@@ -7366,8 +7375,8 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		return false
 
 	# V184: dos murallas laterales continuas, alineadas con el portón y el muro trasero.
-	_crear_muralla_lateral_castillo_v184(arquitectura, -1.0)
-	_crear_muralla_lateral_castillo_v184(arquitectura, 1.0)
+	_crear_muralla_lateral_castillo_v186(arquitectura, -1.0)
+	_crear_muralla_lateral_castillo_v186(arquitectura, 1.0)
 
 	# V152: dos paños cortos pegados a los laterales del arco de entrada.
 	# No son las murallas laterales largas del castillo: enmarcan solamente el portón.
@@ -8488,28 +8497,32 @@ func crear_planta_bayas(pos: Vector3):
 
 func crear_fuente_agua(pos: Vector3):
 	var fuente = StaticBody3D.new()
+	fuente.name = "Pozo_Agua_Finito_V186"
 	fuente.position = pos
 	objetos_mapa.append(pos)
 	fuente.set_meta("fuente_agua", true)
+	fuente.set_meta("agua_restante_v186", RESERVA_POZO_AGUA_V186)
+	fuente.set_meta("agua_total_v186", RESERVA_POZO_AGUA_V186)
 	add_child(fuente)
 
-	# Pozo bajo de piedra con agua visible en el centro.
+	# Pozo bajo de piedra con una reserva física de agua.
 	caja(fuente, Vector3(1.55, 0.24, 1.55), Vector3(0, 0.12, 0), Color("#777e83"), true)
-	caja(fuente, Vector3(1.22, 0.08, 1.22), Vector3(0, 0.285, 0), Color("#4d9db7"))
+	var visual_agua_v186 = caja(fuente, Vector3(1.22, 0.08, 1.22), Vector3(0, 0.285, 0), Color("#4d9db7"))
+	fuente.set_meta("visual_agua_v186", visual_agua_v186)
 	caja(fuente, Vector3(1.7, 0.18, 0.22), Vector3(0, 0.36, -0.72), Color("#858b8e"))
 	caja(fuente, Vector3(1.7, 0.18, 0.22), Vector3(0, 0.36, 0.72), Color("#858b8e"))
 	caja(fuente, Vector3(0.22, 0.18, 1.25), Vector3(-0.72, 0.36, 0), Color("#858b8e"))
 	caja(fuente, Vector3(0.22, 0.18, 1.25), Vector3(0.72, 0.36, 0), Color("#858b8e"))
 
 	var cartel = Label3D.new()
-	cartel.text = "AGUA"
+	cartel.text = "AGUA 12/12"
 	cartel.position = Vector3(0, 0.85, 0)
 	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	cartel.modulate = Color("#a9e7ff")
 	fuente.add_child(cartel)
+	fuente.set_meta("cartel_agua_v186", cartel)
+	print("ECLIPSE V186: pozo finito creado con ", RESERVA_POZO_AGUA_V186, " cargas.")
 
-
-# Manga tubular orientada hacia la camara, con costuras y borde de puno.
 func tramo_brazo_v48(padre: Node3D, centro: Vector3, largo: float, radio_frente: float, radio_atras: float, color: Color):
 	var malla = CylinderMesh.new()
 	malla.top_radius = radio_frente
@@ -9194,7 +9207,13 @@ func mostrar_aviso(texto: String):
 	aviso_reloj = 3.0
 
 
+func _limitar_agua_inventario_v186() -> void:
+	var agua_actual_v186 = int(inventario.get("Agua", 0))
+	inventario["Agua"] = clampi(agua_actual_v186, 0, CAPACIDAD_AGUA_V186)
+
+
 func actualizar_hud():
+	_limitar_agua_inventario_v186()
 	var fase = "NOCHE" if noche else "DÍA"
 	estado.text = "ECLIPSE FRONTIER  |  %s  |  Noche %d  |  Nivel %d  |  %d monedas  |  %d oro" % [fase, noches, nivel, monedas, int(inventario.get("Oro", 0))]
 	if barra_vida != null:
@@ -9728,9 +9747,27 @@ func interactuar():
 		objetivo_venta = obj
 		abrir_menu("Vendedor")
 	elif obj.has_meta("fuente_agua"):
-		inventario["Agua"] = int(inventario.get("Agua", 0)) + 1
-		mostrar_aviso("Recogiste 1 de agua")
-		actualizar_hud()
+		var agua_actual_v186 = int(inventario.get("Agua", 0))
+		var agua_restante_v186 = int(obj.get_meta("agua_restante_v186", 0))
+		if agua_actual_v186 >= CAPACIDAD_AGUA_V186:
+			mostrar_aviso("La cantimplora está llena (%d/%d)." % [agua_actual_v186, CAPACIDAD_AGUA_V186])
+		elif agua_restante_v186 <= 0:
+			mostrar_aviso("Este pozo se quedó sin agua. Buscá otra fuente.")
+		else:
+			inventario["Agua"] = agua_actual_v186 + 1
+			agua_restante_v186 -= 1
+			obj.set_meta("agua_restante_v186", agua_restante_v186)
+			var agua_visual_v186 = obj.get_meta("visual_agua_v186", null) as Node3D
+			if agua_visual_v186 != null and is_instance_valid(agua_visual_v186):
+				var proporcion_agua_v186 = float(agua_restante_v186) / float(RESERVA_POZO_AGUA_V186)
+				agua_visual_v186.position.y = lerpf(0.13, 0.285, proporcion_agua_v186)
+				agua_visual_v186.scale.y = lerpf(0.22, 1.0, proporcion_agua_v186)
+				agua_visual_v186.visible = agua_restante_v186 > 0
+			var cartel_agua_v186 = obj.get_meta("cartel_agua_v186", null) as Label3D
+			if cartel_agua_v186 != null and is_instance_valid(cartel_agua_v186):
+				cartel_agua_v186.text = "AGUA %d/%d" % [agua_restante_v186, RESERVA_POZO_AGUA_V186] if agua_restante_v186 > 0 else "POZO SECO"
+			mostrar_aviso("Recogiste 1 de agua | Pozo: %d/%d | Cantimplora: %d/%d" % [agua_restante_v186, RESERVA_POZO_AGUA_V186, inventario["Agua"], CAPACIDAD_AGUA_V186])
+			actualizar_hud()
 	elif obj.has_meta("fogata"):
 		objetivo_fogata = obj
 		abrir_menu("Fogata")
