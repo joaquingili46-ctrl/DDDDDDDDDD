@@ -5029,6 +5029,11 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	cartel.modulate = Color("#fff2d2")
 	add_child(cartel)
 
+	# V161: Isla de Cristal con modelos propios del pack Winter Wonderland.
+	if indice == 6:
+		crear_decoracion_isla_hielo_v161(pos)
+		return
+
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 8100 + indice * 73
 	for i in range(16):
@@ -12683,3 +12688,25 @@ func crear_montana_natural_v69(pos: Vector3, ancho: float, alto: float) -> bool:
 	objetos_mapa.append(pos)
 	registrar_culling_visual(raiz, 300.0)
 	return true
+
+
+# V161: modelos decorativos de la Isla de Cristal.
+# Las rutas coinciden con la carpeta isla_hielo del proyecto.
+func crear_decoracion_isla_hielo_v161(pos: Vector3) -> void:
+	var base = "res://assets/models/isla_hielo/"
+	_poner_glb_visual_v144(self, base + "frozen-ice-tower.glb", "Torre_Hielo_V161", pos + Vector3(-24, 0.22, -18), Vector3(20, 24, 20))
+	_poner_glb_visual_v144(self, base + "ice-cave-entrance.glb", "Cueva_Hielo_V161", pos + Vector3(25, 0.22, 28), Vector3(15, 10, 12))
+	_poner_glb_visual_v144(self, base + "frozen-cliff-waterfall.glb", "Cascada_Hielo_V161", pos + Vector3(0, 0.22, -56), Vector3(22, 16, 15))
+	_poner_glb_visual_v144(self, base + "frozen-winter-lake.glb", "Lago_Hielo_V161", pos + Vector3(24, 0.23, -22), Vector3(20, 1.5, 16))
+	_poner_glb_visual_v144(self, base + "frozen-stone-ruins.glb", "Ruinas_Hielo_V161", pos + Vector3(-42, 0.22, -37), Vector3(15, 9, 15))
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 8100 + 6 * 73
+	for i in range(12):
+		var angulo = TAU * float(i) / 12.0
+		var punto = pos + Vector3(cos(angulo) * 58.0, 0.22, sin(angulo) * 58.0)
+		_poner_glb_visual_v144(self, base + "snowy-pine-tree-set.glb", "Pinos_Hielo_V161_%02d" % i, punto, Vector3(8, 8, 8), rng.randf_range(0, TAU))
+	for i in range(8):
+		var angulo = TAU * float(i) / 8.0 + 0.2
+		var punto = pos + Vector3(cos(angulo) * 39.0, 0.22, sin(angulo) * 39.0)
+		_poner_glb_visual_v144(self, base + "ice-crystal-set.glb", "Cristales_Hielo_V161_%02d" % i, punto, Vector3(4, 3, 4), rng.randf_range(0, TAU))
+	_poner_glb_visual_v144(self, base + "low-poly-ice-throne.glb", "Trono_Hielo_V161", pos + Vector3(-24, 0.22, -7), Vector3(3, 3, 3))
