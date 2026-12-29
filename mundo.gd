@@ -1,7 +1,8 @@
 extends Node3D
 
-# V193: corrección de materiales Godot 4.8 y búsqueda/logs más robustos de casa y cama GLB.
-# Se conservan las mejoras visuales del castillo y los sistemas de partida anteriores.
+# V194: castillo sin torres/pilares duplicados; GLB de casas/camas por ruta normalizada;
+# restauración verificada de posición/rotación tras la carga de partida.
+
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = false
@@ -415,10 +416,13 @@ func _ready():
 		iniciar_juego()
 		mostrar_aviso("MODO DE PRUEBA: apareciste en la Isla de Fuego.")
 	elif not datos_carga_pendiente_v139.is_empty():
+		var posicion_guardada_v194 = _vector3_guardado_v139(datos_carga_pendiente_v139.get("posicion_jugador", []), Vector3(0, 2, 0))
 		_aplicar_guardado_v139(datos_carga_pendiente_v139)
 		_borrar_carga_pendiente_v139()
 		iniciar_juego()
-		mostrar_aviso("Partida cargada. ¡Continuá tu aventura!")
+		call_deferred("_reaplicar_posicion_cargada_v194", posicion_guardada_v194)
+		print("ECLIPSE V194: carga del slot %d; posición guardada=%s" % [slot_carga_pendiente_v139, str(posicion_guardada_v194)])
+		mostrar_aviso("Partida cargada. ¡Continuaste desde tu última ubicación.")
 	elif nueva_partida_pendiente_v139:
 		_borrar_nueva_partida_pendiente_v139()
 		iniciar_juego()
@@ -863,6 +867,9 @@ func cargar_partida_v139(slot: int):
 		return
 	archivo.store_string(str(slot))
 	archivo.close()
+	_borrar_nueva_partida_pendiente_v139()
+	var posicion_a_cargar_v194 = _vector3_guardado_v139(datos.get("posicion_jugador", []), Vector3.ZERO)
+	print("ECLIPSE V194: solicitado cargar slot %d | posición guardada=%s" % [slot, str(posicion_a_cargar_v194)])
 	get_tree().reload_current_scene()
 
 
@@ -879,7 +886,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 169,
+		"version_guardado": 194,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -923,8 +930,10 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	if jugador == null or not is_instance_valid(jugador):
 		return
 	# V182: siempre se respeta la ubicación exacta registrada en el guardado.
-	jugador.global_position = _vector3_guardado_v139(datos.get("posicion_jugador", []), jugador.global_position)
+	var posicion_guardada_v194 = _vector3_guardado_v139(datos.get("posicion_jugador", []), jugador.global_position)
+	jugador.global_position = posicion_guardada_v194
 	jugador.rotation = _vector3_guardado_v139(datos.get("rotacion_jugador", []), jugador.rotation)
+	print("ECLIPSE V194: aplicando posición del guardado = ", posicion_guardada_v194)
 	if camara != null:
 		camara.rotation = _vector3_guardado_v139(datos.get("rotacion_camara", []), camara.rotation)
 	jugador.velocity = Vector3.ZERO
@@ -980,6 +989,18 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	actualizar_barra_rapida()
 	actualizar_hud()
 	mostrar_aviso("Partida cargada. ¡Continuá tu aventura!")
+
+
+func _reaplicar_posicion_cargada_v194(posicion: Vector3) -> void:
+	# Tras reconstruir mundo/colisiones, reaplicamos la ubicación del guardado
+	# después de un ciclo de física para evitar que el spawn inicial la sobrescriba.
+	await get_tree().physics_frame
+	if jugador == null or not is_instance_valid(jugador):
+		return
+	jugador.global_position = posicion
+	jugador.velocity = Vector3.ZERO
+	jugador.force_update_transform()
+	print("ECLIPSE V194: POSICIÓN FINAL RESTAURADA = ", jugador.global_position)
 
 
 func _vector3_guardado_v139(valor: Variant, defecto: Vector3) -> Vector3:
@@ -6860,7 +6881,7 @@ func _poner_modelo_castillo_real_v141(padre: Node3D, archivo: String, nombre_nod
 			var material_original = malla.get_active_material(superficie)
 			if material_original is StandardMaterial3D:
 				var material_piedra_v192 = (material_original as StandardMaterial3D).duplicate() as StandardMaterial3D
-				material_piedra_v192.albedo_color = material_piedra_v192.albedo_color * Color(0.76, 0.75, 0.72, 1.0)
+				material_piedra_v192.albedo_color = material_piedra_v192.albedo_color * Color(0.60, 0.62, 0.66, 1.0)
 				material_piedra_v192.roughness = maxf(material_piedra_v192.roughness, 0.90)
 				material_piedra_v192.metallic_specular = minf(material_piedra_v192.metallic_specular, 0.22)
 				if material_piedra_v192.emission_enabled:
@@ -7522,35 +7543,11 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	_crear_muralla_lateral_castillo_v186(arquitectura, -1.0)
 	_crear_muralla_lateral_castillo_v186(arquitectura, 1.0)
 
-	# V192: torres delanteras que cierran las esquinas y enmarcan la entrada.
-	_crear_torre_esquina_castillo_v192(arquitectura, -10.9, 8.35)
-	_crear_torre_esquina_castillo_v192(arquitectura, 10.9, 8.35)
+	# V194: el Gatehouse GLB ya incorpora sus dos torres delanteras.
+	# No añadir cilindros duplicados: deformaban la fachada y sobresalían del portón.
 
-	# V152: dos paños cortos pegados a los laterales del arco de entrada.
-	# No son las murallas laterales largas del castillo: enmarcan solamente el portón.
-	for lado_porton_v152 in [-1.0, 1.0]:
-		var muro_porton_v152 = StaticBody3D.new()
-		muro_porton_v152.name = "Muro_Lateral_Porton_V152_Izq" if lado_porton_v152 < 0 else "Muro_Lateral_Porton_V152_Der"
-		muro_porton_v152.position = Vector3(lado_porton_v152 * 3.72, 0, 11.0)
-		muro_porton_v152.collision_layer = 1
-		muro_porton_v152.collision_mask = 1
-		arquitectura.add_child(muro_porton_v152)
-
-		var colision_porton_v152 = CollisionShape3D.new()
-		var forma_porton_v152 = BoxShape3D.new()
-		forma_porton_v152.size = Vector3(0.82, 4.8, 4.4)
-		colision_porton_v152.shape = forma_porton_v152
-		colision_porton_v152.position = Vector3(0, 2.4, 0)
-		muro_porton_v152.add_child(colision_porton_v152)
-
-		# Muro de piedra visible, con zócalo y remate para que se lea como parte del portón.
-		caja(muro_porton_v152, Vector3(0.82, 4.35, 4.4), Vector3(0, 2.35, 0), Color("#747b83"))
-		caja(muro_porton_v152, Vector3(1.08, 0.42, 4.62), Vector3(0, 0.24, 0), Color("#92979d"))
-		caja(muro_porton_v152, Vector3(1.05, 0.34, 4.62), Vector3(0, 4.72, 0), Color("#a2a5a8"))
-		for z_refuerzo_v152 in [-1.75, 1.75]:
-			caja(muro_porton_v152, Vector3(1.0, 4.65, 0.72), Vector3(0, 2.42, z_refuerzo_v152), Color("#858b92"))
-		for y_banda_v152 in [1.35, 3.15]:
-			caja(muro_porton_v152, Vector3(0.9, 0.12, 4.48), Vector3(0, y_banda_v152, 0), Color("#626a73"))
+	# V194: se eliminan los dos paños procedurales duplicados junto al arco.
+	# El Gatehouse GLB conserva sus jambas y pilares originales.
 
 	# V149: prolongar el camino de adoquines hasta el exterior de la entrada.
 	for z_camino_v149 in [12.0, 16.0, 20.0]:
@@ -10384,33 +10381,42 @@ func _preparar_indice_modelos_aldea_v190() -> void:
 		print("ECLIPSE V190: GLB indexados en assets/models: ", indice_glb_modelos_v155.size())
 
 
+func _normalizar_ruta_modelo_v194(ruta: String) -> String:
+	return ruta.to_lower().replace(" ", "").replace("_", "").replace("-", "").replace(".", "")
+
+
 func _buscar_modelo_refugio_v190() -> String:
 	_preparar_indice_modelos_aldea_v190()
-	var primera_opcion = ""
+	var mejor_ruta = ""
+	var mejor_puntuacion = -999
 	for elemento in indice_glb_modelos_v155:
 		var ruta = str(elemento)
-		var contexto = ruta.to_lower().replace("_", " ").replace("-", " ")
-		var es_refugio = ("mountain" in contexto and "refuge" in contexto) or "mountain refuge hut" in contexto
-		if not es_refugio:
+		var normalizada = _normalizar_ruta_modelo_v194(ruta)
+		if not ("mountainrefugehut" in normalizada or "mountainrefuge" in normalizada):
 			continue
-		var archivo = ruta.get_file().to_lower()
-		var archivo_normalizado = archivo.replace(" ", "").replace("_", "").replace("-", "")
-		if "lod1" in archivo_normalizado:
+		var nombre_archivo = ruta.get_file().to_lower()
+		var archivo_normalizado = _normalizar_ruta_modelo_v194(nombre_archivo)
+		if "lod1" in archivo_normalizado or ruta.get_extension().to_lower() != "glb":
 			continue
-		if primera_opcion.is_empty():
-			primera_opcion = ruta
-		if "lod0" in archivo_normalizado and ruta.get_extension().to_lower() == "glb":
-			print("ECLIPSE V193: refugio GLB seleccionado (LOD0): ", ruta)
-			return ruta
-		if ruta.get_extension().to_lower() == "glb" and not ("hd" in archivo_normalizado):
-			print("ECLIPSE V193: refugio GLB seleccionado: ", ruta)
-			return ruta
-	if not primera_opcion.is_empty():
-		print("ECLIPSE V193: refugio seleccionado como alternativa: ", primera_opcion)
+		if not ResourceLoader.exists(ruta):
+			continue
+		var puntuacion = 100
+		if "mountainrefugehut" in normalizada:
+			puntuacion += 20
+		if "lod0" in archivo_normalizado:
+			puntuacion += 30
+		if "high" in archivo_normalizado or "hd" in archivo_normalizado:
+			puntuacion -= 5
+		if "allassets" in archivo_normalizado:
+			puntuacion -= 80
+		if puntuacion > mejor_puntuacion:
+			mejor_puntuacion = puntuacion
+			mejor_ruta = ruta
+	if mejor_ruta.is_empty():
+		push_warning("ECLIPSE V194: no se encontró GLB Mountain Refuge Hut. Se indexaron %d archivos GLB/Gltf." % indice_glb_modelos_v155.size())
 	else:
-		push_warning("ECLIPSE V193: no se encontró Mountain Refuge Hut dentro de res://assets/models. Revisá que el GLB esté extraído allí.")
-	return primera_opcion
-
+		print("ECLIPSE V194: CASA GLB REAL seleccionada: ", mejor_ruta)
+	return mejor_ruta
 
 func _buscar_modelo_cama_v190() -> String:
 	_preparar_indice_modelos_aldea_v190()
@@ -10418,35 +10424,34 @@ func _buscar_modelo_cama_v190() -> String:
 	var mejor_puntuacion = -999
 	for elemento in indice_glb_modelos_v155:
 		var ruta = str(elemento)
+		var contexto = _normalizar_ruta_modelo_v194(ruta)
 		var base = ruta.get_file().get_basename().to_lower()
-		var contexto = ruta.to_lower()
-		if not ("bed" in base or "cama" in base or "/bed" in contexto or "/cama" in contexto):
+		var base_normalizada = _normalizar_ruta_modelo_v194(base)
+		if not "bed" in contexto and not "cama" in contexto:
 			continue
-		var base_normalizada = base.replace(" ", "").replace("_", "").replace("-", "")
-		if "bedrock" in base_normalizada or "bedroll" in base_normalizada or "bedroom" in base_normalizada or "lod1" in base_normalizada:
+		if "bedrock" in contexto or "bedroll" in contexto or "bedroom" in contexto or "lod1" in base_normalizada:
 			continue
-		var puntuacion = 0
-		if base == "bed" or base == "cama":
-			puntuacion += 20
-		if "wood" in base or "wooden" in base:
-			puntuacion += 6
-		if "single" in base or "simple" in base:
-			puntuacion += 4
-		if "furniture" in contexto or "mueble" in contexto:
-			puntuacion += 3
-		if ruta.get_extension().to_lower() == "glb":
-			puntuacion += 2
+		if ruta.get_extension().to_lower() != "glb" or not ResourceLoader.exists(ruta):
+			continue
+		var puntuacion = 10
+		if "woodenbed" in contexto or "woodbed" in contexto:
+			puntuacion += 25
+		if "singlebed" in contexto or "simplebed" in contexto:
+			puntuacion += 15
 		if "lod0" in base_normalizada:
-			puntuacion += 3
+			puntuacion += 10
+		if "furniture" in contexto or "mueble" in contexto:
+			puntuacion += 5
+		if "bed" in base_normalizada or "cama" in base_normalizada:
+			puntuacion += 15
 		if puntuacion > mejor_puntuacion:
 			mejor_puntuacion = puntuacion
 			mejor_ruta = ruta
 	if mejor_ruta.is_empty():
-		push_warning("ECLIPSE V193: no se encontró GLB de cama en res://assets/models. Revisá la carpeta y el nombre.")
+		push_warning("ECLIPSE V194: no se encontró GLB de cama. Revisar nombres/rutas dentro de assets/models.")
 	else:
-		print("ECLIPSE V193: cama GLB seleccionada: ", mejor_ruta)
+		print("ECLIPSE V194: CAMA GLB REAL seleccionada: ", mejor_ruta)
 	return mejor_ruta
-
 
 func _es_malla_puerta_refugio_v190(nodo: Node, raiz: Node) -> bool:
 	var actual: Node = nodo
@@ -10570,7 +10575,7 @@ func _crear_casa_aldea_v153(padre: Node3D, posicion: Vector3, giro: float, indic
 		if not mercado:
 			_configurar_puerta_refugio_v190(modelo)
 			_crear_interior_casa_refugio_v190(modelo, indice)
-		print("ECLIPSE V190: edificio de aldea | mercado=", mercado, " | ruta=", ruta)
+		print("ECLIPSE V194: CASA INSTANCIADA desde GLB | mercado=", mercado, " | ruta=", ruta)
 		return
 
 	# Respaldo pequeño de una habitación si falta el GLB del refugio.
