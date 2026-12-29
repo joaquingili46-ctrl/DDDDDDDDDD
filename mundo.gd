@@ -1,6 +1,6 @@
 extends Node3D
 
-# V206: Ctrl agacharse, reja Castle with keep con E y colisiones perimetrales con paso central libre.
+# V207: Ctrl por evento de teclado, muralla 44 m alineada al frente +Z y portones dobles interiores con E.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -20,6 +20,7 @@ var jugador: CharacterBody3D
 var colision_jugador_v206: CollisionShape3D = null
 var forma_jugador_v206: CapsuleShape3D = null
 var jugador_agachado_v206: bool = false
+var tecla_ctrl_agacharse_v207: bool = false
 const ALTURA_JUGADOR_NORMAL_V206: float = 1.8
 const ALTURA_JUGADOR_AGACHADO_V206: float = 1.12
 var camara: Camera3D
@@ -936,7 +937,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 206,
+		"version_guardado": 207,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -8087,7 +8088,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 func _actualizar_agachado_v206() -> void:
 	if forma_jugador_v206 == null or colision_jugador_v206 == null or camara == null:
 		return
-	var pedido_agacharse = Input.is_physical_key_pressed(KEY_CTRL) and not nadando and not barco_montado and not dragon_montado
+	var pedido_agacharse = tecla_ctrl_agacharse_v207 and not nadando and not barco_montado and not dragon_montado
 	if pedido_agacharse == jugador_agachado_v206:
 		return
 
@@ -8100,7 +8101,8 @@ func _actualizar_agachado_v206() -> void:
 		if is_instance_valid(cuerpo_ref):
 			cuerpo_ref.scale.y = 0.78
 			cuerpo_ref.position.y = -0.12
-		print("ECLIPSE V206: jugador agachado con CTRL.")
+		print("ECLIPSE V207: jugador agachado con CTRL.")
+		mostrar_aviso("Agachado. Soltá CTRL para levantarte.")
 	else:
 		forma_jugador_v206.height = ALTURA_JUGADOR_NORMAL_V206
 		colision_jugador_v206.position.y = 0.0
@@ -8108,7 +8110,8 @@ func _actualizar_agachado_v206() -> void:
 		if is_instance_valid(cuerpo_ref):
 			cuerpo_ref.scale.y = 1.0
 			cuerpo_ref.position.y = -0.02
-		print("ECLIPSE V206: jugador de pie.")
+		print("ECLIPSE V207: jugador de pie.")
+		mostrar_aviso("Te pusiste de pie.")
 
 
 func _crear_colisiones_perimetro_castle_keep_v206(padre: Node3D) -> void:
@@ -8116,32 +8119,33 @@ func _crear_colisiones_perimetro_castle_keep_v206(padre: Node3D) -> void:
 	# Se bloquean únicamente los cuatro lados del recinto, dejando el acceso central libre.
 	var altura_muralla = 8.2
 	var centro_altura = altura_muralla * 0.5
-	var semiancho = 13.2
-	var semilargo = 13.2
-	var grosor = 1.65
-	var ancho_paso = 5.2
+	# Castle with keep tiene una muralla exterior de 44 m: su frente/entrada queda en +Z al importarlo en Godot.
+	var semiancho = 22.0
+	var semilargo = 22.0
+	var grosor = 2.0
+	var ancho_paso = 5.6
 	var ancho_tramo_frontal = semiancho - ancho_paso * 0.5
 
 	_crear_colision_caja_castillo_v141(
-		padre, "Colision_Muralla_Izquierda_CastleKeep_V206",
+		padre, "Colision_Muralla_Izquierda_CastleKeep_V207",
 		Vector3(grosor, altura_muralla, semilargo * 2.0),
 		Vector3(-semiancho, centro_altura, 0.0)
 	)
 	_crear_colision_caja_castillo_v141(
-		padre, "Colision_Muralla_Derecha_CastleKeep_V206",
+		padre, "Colision_Muralla_Derecha_CastleKeep_V207",
 		Vector3(grosor, altura_muralla, semilargo * 2.0),
 		Vector3(semiancho, centro_altura, 0.0)
 	)
 	_crear_colision_caja_castillo_v141(
-		padre, "Colision_Muralla_Trasera_CastleKeep_V206",
+		padre, "Colision_Muralla_Trasera_CastleKeep_V207",
 		Vector3(semiancho * 2.0, altura_muralla, grosor),
-		Vector3(0.0, centro_altura, semilargo)
+		Vector3(0.0, centro_altura, -semilargo)
 	)
 	for lado in [-1.0, 1.0]:
 		_crear_colision_caja_castillo_v141(
-			padre, "Colision_Fachada_CastleKeep_V206_%s" % str(lado),
+			padre, "Colision_Fachada_CastleKeep_V207_%s" % str(lado),
 			Vector3(ancho_tramo_frontal, altura_muralla, grosor),
-			Vector3(lado * (ancho_paso * 0.5 + ancho_tramo_frontal * 0.5), centro_altura, -semilargo)
+			Vector3(lado * (ancho_paso * 0.5 + ancho_tramo_frontal * 0.5), centro_altura, semilargo)
 		)
 
 
@@ -8150,7 +8154,7 @@ func _crear_reja_interactiva_castle_keep_v206(padre: Node3D) -> void:
 	# pero el raycast de interacción sí puede seleccionarlo.
 	var objetivo_reja = StaticBody3D.new()
 	objetivo_reja.name = "Objetivo_Reja_CastleKeep_V206"
-	objetivo_reja.position = Vector3(0.0, 0.0, -13.2)
+	objetivo_reja.position = Vector3(0.0, 0.0, 22.2)
 	objetivo_reja.collision_layer = 2
 	objetivo_reja.collision_mask = 0
 	objetivo_reja.set_meta("castle_keep_gate_v206", true)
@@ -8184,7 +8188,7 @@ func _crear_reja_interactiva_castle_keep_v206(padre: Node3D) -> void:
 	# exportó la reja unida a una malla grande.
 	var visual_reja = Node3D.new()
 	visual_reja.name = "Reja_Visual_CastleKeep_V206"
-	visual_reja.position = Vector3(0.0, 0.0, -13.2)
+	visual_reja.position = Vector3(0.0, 0.0, 22.2)
 	padre.add_child(visual_reja)
 
 	var material_reja = StandardMaterial3D.new()
@@ -8202,6 +8206,82 @@ func _crear_reja_interactiva_castle_keep_v206(padre: Node3D) -> void:
 	objetivo_reja.set_meta("visual_reja_id_v206", visual_reja.get_instance_id())
 	objetivo_reja.set_meta("posicion_reja_cerrada_v206", visual_reja.position)
 	print("ECLIPSE V206: reja interactiva instalada en el arco; tecla E para levantarla.")
+
+
+func _crear_puerta_respaldo_castle_keep_v207(padre: Node3D, nombre: String, posicion: Vector3, lado: float, grupo: String, indice: int) -> AnimatableBody3D:
+	var puerta = AnimatableBody3D.new()
+	puerta.sync_to_physics = true
+	puerta.name = nombre
+	puerta.position = posicion
+	puerta.collision_layer = 1
+	puerta.collision_mask = 1
+	puerta.set_meta("puerta", true)
+	puerta.set_meta("abierta", false)
+	puerta.set_meta("rotacion_cerrada_v141", 0.0)
+	puerta.set_meta("rotacion_abierta_v141", -1.28 * lado)
+	puerta.set_meta("grupo_puerta_v141", grupo)
+	puerta.set_meta("indice_castillo_v142", indice)
+	puerta.add_to_group(grupo)
+	padre.add_child(puerta)
+
+	var centro_x = 1.08 * lado
+	var madera = caja(puerta, Vector3(2.16, 3.85, 0.24), Vector3(centro_x, 1.93, 0.0), Color("#68452e"))
+	var borde = Color("#9a7043")
+	for y in [0.18, 1.05, 2.80, 3.66]:
+		caja(puerta, Vector3(2.12, 0.10, 0.30), Vector3(centro_x, y, 0.0), borde)
+	for x_local in [-0.82, 0.82]:
+		caja(puerta, Vector3(0.10, 3.75, 0.30), Vector3(centro_x + x_local, 1.93, 0.0), borde)
+	var refuerzo = Color("#424b55")
+	for y in [0.75, 1.95, 3.15]:
+		var banda = caja(puerta, Vector3(2.08, 0.10, 0.34), Vector3(centro_x, y, 0.02), refuerzo)
+		var material_banda = StandardMaterial3D.new()
+		material_banda.albedo_color = refuerzo
+		material_banda.metallic = 0.62
+		material_banda.roughness = 0.42
+		banda.material_override = material_banda
+
+	var colision = CollisionShape3D.new()
+	var forma = BoxShape3D.new()
+	forma.size = Vector3(2.16, 3.85, 0.38)
+	colision.shape = forma
+	colision.position = Vector3(centro_x, 1.93, 0.0)
+	puerta.add_child(colision)
+	return puerta
+
+
+func _crear_puertas_dobles_castle_keep_v207(padre: Node3D, indice: int) -> void:
+	var grupo = "castle_keep_puertas_v207_%d" % indice
+	var archivo_izq = "SM_F16_Gate_Leaf_Oak_Left.glb"
+	var archivo_der = "SM_F16_Gate_Leaf_Oak_Right.glb"
+	var puerta_izquierda = _crear_puerta_glb_castillo_v141(
+		padre, archivo_izq, "Puerta_Interior_Izquierda_CastleKeep_V207",
+		Vector3(-2.2, 0.0, 19.45), 2.2, 4.0, Vector3(1.05, 2.0, 0.0),
+		-1.28, grupo, indice
+	)
+	var puerta_derecha = _crear_puerta_glb_castillo_v141(
+		padre, archivo_der, "Puerta_Interior_Derecha_CastleKeep_V207",
+		Vector3(2.2, 0.0, 19.45), 2.2, 4.0, Vector3(-1.05, 2.0, 0.0),
+		1.28, grupo, indice
+	)
+	if puerta_izquierda == null:
+		puerta_izquierda = _crear_puerta_respaldo_castle_keep_v207(
+			padre, "Puerta_Interior_Izquierda_Respaldo_V207",
+			Vector3(-2.2, 0.0, 19.45), 1.0, grupo, indice
+		)
+	if puerta_derecha == null:
+		puerta_derecha = _crear_puerta_respaldo_castle_keep_v207(
+			padre, "Puerta_Interior_Derecha_Respaldo_V207",
+			Vector3(2.2, 0.0, 19.45), -1.0, grupo, indice
+		)
+	var objetivo_reja = padre.get_node_or_null("Objetivo_Reja_CastleKeep_V206") as Node3D
+	if is_instance_valid(objetivo_reja):
+		var ids: Array = []
+		if is_instance_valid(puerta_izquierda):
+			ids.append(puerta_izquierda.get_instance_id())
+		if is_instance_valid(puerta_derecha):
+			ids.append(puerta_derecha.get_instance_id())
+		objetivo_reja.set_meta("puertas_dobles_ids_v207", ids)
+	print("ECLIPSE V207: portones dobles interiores instalados: ", puerta_izquierda != null and puerta_derecha != null)
 
 
 func _ocultar_reja_integrada_castle_keep_v206(raiz: Node) -> void:
@@ -8234,12 +8314,13 @@ func _interactuar_reja_castle_keep_v206(obj: Node3D) -> void:
 	var visual_id = int(obj.get_meta("visual_reja_id_v206", 0))
 	var visual = instance_from_id(visual_id) as Node3D if visual_id != 0 else null
 	var bloqueador_id = int(obj.get_meta("bloqueador_reja_shape_id_v206", 0))
+	var ids_puertas_dobles: Array = obj.get_meta("puertas_dobles_ids_v207", [])
 
 	# Al cerrar, el paso se bloquea enseguida. Al abrir, se libera cuando la reja termina de subir.
 	if not abrir:
 		_actualizar_bloqueo_reja_castle_keep_v206(bloqueador_id, true)
 	if is_instance_valid(visual):
-		var posicion_cerrada: Vector3 = obj.get_meta("posicion_reja_cerrada_v206", Vector3(0.0, 0.0, -13.2))
+		var posicion_cerrada: Vector3 = obj.get_meta("posicion_reja_cerrada_v206", Vector3(0.0, 0.0, 22.2))
 		var posicion_abierta = posicion_cerrada + Vector3(0.0, 4.9, 0.0)
 		var tween_reja = create_tween()
 		tween_reja.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -8248,7 +8329,20 @@ func _interactuar_reja_castle_keep_v206(obj: Node3D) -> void:
 			tween_reja.tween_callback(Callable(self, "_actualizar_bloqueo_reja_castle_keep_v206").bind(bloqueador_id, false))
 	elif abrir:
 		_actualizar_bloqueo_reja_castle_keep_v206(bloqueador_id, false)
-	mostrar_aviso("Reja levantada. Entrá al castillo." if abrir else "Reja bajada.")
+
+	for id_puerta in ids_puertas_dobles:
+		var puerta_doble = instance_from_id(int(id_puerta)) as Node3D
+		if not is_instance_valid(puerta_doble):
+			continue
+		puerta_doble.set_meta("abierta", abrir)
+		var angulo_puerta = float(puerta_doble.get_meta("rotacion_abierta_v141", 1.28))
+		var tween_doble = create_tween()
+		tween_doble.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween_doble.tween_property(
+			puerta_doble, "rotation:y",
+			angulo_puerta if abrir else 0.0, 0.9
+		)
+	mostrar_aviso("Portones abiertos. Entrá al castillo." if abrir else "Portones cerrados.")
 
 
 func _crear_trono_respaldo_v205(padre: Node3D, posicion: Vector3, giro: float) -> Node3D:
@@ -8301,6 +8395,7 @@ func _montar_castle_with_keep_v205(castillo: Node3D, indice: int) -> bool:
 	_ocultar_reja_integrada_castle_keep_v206(modelo)
 	_crear_colisiones_perimetro_castle_keep_v206(arquitectura)
 	_crear_reja_interactiva_castle_keep_v206(arquitectura)
+	_crear_puertas_dobles_castle_keep_v207(arquitectura, indice)
 
 	# Trono al costado del torreón, en el patio interior y orientado hacia la entrada.
 	var posicion_jefe_local = Vector3(-8.5, 0.0, 0.0)
@@ -13745,6 +13840,10 @@ func procesar_animacion_reaparicion(delta: float):
 
 
 func _input(event):
+	if event is InputEventKey:
+		var es_control_v207 = event.keycode == KEY_CTRL or event.physical_keycode == KEY_CTRL
+		if es_control_v207:
+			tecla_ctrl_agacharse_v207 = event.pressed and juego_iniciado and not juego_pausado
 	if not juego_iniciado or juego_pausado:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			if juego_pausado:
