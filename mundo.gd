@@ -13079,11 +13079,54 @@ func _buscar_modelo_isla_fuego_v172(archivos: Array[String], palabras: Array[Str
 	return ""
 
 
+func _es_nombre_cofre_isla_fuego_v177(nombre: String) -> bool:
+	var texto = nombre.to_lower()
+	return ("chest" in texto or "cofre" in texto or "treasure" in texto or "loot-box" in texto or "loot_box" in texto or "wooden-box" in texto or "wooden_box" in texto or "container" in texto or "crate" in texto or "box" in texto)
+
+
+func _reducir_cofres_internos_glb_v177(raiz: Node3D) -> int:
+	if raiz == null or not is_instance_valid(raiz):
+		return 0
+	var reducidos = 0
+	var nodos: Array[Node3D] = []
+	for nodo in raiz.find_children("*", "Node3D", true, false):
+		if nodo is Node3D and nodo != raiz:
+			nodos.append(nodo as Node3D)
+	for nodo in nodos:
+		if not is_instance_valid(nodo) or not _es_nombre_cofre_isla_fuego_v177(nodo.name):
+			continue
+		# Si un padre ya identifica el cofre completo, no se vuelve a reducir el hijo.
+		var ancestro = nodo.get_parent()
+		var dentro_de_cofre = false
+		while ancestro != null and ancestro != raiz:
+			if _es_nombre_cofre_isla_fuego_v177(ancestro.name):
+				dentro_de_cofre = true
+				break
+			ancestro = ancestro.get_parent()
+		if dentro_de_cofre:
+			continue
+		nodo.scale *= Vector3(0.32, 0.32, 0.32)
+		reducidos += 1
+	return reducidos
+
+
 func _colocar_modelo_isla_fuego_v172(ruta: String, nombre: String, pos: Vector3, tamano: Vector3, giro: float = 0.0) -> bool:
 	if ruta.is_empty() or not ResourceLoader.exists(ruta):
 		return false
-	var visual = _poner_glb_visual_v144(self, ruta, nombre, pos, tamano, giro)
-	return visual != null
+	var es_cofre_v177 = _es_nombre_cofre_isla_fuego_v177(ruta.get_file())
+	var tamano_final_v177 = tamano
+	if es_cofre_v177:
+		# Cofre independiente: tamaño máximo de utilería normal, nunca de estructura.
+		tamano_final_v177 = Vector3(1.15, 0.90, 1.00)
+	var visual = _poner_glb_visual_v144(self, ruta, nombre, pos, tamano_final_v177, giro)
+	if visual == null:
+		return false
+	var cofres_internos_v177 = _reducir_cofres_internos_glb_v177(visual)
+	if es_cofre_v177:
+		print("ECLIPSE V177: cofre independiente ajustado: ", ruta, " | tamaño objetivo=", tamano_final_v177)
+	elif cofres_internos_v177 > 0:
+		print("ECLIPSE V177: cofres dentro de otro GLB reducidos: ", cofres_internos_v177, " | modelo=", ruta)
+	return true
 
 
 # V172: incorpora todos los GLB de los dos packs de la Isla de Fuego.
@@ -13160,10 +13203,10 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		var altura = 0.22
 		var tamano = Vector3(6.0, 7.0, 6.0)
 
-		# V176: los cofres son utilería pequeña, nunca estructuras del tamaño de una roca.
-		if "chest" in nombre or "cofre" in nombre or "treasure" in nombre:
+		# V177: cofres, cajas y contenedores siempre son utilería pequeña.
+		if _es_nombre_cofre_isla_fuego_v177(nombre):
 			radio = 25.0 + float(i % 3) * 3.0
-			tamano = Vector3(1.8, 1.25, 1.6)
+			tamano = Vector3(1.15, 0.90, 1.00)
 		elif "island" in nombre or "islet" in nombre or "floating" in nombre or "sky" in nombre:
 			radio = 49.0 + float(i % 3) * 5.0
 			altura = 3.5 if ("floating" in nombre or "sky" in nombre) else 0.22
@@ -13203,8 +13246,8 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		var ruta_extra_v174 = restantes[indice_extra_v174]
 		var nombre_extra_v174 = ruta_extra_v174.get_file().get_basename().to_lower()
 		var relativo_extra_v174: Vector3 = posiciones_extra_v174[i] * factor_distribucion_v173
-		# No duplica cofres: ya se colocan una sola vez con escala pequeña en el anillo principal.
-		if "chest" in nombre_extra_v174 or "cofre" in nombre_extra_v174 or "treasure" in nombre_extra_v174:
+		# V177: cofres/cajas/contendores nunca se duplican en las ubicaciones adicionales.
+		if _es_nombre_cofre_isla_fuego_v177(nombre_extra_v174):
 			continue
 		# Deja libre el área de aparición al sur de la isla compactada.
 		if Vector2(relativo_extra_v174.x, relativo_extra_v174.z).distance_to(Vector2(0.0, 30.0)) < 13.0:
@@ -13231,4 +13274,4 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 	crear_zona_lava(pos + Vector3(44, 0.06, 10) * factor_distribucion_v173, Vector2(11, 8) * factor_modelo_v173)
 	crear_zona_lava(pos + Vector3(-35, 0.06, 34) * factor_distribucion_v173, Vector2(7.5, 5.5) * factor_modelo_v173)
 	crear_zona_lava(pos + Vector3(35, 0.06, -39) * factor_distribucion_v173, Vector2(7.5, 5.5) * factor_modelo_v173)
-	print("ECLIPSE V174: GLB de Isla de Fuego cargados: ", cargados, " | decoraciones extra: ", decoraciones_extra_cargadas_v174, " | GLB encontrados: ", archivos.size(), " | Archivos: ", archivos)
+	print("ECLIPSE V177: GLB de Isla de Fuego cargados: ", cargados, " | decoraciones extra: ", decoraciones_extra_cargadas_v174, " | GLB encontrados: ", archivos.size(), " | Archivos: ", archivos)
