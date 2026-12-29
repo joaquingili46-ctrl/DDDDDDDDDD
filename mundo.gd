@@ -682,6 +682,8 @@ func iniciar_juego():
 	if audio_musica_ambiente != null:
 		audio_musica_ambiente.stream_paused = false
 	mostrar_aviso("¡Bienvenido a Eclipse Frontier! Explorá, construí y sobreviví.")
+	# V163: forzar el spawn cuando el jugador pulsa Jugar en el menú.
+	_aplicar_spawn_temporal_isla_hielo_v162()
 
 
 func reanudar_juego():
@@ -8060,7 +8062,8 @@ func crear_jugador():
 	jugador.floor_constant_speed = true
 	jugador.floor_stop_on_slope = true
 	jugador.safe_margin = 0.035
-	jugador.position = Vector3(0, 2, 0)
+	# V163: spawn temporal de desarrollo directamente en la Isla de Cristal.
+	jugador.position = Vector3(-900, 2, 900)
 	add_child(jugador)
 
 	var col = CollisionShape3D.new()
