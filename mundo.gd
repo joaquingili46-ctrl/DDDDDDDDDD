@@ -8164,6 +8164,22 @@ func _crear_reja_interactiva_castle_keep_v206(padre: Node3D) -> void:
 	sensor.position.y = 2.4
 	objetivo_reja.add_child(sensor)
 
+	# Bloqueador físico separado: el jugador choca con él mientras la reja está baja.
+	# Usa la capa 3 para que el raycast seleccione el sensor de interacción y no este bloqueador.
+	var bloqueador_reja = StaticBody3D.new()
+	bloqueador_reja.name = "Bloqueador_Fisico_Reja_CastleKeep_V206"
+	bloqueador_reja.position = objetivo_reja.position
+	bloqueador_reja.collision_layer = 4
+	bloqueador_reja.collision_mask = 0
+	padre.add_child(bloqueador_reja)
+	var forma_bloqueador = CollisionShape3D.new()
+	var caja_bloqueador = BoxShape3D.new()
+	caja_bloqueador.size = Vector3(4.9, 4.7, 0.9)
+	forma_bloqueador.shape = caja_bloqueador
+	forma_bloqueador.position.y = 2.35
+	bloqueador_reja.add_child(forma_bloqueador)
+	objetivo_reja.set_meta("bloqueador_reja_shape_id_v206", forma_bloqueador.get_instance_id())
+
 	# Rastrillo propio para garantizar que se pueda levantar aun si el GLB
 	# exportó la reja unida a una malla grande.
 	var visual_reja = Node3D.new()
@@ -8211,6 +8227,10 @@ func _interactuar_reja_castle_keep_v206(obj: Node3D) -> void:
 	obj.set_meta("abierta", abrir)
 	var visual_id = int(obj.get_meta("visual_reja_id_v206", 0))
 	var visual = instance_from_id(visual_id) as Node3D if visual_id != 0 else null
+	var bloqueador_id = int(obj.get_meta("bloqueador_reja_shape_id_v206", 0))
+	var forma_bloqueador = instance_from_id(bloqueador_id) as CollisionShape3D if bloqueador_id != 0 else null
+	if is_instance_valid(forma_bloqueador):
+		forma_bloqueador.set_deferred("disabled", abrir)
 	if is_instance_valid(visual):
 		var posicion_cerrada: Vector3 = obj.get_meta("posicion_reja_cerrada_v206", Vector3(0.0, 0.0, -13.2))
 		var posicion_abierta = posicion_cerrada + Vector3(0.0, 4.9, 0.0)
@@ -8293,7 +8313,7 @@ func _montar_castle_with_keep_v205(castillo: Node3D, indice: int) -> bool:
 	castillo.set_meta("trono_jefe_id_v142", trono.get_instance_id())
 	castillo.set_meta("posicion_jefe_local_v205", posicion_jefe_local)
 	castillo.set_meta("rotacion_jefe_local_v205", giro_jefe_local)
-	print("ECLIPSE V205: Castle with keep cargado: ", ruta_castillo, " | escala=0.60 | colisiones=GLB | jefe en patio interior.")
+	print("ECLIPSE V205: Castle with keep cargado: ", ruta_castillo, " | escala=0.60 | colisiones perimetrales con entrada libre | jefe en patio interior.")
 	return true
 
 
@@ -9666,6 +9686,8 @@ func actualizar_objetivo_hud():
 
 func crear_jugador():
 	jugador = CharacterBody3D.new()
+	# V206: el jugador colisiona también con la capa 3 usada por el bloqueador físico de la reja.
+	jugador.collision_mask = 5
 	# V102: facilitar la escalada de laderas rocosas pronunciadas.
 	jugador.floor_max_angle = deg_to_rad(78.0)
 	jugador.floor_snap_length = 1.35
