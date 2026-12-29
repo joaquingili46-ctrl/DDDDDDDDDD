@@ -4601,7 +4601,7 @@ func actualizar_estado_nado() -> bool:
 			profundidad_nado_oceano_v185 = 0.0
 			mostrar_aviso("Entraste al lago: ESPACIO para subir y CTRL para bucear.")
 			reproducir_sonido("sonido_agua", -10.0)
-		if not Input.is_key_pressed(KEY_CTRL):
+		if not Input.is_physical_key_pressed(KEY_CTRL):
 			jugador.global_position.y = superficie - 0.06
 			jugador.velocity.y = 0.0
 	elif agua and (nadando or pos.y <= superficie + 1.55):
@@ -8221,6 +8221,12 @@ func _ocultar_reja_integrada_castle_keep_v206(raiz: Node) -> void:
 		_ocultar_reja_integrada_castle_keep_v206(hijo)
 
 
+func _actualizar_bloqueo_reja_castle_keep_v206(shape_id: int, bloqueada: bool) -> void:
+	var forma = instance_from_id(shape_id) as CollisionShape3D if shape_id != 0 else null
+	if is_instance_valid(forma):
+		forma.set_deferred("disabled", not bloqueada)
+
+
 func _interactuar_reja_castle_keep_v206(obj: Node3D) -> void:
 	var abierta = bool(obj.get_meta("abierta", false))
 	var abrir = not abierta
@@ -8228,15 +8234,20 @@ func _interactuar_reja_castle_keep_v206(obj: Node3D) -> void:
 	var visual_id = int(obj.get_meta("visual_reja_id_v206", 0))
 	var visual = instance_from_id(visual_id) as Node3D if visual_id != 0 else null
 	var bloqueador_id = int(obj.get_meta("bloqueador_reja_shape_id_v206", 0))
-	var forma_bloqueador = instance_from_id(bloqueador_id) as CollisionShape3D if bloqueador_id != 0 else null
-	if is_instance_valid(forma_bloqueador):
-		forma_bloqueador.set_deferred("disabled", abrir)
+
+	# Al cerrar, el paso se bloquea enseguida. Al abrir, se libera cuando la reja termina de subir.
+	if not abrir:
+		_actualizar_bloqueo_reja_castle_keep_v206(bloqueador_id, true)
 	if is_instance_valid(visual):
 		var posicion_cerrada: Vector3 = obj.get_meta("posicion_reja_cerrada_v206", Vector3(0.0, 0.0, -13.2))
 		var posicion_abierta = posicion_cerrada + Vector3(0.0, 4.9, 0.0)
 		var tween_reja = create_tween()
 		tween_reja.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tween_reja.tween_property(visual, "position", posicion_abierta if abrir else posicion_cerrada, 1.0)
+		if abrir:
+			tween_reja.tween_callback(Callable(self, "_actualizar_bloqueo_reja_castle_keep_v206").bind(bloqueador_id, false))
+	elif abrir:
+		_actualizar_bloqueo_reja_castle_keep_v206(bloqueador_id, false)
 	mostrar_aviso("Reja levantada. Entrá al castillo." if abrir else "Reja bajada.")
 
 
