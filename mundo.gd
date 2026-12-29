@@ -1,7 +1,7 @@
 extends Node3D
 
-# V194: castillo sin torres/pilares duplicados; GLB de casas/camas por ruta normalizada;
-# restauración verificada de posición/rotación tras la carga de partida.
+# V195: Mountain Refuge Hut aplicado SOLO a las cabañas dispersas; casas de aldeas restauradas a timber-house.
+# Camas/cofres dentro de cabañas GLB y cofres de cabañas persistentes en partidas.
 
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
@@ -570,7 +570,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 194  ·  CASTILLO, GLB Y PARTIDAS"
+			version.text = "VERSIÓN 195  ·  REFUGIOS DISPERSOS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -1106,23 +1106,34 @@ func _recorrer_captura_cofres_v139(nodo: Node, salida: Array):
 				"abierto": bool(hijo.get_meta("abierto", false)),
 				"botin": hijo.get_meta("botin", {}).duplicate(true)
 			})
+		elif hijo is Node3D and hijo.has_meta("cofre_cabana_indice_v195"):
+			salida.append({
+				"tipo": "cabana",
+				"indice": int(hijo.get_meta("cofre_cabana_indice_v195", -1)),
+				"abierto": bool(hijo.get_meta("abierto", false)),
+				"botin": hijo.get_meta("botin", {}).duplicate(true)
+			})
 		_recorrer_captura_cofres_v139(hijo, salida)
 
 
 func _restaurar_cofres_v139(registros: Array):
 	var cofres_castillo: Dictionary = {}
 	var cofres_aldea: Dictionary = {}
+	var cofres_cabanas_v195: Dictionary = {}
 	for registro in registros:
 		if registro is Dictionary:
 			var indice = int(registro.get("indice", -1))
-			if str(registro.get("tipo", "castillo")) == "aldea":
+			var tipo = str(registro.get("tipo", "castillo"))
+			if tipo == "aldea":
 				cofres_aldea[indice] = registro
+			elif tipo == "cabana":
+				cofres_cabanas_v195[indice] = registro
 			else:
 				cofres_castillo[indice] = registro
-	_recorrer_restauracion_cofres_v139(self, cofres_castillo, cofres_aldea)
+	_recorrer_restauracion_cofres_v139(self, cofres_castillo, cofres_aldea, cofres_cabanas_v195)
 
 
-func _recorrer_restauracion_cofres_v139(nodo: Node, cofres_castillo: Dictionary, cofres_aldea: Dictionary):
+func _recorrer_restauracion_cofres_v139(nodo: Node, cofres_castillo: Dictionary, cofres_aldea: Dictionary, cofres_cabanas_v195: Dictionary):
 	for hijo in nodo.get_children():
 		if hijo is Node3D and hijo.has_meta("cofre_castillo_indice_v139"):
 			var indice_castillo = int(hijo.get_meta("cofre_castillo_indice_v139", -1))
@@ -1136,7 +1147,13 @@ func _recorrer_restauracion_cofres_v139(nodo: Node, cofres_castillo: Dictionary,
 				var registro_aldea: Dictionary = cofres_aldea[indice_aldea]
 				hijo.set_meta("abierto", bool(registro_aldea.get("abierto", false)))
 				hijo.set_meta("botin", registro_aldea.get("botin", {}).duplicate(true))
-		_recorrer_restauracion_cofres_v139(hijo, cofres_castillo, cofres_aldea)
+		elif hijo is Node3D and hijo.has_meta("cofre_cabana_indice_v195"):
+			var indice_cabana = int(hijo.get_meta("cofre_cabana_indice_v195", -1))
+			if cofres_cabanas_v195.has(indice_cabana):
+				var registro_cabana: Dictionary = cofres_cabanas_v195[indice_cabana]
+				hijo.set_meta("abierto", bool(registro_cabana.get("abierto", false)))
+				hijo.set_meta("botin", registro_cabana.get("botin", {}).duplicate(true))
+		_recorrer_restauracion_cofres_v139(hijo, cofres_castillo, cofres_aldea, cofres_cabanas_v195)
 
 
 
@@ -6483,7 +6500,38 @@ func salir_cueva():
 	mostrar_aviso("Saliste de la mina")
 
 
-func crear_cabana(pos: Vector3, giro: float, indice: int):
+func crear_cabana(pos: Vector3, giro: float, indice: int) -> void:
+	# V195: Mountain Refuge Hut es SOLO para los cinco refugios dispersos del mapa.
+	# Las viviendas de las aldeas mantienen el antiguo timber-house.
+	var ruta_refugio_v195 = _buscar_modelo_refugio_v190()
+	if not ruta_refugio_v195.is_empty():
+		var refugio_glb_v195 = _poner_glb_visual_v144(
+			self,
+			ruta_refugio_v195,
+			"Refugio_Disperso_GLb_V195_%d" % indice,
+			pos,
+			Vector3(7.0, 4.4, 6.9),
+			giro
+		)
+		if refugio_glb_v195 != null:
+			objetos_mapa.append(pos)
+			refugio_glb_v195.set_meta("cabana", true)
+			refugio_glb_v195.set_meta("cabana_indice_v195", indice)
+			refugio_glb_v195.set_meta("es_refugio_montana_v190", true)
+			_asegurar_colision_glb_edificio_v156(refugio_glb_v195)
+			_configurar_puerta_refugio_v190(refugio_glb_v195)
+			_crear_interior_casa_refugio_v190(refugio_glb_v195, indice, true)
+			registrar_culling_visual(refugio_glb_v195, 220.0)
+			print("ECLIPSE V195: REFUGIO DISPERSO GLB INSTANCIADO | índice=", indice, " | ", ruta_refugio_v195)
+			return
+		push_warning("ECLIPSE V195: se encontró Mountain Refuge Hut pero falló la instancia; se usa el respaldo.")
+	else:
+		push_warning("ECLIPSE V195: no se encontró Mountain Refuge Hut en assets/models; se usa el respaldo procedural.")
+
+	_crear_cabana_procedural_respaldo_v195(pos, giro, indice)
+
+
+func _crear_cabana_procedural_respaldo_v195(pos: Vector3, giro: float, indice: int):
 	objetos_mapa.append(pos)
 	var cabana = Node3D.new()
 	cabana.position = pos
@@ -6557,6 +6605,7 @@ func crear_cabana(pos: Vector3, giro: float, indice: int):
 	var cofre = StaticBody3D.new()
 	cofre.position = Vector3(1.9, 0, -1.6)
 	cofre.set_meta("cofre", true)
+	cofre.set_meta("cofre_cabana_indice_v195", indice)
 	cofre.set_meta("abierto", false)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 7300 + indice * 197
@@ -10467,7 +10516,8 @@ func _configurar_puerta_refugio_v190(modelo: Node3D) -> void:
 		return
 	var puerta_visual: Node3D = null
 	for nodo in modelo.find_children("*", "Node3D", true, false):
-		if str(nodo.name).to_lower() == "door":
+		var nombre_puerta_v195 = str(nodo.name).to_lower()
+		if "door" in nombre_puerta_v195 or "puerta" in nombre_puerta_v195:
 			puerta_visual = nodo as Node3D
 			break
 	if puerta_visual == null:
@@ -10495,7 +10545,7 @@ func _configurar_puerta_refugio_v190(modelo: Node3D) -> void:
 	print("ECLIPSE V190: puerta animable y collider enlazados al pivote door.")
 
 
-func _crear_interior_casa_refugio_v190(padre: Node3D, indice: int) -> void:
+func _crear_interior_casa_refugio_v190(padre: Node3D, indice: int, es_cabana: bool = false) -> void:
 	# Cama interactiva. Se prioriza el GLB de cama instalado en el proyecto.
 	var cama = StaticBody3D.new()
 	cama.name = "Cama_Refugio_Aldea_V190_%d" % indice
@@ -10530,7 +10580,10 @@ func _crear_interior_casa_refugio_v190(padre: Node3D, indice: int) -> void:
 	cofre.collision_layer = 1
 	cofre.collision_mask = 1
 	cofre.set_meta("cofre", true)
-	cofre.set_meta("cofre_aldea_indice_v190", indice)
+	if es_cabana:
+		cofre.set_meta("cofre_cabana_indice_v195", indice)
+	else:
+		cofre.set_meta("cofre_aldea_indice_v190", indice)
 	cofre.set_meta("abierto", false)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 190700 + indice * 37
@@ -10550,70 +10603,57 @@ func _crear_interior_casa_refugio_v190(padre: Node3D, indice: int) -> void:
 
 
 func _crear_casa_aldea_v153(padre: Node3D, posicion: Vector3, giro: float, indice: int, mercado: bool = false) -> void:
-	var ruta = ""
+	var candidatos: Array = ["timber-house.glb", "timber_house.glb"]
 	if mercado:
-		ruta = _resolver_glb_aldea_v153(["market-hall.glb", "market_hall.glb"])
-	else:
-		ruta = _buscar_modelo_refugio_v190()
-
-	var tamano_objetivo = Vector3(10.5, 8.0, 10.5) if mercado else Vector3(6.0, 4.41, 6.0)
-	var nombre_nodo = "Edificio_Aldea_GLb_V190_%d" % indice
+		candidatos = ["market-hall.glb", "market_hall.glb"]
+	var ruta = _resolver_glb_aldea_v153(candidatos)
+	var tamano_objetivo = Vector3(10.5, 8.0, 10.5) if mercado else Vector3(8.5, 7.5, 8.5)
+	var nombre_nodo = "Edificio_Aldea_GLb_V156_%d" % indice
 	var modelo: Node3D = null
 	if not ruta.is_empty():
 		modelo = _poner_glb_visual_v144(padre, ruta, nombre_nodo, posicion, tamano_objetivo, giro)
-		if modelo == null:
-			push_warning("ECLIPSE V193: se encontró el GLB de la casa pero no se pudo crear: " + ruta)
-	elif not mercado:
-		push_warning("ECLIPSE V193: no se encontró Mountain Refuge Hut; se usará casa de respaldo.")
 
 	if modelo != null:
-		modelo.set_meta("edificio_aldea_v156", true)
-		modelo.set_meta("edificio_transitable_v156", true)
-		if not mercado:
-			modelo.set_meta("es_refugio_montana_v190", true)
 		_asegurar_colision_glb_edificio_v156(modelo)
-		if not mercado:
-			_configurar_puerta_refugio_v190(modelo)
-			_crear_interior_casa_refugio_v190(modelo, indice)
-		print("ECLIPSE V194: CASA INSTANCIADA desde GLB | mercado=", mercado, " | ruta=", ruta)
+		modelo.set_meta("edificio_aldea_v156", true)
+		modelo.set_meta("edificio_transitable_v156", mercado)
+		print("ECLIPSE V156: edificio colocado | mercado=", mercado, " | ruta=", ruta)
 		return
 
-	# Respaldo pequeño de una habitación si falta el GLB del refugio.
+	# Respaldo solo si falta el GLB: vivienda con entrada libre y paredes físicas.
 	var casa = Node3D.new()
-	casa.name = "Casa_Aldea_Respaldo_V190_%d" % indice
+	casa.name = "Casa_Aldea_Respaldo_V156_%d" % indice
 	casa.position = posicion
 	casa.rotation.y = giro
 	padre.add_child(casa)
 	var madera = Color("#79583d") if indice % 2 == 0 else Color("#846044")
 	var techo = Color("#4b3930") if indice % 2 == 0 else Color("#5c4434")
-	caja(casa, Vector3(5.2, 0.22, 5.0), Vector3(0, 0.12, 0), madera)
-	caja(casa, Vector3(0.18, 2.8, 5.0), Vector3(-2.6, 1.48, 0), madera)
-	caja(casa, Vector3(0.18, 2.8, 5.0), Vector3(2.6, 1.48, 0), madera)
-	caja(casa, Vector3(5.2, 2.8, 0.18), Vector3(0, 1.48, -2.5), madera)
-	caja(casa, Vector3(1.65, 2.8, 0.18), Vector3(-1.78, 1.48, 2.5), madera)
-	caja(casa, Vector3(1.65, 2.8, 0.18), Vector3(1.78, 1.48, 2.5), madera)
-	var techo_izq = caja(casa, Vector3(3.0, 0.22, 5.45), Vector3(-1.25, 3.55, 0), techo)
+	caja(casa, Vector3(6.4, 0.22, 5.8), Vector3(0, 0.12, 0), madera)
+	caja(casa, Vector3(0.18, 3.2, 5.8), Vector3(-3.2, 1.65, 0), madera)
+	caja(casa, Vector3(0.18, 3.2, 5.8), Vector3(3.2, 1.65, 0), madera)
+	caja(casa, Vector3(6.4, 3.2, 0.18), Vector3(0, 1.65, -2.9), madera)
+	caja(casa, Vector3(2.15, 2.9, 0.18), Vector3(-2.1, 1.5, 2.9), madera)
+	caja(casa, Vector3(2.15, 2.9, 0.18), Vector3(2.1, 1.5, 2.9), madera)
+	var techo_izq = caja(casa, Vector3(3.65, 0.22, 6.5), Vector3(-1.55, 4.05, 0), techo)
 	techo_izq.rotation.z = 0.42
-	var techo_der = caja(casa, Vector3(3.0, 0.22, 5.45), Vector3(1.25, 3.55, 0), techo)
+	var techo_der = caja(casa, Vector3(3.65, 0.22, 6.5), Vector3(1.55, 4.05, 0), techo)
 	techo_der.rotation.z = -0.42
-	var colisiones_casa = StaticBody3D.new()
-	colisiones_casa.name = "Colision_Casa_Respaldo_V190"
-	casa.add_child(colisiones_casa)
-	for dato in [
-		[Vector3(0.18, 2.8, 5.0), Vector3(-2.6, 1.48, 0)],
-		[Vector3(0.18, 2.8, 5.0), Vector3(2.6, 1.48, 0)],
-		[Vector3(5.2, 2.8, 0.18), Vector3(0, 1.48, -2.5)],
-		[Vector3(1.65, 2.8, 0.18), Vector3(-1.78, 1.48, 2.5)],
-		[Vector3(1.65, 2.8, 0.18), Vector3(1.78, 1.48, 2.5)]
+	var cuerpo_respaldo = StaticBody3D.new()
+	cuerpo_respaldo.name = "Colision_Casa_Respaldo_V156"
+	casa.add_child(cuerpo_respaldo)
+	for dato_pared in [
+		[Vector3(0.18, 3.2, 5.8), Vector3(-3.2, 1.65, 0)],
+		[Vector3(0.18, 3.2, 5.8), Vector3(3.2, 1.65, 0)],
+		[Vector3(6.4, 3.2, 0.18), Vector3(0, 1.65, -2.9)],
+		[Vector3(2.15, 2.9, 0.18), Vector3(-2.1, 1.5, 2.9)],
+		[Vector3(2.15, 2.9, 0.18), Vector3(2.1, 1.5, 2.9)]
 	]:
-		var forma = BoxShape3D.new()
-		forma.size = dato[0]
-		var colision = CollisionShape3D.new()
-		colision.shape = forma
-		colision.position = dato[1]
-		colisiones_casa.add_child(colision)
-	if not mercado:
-		_crear_interior_casa_refugio_v190(casa, indice)
+		var forma_respaldo = BoxShape3D.new()
+		forma_respaldo.size = dato_pared[0]
+		var col_respaldo = CollisionShape3D.new()
+		col_respaldo.shape = forma_respaldo
+		col_respaldo.position = dato_pared[1]
+		cuerpo_respaldo.add_child(col_respaldo)
 
 
 func crear_aldeano_v153(padre: Node3D, posicion: Vector3, color_ropa: Color, indice: int, femenino: bool = false) -> CharacterBody3D:
