@@ -1,5 +1,6 @@
 extends Node3D
 
+# V205: Castle with keep GLB como fortaleza transitable, colisiones de malla y jefe que despierta al entrar.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -930,7 +931,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 203,
+		"version_guardado": 205,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
