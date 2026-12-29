@@ -8078,6 +8078,81 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	print("ECLIPSE V151: CASTILLO ACTUALIZADO | muros laterales visibles de piedra y almenas | camino conservado")
 	return true
 
+func _crear_trono_respaldo_v205(padre: Node3D, posicion: Vector3, giro: float) -> Node3D:
+	var trono = Node3D.new()
+	trono.name = "Trono_Respaldo_CastleWithKeep_V205"
+	trono.position = posicion
+	trono.rotation.y = giro
+	padre.add_child(trono)
+	var madera = Color("#68452d")
+	var madera_clara = Color("#94683e")
+	var metal = Color("#b18b4f")
+	caja(trono, Vector3(1.45, 0.22, 1.05), Vector3(0, 0.78, 0), madera)
+	caja(trono, Vector3(1.32, 1.55, 0.22), Vector3(0, 1.62, -0.43), madera_clara)
+	caja(trono, Vector3(0.20, 1.05, 0.95), Vector3(-0.62, 1.12, 0), madera)
+	caja(trono, Vector3(0.20, 1.05, 0.95), Vector3(0.62, 1.12, 0), madera)
+	for lado in [-1.0, 1.0]:
+		caja(trono, Vector3(0.18, 0.95, 0.18), Vector3(lado * 0.56, 0.48, -0.32), madera)
+		caja(trono, Vector3(0.18, 0.95, 0.18), Vector3(lado * 0.56, 0.48, 0.34), madera)
+		caja(trono, Vector3(0.28, 0.12, 0.28), Vector3(lado * 0.62, 1.62, 0.02), metal)
+	caja(trono, Vector3(1.42, 0.13, 0.12), Vector3(0, 2.42, -0.40), metal)
+	return trono
+
+
+func _montar_castle_with_keep_v205(castillo: Node3D, indice: int) -> bool:
+	var ruta_castillo = buscar_modelo_castillo_v128("castle-with-keep.glb")
+	if ruta_castillo.is_empty() or not ResourceLoader.exists(ruta_castillo):
+		push_warning("V205: no se encontró castle-with-keep.glb en assets/models. Se conserva el castillo anterior.")
+		return false
+
+	var arquitectura = Node3D.new()
+	arquitectura.name = "Arquitectura_CastleWithKeep_V205"
+	castillo.add_child(arquitectura)
+
+	var modelo = _poner_modelo_castillo_real_v141(
+		arquitectura,
+		ruta_castillo,
+		"Castle_With_Keep_GLB_V205",
+		Vector3.ZERO,
+		0.0
+	)
+	if modelo == null:
+		arquitectura.queue_free()
+		push_warning("V205: no se pudo montar Castle with keep. Se conserva el castillo anterior.")
+		return false
+
+	# El modelo mide cerca de 49 x 50 m; 0.60 conserva su aspecto grande y lo adapta a la isla.
+	# También se escala el desplazamiento usado para centrarlo y apoyarlo en el suelo.
+	modelo.scale = Vector3.ONE * 0.60
+	modelo.position *= 0.60
+	_crear_colisiones_malla_castillo_v141(modelo)
+
+	# Trono al costado del torreón, en el patio interior y orientado hacia la entrada.
+	var posicion_jefe_local = Vector3(8.4, 0.0, 0.0)
+	var giro_jefe_local = -PI * 0.5
+	var ruta_trono = buscar_modelo_castillo_v128("res://assets/models/trono/oak-throne.glb")
+	var trono: Node3D = null
+	if not ruta_trono.is_empty() and ResourceLoader.exists(ruta_trono):
+		trono = _poner_modelo_castillo_real_v141(
+			arquitectura,
+			ruta_trono,
+			"Trono_CastleWithKeep_V205",
+			posicion_jefe_local,
+			giro_jefe_local
+		)
+		if trono != null:
+			_restaurar_color_trono_v149(trono)
+	if trono == null:
+		trono = _crear_trono_respaldo_v205(arquitectura, posicion_jefe_local, giro_jefe_local)
+
+	castillo.set_meta("trono_instalado_v142", true)
+	castillo.set_meta("trono_jefe_id_v142", trono.get_instance_id())
+	castillo.set_meta("posicion_jefe_local_v205", posicion_jefe_local)
+	castillo.set_meta("rotacion_jefe_local_v205", giro_jefe_local)
+	print("ECLIPSE V205: Castle with keep cargado: ", ruta_castillo, " | escala=0.60 | colisiones=GLB | jefe en patio interior.")
+	return true
+
+
 func crear_castillo(pos: Vector3, giro: float, indice: int):
 	objetos_mapa.append(pos)
 	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(34.0, 28.0)})
@@ -8089,16 +8164,21 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	add_child(castillo)
 	registrar_culling_visual(castillo, 420.0)
 
-	# V145: no se crean murallas, torre del homenaje, braseros ni cofres antiguos.
-	# Toda la arquitectura aparece una sola vez desde agregar_modelos_castillo_v128().
-	var torre_antigua: StaticBody3D = null
-	var visuales_porton_v145: Array[MeshInstance3D] = []
-	var castillo_fab_cargado_v146 = agregar_modelos_castillo_v128(castillo, torre_antigua, visuales_porton_v145, indice)
-	if not castillo_fab_cargado_v146:
-		push_error("V146: no se pudo montar el castillo Fab. Revisá los GLB de assets/models/castillo_fab.")
+	# V205: primero intenta la fortaleza completa Castle with keep.
+	# Si el GLB no está importado, conserva el castillo anterior como respaldo.
+	var castle_keep_cargado_v205 = _montar_castle_with_keep_v205(castillo, indice)
+	var posicion_jefe_local_v205 = Vector3(0, 0.0, -7.1)
+	if castle_keep_cargado_v205:
+		posicion_jefe_local_v205 = castillo.get_meta("posicion_jefe_local_v205", Vector3(8.4, 0.0, 0.0))
+	else:
+		var torre_antigua: StaticBody3D = null
+		var visuales_porton_v145: Array[MeshInstance3D] = []
+		var castillo_fab_cargado_v146 = agregar_modelos_castillo_v128(castillo, torre_antigua, visuales_porton_v145, indice)
+		if not castillo_fab_cargado_v146:
+			push_error("V146: tampoco se pudo montar el castillo de respaldo.")
 
-	var posicion_jefe_v145 = castillo.to_global(Vector3(0, 0.0, -7.1))
-	crear_jefe(posicion_jefe_v145, indice, castillo)
+	var posicion_jefe_v205 = castillo.to_global(posicion_jefe_local_v205)
+	crear_jefe(posicion_jefe_v205, indice, castillo)
 
 
 func agregar_detalles_torre_homenaje_v126(torre: StaticBody3D, piedra: Color, piedra_clara: Color, indice: int):
@@ -8645,25 +8725,34 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	jefe.set_meta("vida_max", vida_jefe_v184)
 	jefe.set_meta("recompensa", 120 + indice * 80)
 	jefe.set_meta("offset_giro_modelo_v145", PI)
+	jefe.set_meta("radio_activacion_jefe_v205", 13.5)
 
 	var arquitectura_jefe_v146: Node3D = null
 	if is_instance_valid(castillo):
 		arquitectura_jefe_v146 = castillo.get_node_or_null("Arquitectura_Fab_V141") as Node3D
+		if arquitectura_jefe_v146 == null:
+			arquitectura_jefe_v146 = castillo.get_node_or_null("Arquitectura_CastleWithKeep_V205") as Node3D
 		if arquitectura_jefe_v146 == null:
 			arquitectura_jefe_v146 = castillo.get_node_or_null("Arquitectura_Limpia_V143") as Node3D
 		if arquitectura_jefe_v146 == null:
 			arquitectura_jefe_v146 = castillo.get_node_or_null("Arquitectura_Limpia_V145") as Node3D
 
 	var trono_instalado = is_instance_valid(castillo) and bool(castillo.get_meta("trono_instalado_v142", false))
+	var posicion_sentado_v205 = Vector3(0, 0, -7.1)
+	var rotacion_sentado_v205 = 0.0
+	if is_instance_valid(castillo):
+		posicion_sentado_v205 = castillo.get_meta("posicion_jefe_local_v205", posicion_sentado_v205)
+		rotacion_sentado_v205 = float(castillo.get_meta("rotacion_jefe_local_v205", 0.0))
 	var visual_sentado: Node3D = null
 	var jefe_dormido_v146 = false
 	if trono_instalado and is_instance_valid(arquitectura_jefe_v146) and not ruta_jefe_v146.is_empty():
 		visual_sentado = _crear_jefe_sentado_glb_v146(
 			arquitectura_jefe_v146,
 			ruta_jefe_v146,
-			Vector3(0, 0, -7.1)
+			posicion_sentado_v205
 		)
 		if visual_sentado != null:
+			visual_sentado.rotation.y = rotacion_sentado_v205
 			jefe_dormido_v146 = true
 			jefe.set_meta("dormido_castillo_v142", true)
 			jefe.set_meta("posicion_despertar_v142", pos)
@@ -8673,7 +8762,8 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 		jefe.set_meta("dormido_castillo_v142", false)
 		if trono_instalado and is_instance_valid(arquitectura_jefe_v146):
 			# Respaldo visual si el GLB no se encontró o no tiene el clip Sit.
-			var sentado_respaldo_v146 = crear_jefe_sentado_v142(arquitectura_jefe_v146, Vector3(0, 0, -7.1), indice)
+			var sentado_respaldo_v146 = crear_jefe_sentado_v142(arquitectura_jefe_v146, posicion_sentado_v205, indice)
+			sentado_respaldo_v146.rotation.y = rotacion_sentado_v205
 			jefe.set_meta("sentado_visual_id_v142", sentado_respaldo_v146.get_instance_id())
 			jefe.set_meta("dormido_castillo_v142", true)
 			jefe.set_meta("posicion_despertar_v142", pos)
@@ -14064,6 +14154,13 @@ func _physics_process(delta):
 			if not is_instance_valid(enemigo):
 				continue
 			if bool(enemigo.get_meta("dormido_castillo_v142", false)):
+				var distancia_despertar_v205 = Vector2(
+					enemigo.global_position.x - jugador.global_position.x,
+					enemigo.global_position.z - jugador.global_position.z
+				).length()
+				var radio_despertar_v205 = float(enemigo.get_meta("radio_activacion_jefe_v205", 13.5))
+				if distancia_despertar_v205 <= radio_despertar_v205:
+					_despertar_jefe_castillo_v142(int(enemigo.get_meta("indice_castillo_v139", -1)))
 				enemigo.velocity = Vector3.ZERO
 				continue
 			if enemigo.has_meta("guardian_mina"):
