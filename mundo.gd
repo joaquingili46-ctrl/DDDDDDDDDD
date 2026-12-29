@@ -8087,7 +8087,7 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 func _actualizar_agachado_v206() -> void:
 	if forma_jugador_v206 == null or colision_jugador_v206 == null or camara == null:
 		return
-	var pedido_agacharse = Input.is_key_pressed(KEY_CTRL) and not nadando and not barco_montado and not dragon_montado
+	var pedido_agacharse = Input.is_physical_key_pressed(KEY_CTRL) and not nadando and not barco_montado and not dragon_montado
 	if pedido_agacharse == jugador_agachado_v206:
 		return
 
