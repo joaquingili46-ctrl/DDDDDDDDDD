@@ -4659,7 +4659,9 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 	if direccion_movimiento.length_squared() > 0.001:
 		direccion_movimiento = direccion_movimiento.normalized()
 		mago.global_position += direccion_movimiento * velocidad * delta
-		mago.rotation.y = lerp_angle(mago.rotation.y, atan2(-direccion_hacia.x, -direccion_hacia.z), clampf(delta * 5.0, 0.0, 1.0))
+		# V165: el GLB del Mago de Hielo tiene el frente orientado hacia +Z;
+		# giramos 180 grados para que mire al jugador y no parezca correr de espaldas.
+		mago.rotation.y = lerp_angle(mago.rotation.y, atan2(-direccion_hacia.x, -direccion_hacia.z) + PI, clampf(delta * 5.0, 0.0, 1.0))
 
 	var modelo = mago.get_meta("modelo_visual_mago_hielo_v163", null) as Node3D
 	var estado_movimiento = direccion_movimiento.length_squared() > 0.001
