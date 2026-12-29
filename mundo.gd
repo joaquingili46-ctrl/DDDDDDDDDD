@@ -5338,7 +5338,149 @@ func _ajustar_nodo_a_isla_fuego_v178(nodo: Node3D, altura_extra: float = 0.0) ->
 	print("ECLIPSE V178: ", nodo.name, " colocado sobre la Isla de Fuego en Y=", nodo.global_position.y)
 
 
+# V183: isla volcánica costera, asentada en el agua y accesible por una escalera.
+# Del GLB se conserva el volcán; se ocultan el cono flotante Base.001 y las nubes inferiores.
+func crear_isla_volcanica_costera_v183(pos: Vector3) -> void:
+	var altura_superficie_v183 = 0.78
+	var radio_superficie_v183 = 54.0
+
+	# Cuerpo rocoso visible bajo el nivel del agua: ya no queda suspendido en el aire.
+	var cuerpo_isla_v183 = MeshInstance3D.new()
+	cuerpo_isla_v183.name = "Roca_Costera_Isla_Fuego_V183"
+	var forma_cuerpo_v183 = CylinderMesh.new()
+	forma_cuerpo_v183.top_radius = radio_superficie_v183
+	forma_cuerpo_v183.bottom_radius = 64.0
+	forma_cuerpo_v183.height = 10.5
+	forma_cuerpo_v183.radial_segments = 36
+	cuerpo_isla_v183.mesh = forma_cuerpo_v183
+	var material_roca_v183 = StandardMaterial3D.new()
+	material_roca_v183.albedo_color = Color("#383337")
+	material_roca_v183.roughness = 1.0
+	cuerpo_isla_v183.material_override = material_roca_v183
+	cuerpo_isla_v183.position = pos + Vector3(0, altura_superficie_v183 - 5.25, 0)
+	cuerpo_isla_v183.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cuerpo_isla_v183)
+
+	# Suelo superior amplio, plano y caminable.
+	var suelo_isla_v183 = MeshInstance3D.new()
+	suelo_isla_v183.name = "Suelo_Isla_Fuego_V183"
+	var forma_suelo_v183 = CylinderMesh.new()
+	forma_suelo_v183.top_radius = radio_superficie_v183
+	forma_suelo_v183.bottom_radius = radio_superficie_v183
+	forma_suelo_v183.height = 0.18
+	forma_suelo_v183.radial_segments = 48
+	suelo_isla_v183.mesh = forma_suelo_v183
+	var material_suelo_v183 = StandardMaterial3D.new()
+	material_suelo_v183.albedo_color = Color("#665044")
+	material_suelo_v183.roughness = 1.0
+	suelo_isla_v183.material_override = material_suelo_v183
+	suelo_isla_v183.position = pos + Vector3(0, altura_superficie_v183 - 0.09, 0)
+	add_child(suelo_isla_v183)
+
+	# Colisión exclusiva del terreno costero: el jugador puede recorrer toda la superficie.
+	var terreno_isla_v183 = StaticBody3D.new()
+	terreno_isla_v183.name = "Colision_Isla_Fuego_Costera_V183"
+	terreno_isla_v183.position = pos
+	terreno_isla_v183.set_meta("suelo_excavable", true)
+	terreno_isla_v183.collision_layer = 1
+	terreno_isla_v183.collision_mask = 1
+	add_child(terreno_isla_v183)
+	var colision_suelo_v183 = CollisionShape3D.new()
+	var forma_colision_suelo_v183 = CylinderShape3D.new()
+	forma_colision_suelo_v183.radius = radio_superficie_v183 - 0.5
+	forma_colision_suelo_v183.height = 0.22
+	colision_suelo_v183.shape = forma_colision_suelo_v183
+	colision_suelo_v183.position.y = altura_superficie_v183 - 0.09
+	terreno_isla_v183.add_child(colision_suelo_v183)
+
+	# Escalera de piedra desde la superficie del agua (-0.34) hasta el suelo de la isla.
+	for i in range(8):
+		var escalon_v183 = StaticBody3D.new()
+		escalon_v183.name = "Escalon_Isla_Fuego_V183_%02d" % i
+		escalon_v183.position = pos + Vector3(0, -0.40 + float(i) * 0.13, 68.0 - float(i) * 1.95)
+		escalon_v183.collision_layer = 1
+		escalon_v183.collision_mask = 1
+		add_child(escalon_v183)
+		var tono_escalon_v183 = Color("#62564e") if i % 2 == 0 else Color("#716056")
+		caja(escalon_v183, Vector3(8.0, 0.30, 2.35), Vector3.ZERO, tono_escalon_v183, false)
+		var colision_escalon_v183 = CollisionShape3D.new()
+		var forma_escalon_v183 = BoxShape3D.new()
+		forma_escalon_v183.size = Vector3(8.0, 0.30, 2.35)
+		colision_escalon_v183.shape = forma_escalon_v183
+		escalon_v183.add_child(colision_escalon_v183)
+
+	# El GLB aporta el volcán original. Se ocultan solo la base flotante y las nubes.
+	var ruta_volcan_v183 = _resolver_isla_fuego_flotante_v178()
+	var volc_anterior_v183 = false
+	if not ruta_volcan_v183.is_empty():
+		var visual_volcan_v183 = _poner_glb_visual_v144(
+			self,
+			ruta_volcan_v183,
+			"Volcan_Principal_Costero_V183",
+			pos,
+			Vector3(80, 65, 80),
+			0.0
+		)
+		if visual_volcan_v183 != null:
+			var escala_volcan_v183 = visual_volcan_v183.scale.x
+			# En el GLB, la base del volcán arranca en Y=1.851 y el cono flotante
+			# comienza en Y=-0.691. Alineamos la base del volcán con el suelo costero.
+			visual_volcan_v183.position.y += altura_superficie_v183 - (2.54157 * escala_volcan_v183)
+			var bases_ocultas_v183 = 0
+			var nubes_ocultas_v183 = 0
+			for nodo_volcan_v183 in visual_volcan_v183.find_children("*", "MeshInstance3D", true, false):
+				var nombre_volcan_v183 = nodo_volcan_v183.name.to_lower().replace(" ", "")
+				if nombre_volcan_v183.begins_with("base.001"):
+					nodo_volcan_v183.visible = false
+					bases_ocultas_v183 += 1
+				elif nombre_volcan_v183.begins_with("clouds"):
+					nodo_volcan_v183.visible = false
+					nubes_ocultas_v183 += 1
+			volc_anterior_v183 = true
+			print("ECLIPSE V183: volcán GLB visible sobre isla costera | base flotante oculta=", bases_ocultas_v183, " | nubes ocultas=", nubes_ocultas_v183, " | archivo=", ruta_volcan_v183)
+		else:
+			push_warning("V183: no se pudo cargar el volcán GLB. Se mostrará el volcán de respaldo.")
+	else:
+		push_warning("V183: no se encontró floating_volcano.glb dentro de mods/isla_fuego.")
+
+	# Respaldo visual simple: la isla y el enemigo siguen existiendo aunque falte el GLB.
+	if not volc_anterior_v183:
+		var cono_respaldo_v183 = MeshInstance3D.new()
+		cono_respaldo_v183.name = "Volcan_Respaldo_V183"
+		var forma_cono_v183 = CylinderMesh.new()
+		forma_cono_v183.top_radius = 2.5
+		forma_cono_v183.bottom_radius = 20.0
+		forma_cono_v183.height = 24.0
+		forma_cono_v183.radial_segments = 16
+		cono_respaldo_v183.mesh = forma_cono_v183
+		var mat_cono_v183 = StandardMaterial3D.new()
+		mat_cono_v183.albedo_color = Color("#302c2d")
+		mat_cono_v183.roughness = 1.0
+		cono_respaldo_v183.material_override = mat_cono_v183
+		cono_respaldo_v183.position = pos + Vector3(0, altura_superficie_v183 + 12.0, 0)
+		add_child(cono_respaldo_v183)
+		crear_zona_lava(pos + Vector3(0, altura_superficie_v183 + 24.05, 0), Vector2(5.0, 5.0))
+
+	# Identidad del lugar y registro del mapa.
+	centros_islas.append(pos)
+	objetos_mapa.append(pos)
+	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(60.0, 60.0)})
+	var cartel_volcan_v183 = Label3D.new()
+	cartel_volcan_v183.text = "ISLA VOLCÁNICA\nVolcano Island · MrEliptik · CC BY 4.0"
+	cartel_volcan_v183.position = pos + Vector3(0, 5.0, -43.0)
+	cartel_volcan_v183.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_volcan_v183.font_size = 26
+	cartel_volcan_v183.pixel_size = 0.009
+	cartel_volcan_v183.modulate = Color("#fff0d5")
+	add_child(cartel_volcan_v183)
+	print("ECLIPSE V183: isla volcánica a nivel del agua | superficie caminable | escalera de 8 peldaños")
+
+
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
+	# V183: Isla de Fuego asentada en el agua; se usa el volcán del GLB, no su cono flotante.
+	if indice == 5:
+		crear_isla_volcanica_costera_v183(pos)
+		return
 	# V178: si está descargado Floating Volcano Island, se utiliza como escenario completo.
 	var ruta_isla_fuego_v178 = _resolver_isla_fuego_flotante_v178() if indice == 5 else ""
 	var usar_isla_fuego_nueva_v178 = false
