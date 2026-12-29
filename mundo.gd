@@ -55,6 +55,11 @@ var objetos_mapa: Array[Vector3] = []
 var centros_islas: Array[Vector3] = []
 var mapa_abierto = false
 
+# V169: punto persistente de reaparición, actualizado al activar un Altar de Vínculo.
+var punto_reaparicion_v169: Vector3 = Vector3(0, 2, 0)
+var hay_altar_vinculo_activo_v169: bool = false
+var posicion_altar_vinculo_activo_v169: Vector3 = Vector3.ZERO
+
 class MiniMapa extends Control:
 	var jugador_ref: Node3D
 	var puntos: Array[Vector3] = []
@@ -298,7 +303,8 @@ var inventario = {
 	"Escalera de madera": 0,
 	"Escalera de cuerda": 0,
 	"Puente de madera": 0,
-	"Puente colgante": 0
+	"Puente colgante": 0,
+	"Altar de Vínculo": 0
 }
 
 var herramientas = ["Manos"]
@@ -333,7 +339,8 @@ var recetas = {
 	"Escalera de madera": {"Madera": 8},
 	"Escalera de cuerda": {"Madera": 6, "Cuerda": 4},
 	"Puente de madera": {"Madera": 14, "Cuerda": 2},
-	"Puente colgante": {"Madera": 18, "Cuerda": 8}
+	"Puente colgante": {"Madera": 18, "Cuerda": 8},
+	"Altar de Vínculo": {"Madera": 10, "Piedra": 18, "Esencia arcana": 4, "Cristal lunar": 2}
 }
 
 var desbloqueados = {}
@@ -388,21 +395,6 @@ func _ready():
 	elif nueva_partida_pendiente_v139:
 		_borrar_nueva_partida_pendiente_v139()
 		iniciar_juego()
-
-	# V162: durante el armado de la Isla de Cristal, iniciar siempre allí,
-	# incluso si se continúa una partida guardada. Es un spawn temporal de pruebas.
-	_aplicar_spawn_temporal_isla_hielo_v162()
-
-
-func _aplicar_spawn_temporal_isla_hielo_v162() -> void:
-	if jugador == null or not is_instance_valid(jugador):
-		return
-	jugador.global_position = Vector3(-900, 2, 910)
-	jugador.velocity = Vector3.ZERO
-	jugador.rotation = Vector3.ZERO
-	if camara != null and is_instance_valid(camara):
-		camara.rotation = Vector3.ZERO
-	mostrar_aviso("SPAWN DE PRUEBA: Isla de Cristal")
 
 
 func crear_menu_principal():
@@ -682,8 +674,6 @@ func iniciar_juego():
 	if audio_musica_ambiente != null:
 		audio_musica_ambiente.stream_paused = false
 	mostrar_aviso("¡Bienvenido a Eclipse Frontier! Explorá, construí y sobreviví.")
-	# V163: forzar el spawn cuando el jugador pulsa Jugar en el menú.
-	_aplicar_spawn_temporal_isla_hielo_v162()
 
 
 func reanudar_juego():
@@ -845,7 +835,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 139,
+		"version_guardado": 169,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -866,6 +856,9 @@ func guardar_partida_v139(slot: int) -> bool:
 		"chaleco_salvavidas": chaleco_salvavidas,
 		"aletas_nado": aletas_nado,
 		"amuleto_proteccion": amuleto_proteccion,
+		"hay_altar_vinculo_activo_v169": hay_altar_vinculo_activo_v169,
+		"posicion_altar_vinculo_activo_v169": [posicion_altar_vinculo_activo_v169.x, posicion_altar_vinculo_activo_v169.y, posicion_altar_vinculo_activo_v169.z],
+		"punto_reaparicion_v169": [punto_reaparicion_v169.x, punto_reaparicion_v169.y, punto_reaparicion_v169.z],
 		"celdas_suelo_excavadas": celdas_suelo_excavadas.duplicate(true),
 		"recursos_vivos": _capturar_recursos_vivos_v139(),
 		"jefes_vivos": _capturar_jefes_vivos_v139(),
@@ -921,12 +914,21 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	chaleco_salvavidas = bool(datos.get("chaleco_salvavidas", false))
 	aletas_nado = bool(datos.get("aletas_nado", false))
 	amuleto_proteccion = bool(datos.get("amuleto_proteccion", false))
+	hay_altar_vinculo_activo_v169 = bool(datos.get("hay_altar_vinculo_activo_v169", false))
+	posicion_altar_vinculo_activo_v169 = _vector3_guardado_v139(datos.get("posicion_altar_vinculo_activo_v169", []), Vector3.ZERO)
+	punto_reaparicion_v169 = _vector3_guardado_v139(datos.get("punto_reaparicion_v169", []), Vector3(0, 2, 0))
+	if not hay_altar_vinculo_activo_v169:
+		punto_reaparicion_v169 = Vector3(0, 2, 0)
+	# Las partidas anteriores a V169 reciben la nueva receta e inventario vacíos.
+	inventario["Altar de Vínculo"] = int(inventario.get("Altar de Vínculo", 0))
+	desbloqueados["Altar de Vínculo"] = true
 	celdas_suelo_excavadas = datos.get("celdas_suelo_excavadas", {}).duplicate(true)
 
 	_restaurar_recursos_vivos_v139(datos.get("recursos_vivos", []))
 	_restaurar_jefes_vivos_v139(datos.get("jefes_vivos", []))
 	_restaurar_cofres_v139(datos.get("cofres", []))
 	_restaurar_estructuras_v139(datos.get("estructuras", []))
+	_actualizar_estados_altares_v169()
 	_restaurar_dragones_domesticados_v139(datos.get("dragones_domesticados", []))
 	if equipado == "Manos" or danos.has(equipado):
 		equipar(equipado)
@@ -1129,6 +1131,8 @@ func _crear_estructura_guardada_v139(nombre: String, pos: Vector3, giro: Vector3
 			crear_modelo_mesa_construccion_v103(pieza)
 		"Yunque":
 			crear_modelo_yunque(pieza)
+		"Altar de Vínculo":
+			crear_visual_altar_vinculo_v169(pieza)
 		"Puerta":
 			pieza.set_meta("puerta", true)
 			pieza.set_meta("abierta", false)
@@ -8164,8 +8168,8 @@ func crear_jugador():
 	jugador.floor_constant_speed = true
 	jugador.floor_stop_on_slope = true
 	jugador.safe_margin = 0.035
-	# V163: spawn temporal de desarrollo directamente en la Isla de Cristal.
-	jugador.position = Vector3(-900, 2, 900)
+	# V169: spawn normal en el continente; el altar activo lo sustituye al reaparecer.
+	jugador.position = Vector3(0, 2, 0)
 	add_child(jugador)
 
 	var col = CollisionShape3D.new()
@@ -9075,6 +9079,8 @@ func interactuar():
 	elif obj.has_meta("fogata"):
 		objetivo_fogata = obj
 		abrir_menu("Fogata")
+	elif obj.has_meta("altar_vinculo_v169"):
+		activar_altar_vinculo_v169(obj as Node3D)
 	elif obj.has_meta("cama"):
 		dormir()
 	elif obj.has_meta("cofre"):
@@ -10190,7 +10196,7 @@ func abrir_menu(nombre: String):
 			consumibles.add_child(boton_consumible)
 			boton_consumible.pressed.connect(usar_consumible.bind(recurso_consumible))
 
-		for objeto in ["Mesa de carpintería", "Mesa de construcción", "Yunque", "Puerta", "Pared", "Suelo", "Fogata", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
+		for objeto in ["Mesa de carpintería", "Mesa de construcción", "Yunque", "Puerta", "Pared", "Suelo", "Fogata", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante", "Altar de Vínculo"]:
 			if int(inventario.get(objeto, 0)) > 0:
 				var boton_colocar = Button.new()
 				boton_colocar.text = "Colocar " + objeto
@@ -10544,6 +10550,17 @@ func colocar(nombre: String):
 	pieza.set_meta("estructura_persistente_v139", nombre)
 	add_child(pieza)
 
+	if nombre == "Altar de Vínculo":
+		if en_cueva or esta_en_agua(pos):
+			pieza.queue_free()
+			mostrar_aviso("El Altar de Vínculo necesita suelo firme y seco.")
+			return
+		crear_visual_altar_vinculo_v169(pieza)
+		inventario[nombre] -= 1
+		cerrar_menu()
+		mostrar_aviso("Altar colocado. Apuntá al cristal y presioná E para vincular tu reaparición.")
+		return
+
 	if nombre in ["Mesa de carpintería", "Mesa de construcción", "Yunque"]:
 		if en_cueva or esta_en_agua(pos):
 			pieza.queue_free()
@@ -10593,6 +10610,121 @@ func colocar(nombre: String):
 		mostrar_aviso(nombre + " colocado. Cada tramo cubre unos 5 metros; podés unir varios.")
 	else:
 		mostrar_aviso(nombre + " colocado")
+
+
+
+
+# V169: altar fabricable que establece un único punto de reaparición activo.
+func crear_visual_altar_vinculo_v169(pieza: StaticBody3D) -> void:
+	pieza.name = "Altar_De_Vinculo_V169"
+	pieza.set_meta("altar_vinculo_v169", true)
+	pieza.set_meta("altar_activo_v169", false)
+	if not pieza.is_in_group("altares_vinculo_v169"):
+		pieza.add_to_group("altares_vinculo_v169")
+
+	# Volumen físico para poder apuntar al altar con el raycast de interacción.
+	var colision_altar = CollisionShape3D.new()
+	var forma_altar = BoxShape3D.new()
+	forma_altar.size = Vector3(1.9, 2.6, 1.9)
+	colision_altar.shape = forma_altar
+	colision_altar.position = Vector3(0, 1.3, 0)
+	pieza.add_child(colision_altar)
+
+	var base = MeshInstance3D.new()
+	base.name = "Base_Altar_V169"
+	var forma_base = CylinderMesh.new()
+	forma_base.top_radius = 1.05
+	forma_base.bottom_radius = 1.28
+	forma_base.height = 0.42
+	forma_base.radial_segments = 10
+	base.mesh = forma_base
+	var material_piedra = StandardMaterial3D.new()
+	material_piedra.albedo_color = Color("#343f4b")
+	material_piedra.roughness = 0.92
+	base.material_override = material_piedra
+	base.position.y = 0.21
+	pieza.add_child(base)
+
+	var aro = MeshInstance3D.new()
+	aro.name = "Plataforma_Altar_V169"
+	var forma_aro = CylinderMesh.new()
+	forma_aro.top_radius = 0.92
+	forma_aro.bottom_radius = 1.02
+	forma_aro.height = 0.14
+	forma_aro.radial_segments = 10
+	aro.mesh = forma_aro
+	var material_aro = StandardMaterial3D.new()
+	material_aro.albedo_color = Color("#66717c")
+	material_aro.roughness = 0.78
+	aro.material_override = material_aro
+	aro.position.y = 0.49
+	pieza.add_child(aro)
+
+	var cristal = MeshInstance3D.new()
+	cristal.name = "Cristal_Vinculo_V169"
+	var forma_cristal = CylinderMesh.new()
+	forma_cristal.top_radius = 0.015
+	forma_cristal.bottom_radius = 0.38
+	forma_cristal.height = 1.38
+	forma_cristal.radial_segments = 6
+	cristal.mesh = forma_cristal
+	var material_cristal = StandardMaterial3D.new()
+	material_cristal.albedo_color = Color("#8fc8d6")
+	material_cristal.roughness = 0.22
+	material_cristal.metallic = 0.18
+	material_cristal.emission_enabled = true
+	material_cristal.emission = Color("#315b70")
+	material_cristal.emission_energy_multiplier = 0.65
+	cristal.material_override = material_cristal
+	cristal.position = Vector3(0, 1.24, 0)
+	pieza.add_child(cristal)
+
+	var luz_altar = OmniLight3D.new()
+	luz_altar.name = "Luz_Altar_V169"
+	luz_altar.position = Vector3(0, 1.3, 0)
+	luz_altar.light_color = Color("#70dfff")
+	luz_altar.light_energy = 0.65
+	luz_altar.omni_range = 6.0
+	pieza.add_child(luz_altar)
+
+	var cartel_altar = Label3D.new()
+	cartel_altar.name = "Nombre_Altar_V169"
+	cartel_altar.text = "ALTAR DE VÍNCULO"
+	cartel_altar.position = Vector3(0, 2.35, 0)
+	cartel_altar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_altar.font_size = 26
+	cartel_altar.pixel_size = 0.006
+	cartel_altar.modulate = Color("#bfefff")
+	pieza.add_child(cartel_altar)
+
+
+func activar_altar_vinculo_v169(altar: Node3D) -> void:
+	if altar == null or not is_instance_valid(altar) or not bool(altar.get_meta("altar_vinculo_v169", false)):
+		return
+	hay_altar_vinculo_activo_v169 = true
+	posicion_altar_vinculo_activo_v169 = altar.global_position
+	# Aparecemos a un costado del pedestal para no quedar dentro de su colisión.
+	punto_reaparicion_v169 = altar.global_position + Vector3(2.6, 2.0, 0.0)
+	_actualizar_estados_altares_v169()
+	mostrar_aviso("¡Vínculo establecido! Si morís, reaparecerás junto a este altar.")
+	actualizar_hud()
+
+
+func _actualizar_estados_altares_v169() -> void:
+	for altar in get_tree().get_nodes_in_group("altares_vinculo_v169"):
+		if not (altar is Node3D) or not is_instance_valid(altar):
+			continue
+		var activo = hay_altar_vinculo_activo_v169 and altar.global_position.distance_to(posicion_altar_vinculo_activo_v169) < 0.35
+		altar.set_meta("altar_activo_v169", activo)
+		var cristal = altar.get_node_or_null("Cristal_Vinculo_V169") as MeshInstance3D
+		if cristal != null and cristal.material_override is StandardMaterial3D:
+			var material = cristal.material_override as StandardMaterial3D
+			material.albedo_color = Color("#baf4ff") if activo else Color("#829aa6")
+			material.emission = Color("#5bdcff") if activo else Color("#263b49")
+			material.emission_energy_multiplier = 2.0 if activo else 0.45
+		var luz_altar = altar.get_node_or_null("Luz_Altar_V169") as OmniLight3D
+		if luz_altar != null:
+			luz_altar.light_energy = 2.0 if activo else 0.45
 
 
 
@@ -11280,7 +11412,7 @@ func reaparecer():
 		mapa_hud.queue_redraw()
 
 	if jugador != null:
-		jugador.global_position = Vector3(0, 2, 0)
+		jugador.global_position = punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else Vector3(0, 2, 0)
 		jugador.velocity = Vector3.ZERO
 		jugador.rotation = Vector3.ZERO
 	if camara != null:
