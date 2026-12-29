@@ -1,6 +1,6 @@
 extends Node3D
 
-# V178: Isla Volcánica reemplazada por Floating Volcano Island (GLB completo) y Mago de Fuego ajustado a su superficie.
+# V179: Isla flotante de fuego ampliada para ser la isla principal; mago y jugador ajustados al nuevo tamaño.
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
@@ -5211,8 +5211,9 @@ func _ajustar_nodo_a_isla_fuego_v178(nodo: Node3D, altura_extra: float = 0.0) ->
 	await get_tree().physics_frame
 	if nodo == null or not is_instance_valid(nodo):
 		return
-	var origen = nodo.global_position + Vector3(0, 180, 0)
-	var destino = nodo.global_position + Vector3(0, -240, 0)
+	# V179: alcance ampliado para cubrir la isla flotante a su nueva escala.
+	var origen = nodo.global_position + Vector3(0, 500, 0)
+	var destino = nodo.global_position + Vector3(0, -600, 0)
 	var consulta = PhysicsRayQueryParameters3D.create(origen, destino)
 	consulta.collision_mask = 1
 	if nodo is CollisionObject3D:
@@ -5238,14 +5239,14 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 			ruta_isla_fuego_v178,
 			"Isla_Flotante_Fuego_MrEliptik_V178",
 			pos,
-			Vector3(92, 92, 92),
+			Vector3(230, 230, 230),
 			0.0
 		)
 		if visual_isla_fuego_v178 != null:
 			var colisiones_isla_v178 = _crear_colisiones_isla_fuego_v178(visual_isla_fuego_v178)
 			if colisiones_isla_v178 > 0:
 				usar_isla_fuego_nueva_v178 = true
-				print("ECLIPSE V178: nueva isla completa cargada: ", ruta_isla_fuego_v178, " | mallas con colisión=", colisiones_isla_v178)
+				print("ECLIPSE V179: isla flotante principal ampliada (230 unidades): ", ruta_isla_fuego_v178, " | mallas con colisión=", colisiones_isla_v178)
 			else:
 				visual_isla_fuego_v178.queue_free()
 				push_warning("V178: el GLB de la isla se cargó, pero no generó colisiones. Se utilizará la isla de respaldo.")
