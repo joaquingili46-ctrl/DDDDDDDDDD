@@ -1,6 +1,6 @@
 extends Node3D
 
-# V209: Castle with keep sólido con colisiones de malla, entrada libre sin portones extra, trono girado y Ctrl para agacharse.
+# V210: seis Castle with keep idénticos, cuatro en islas cardinales, jefes con botín propio y respawn ligado a su trono.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -953,7 +953,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 209,
+		"version_guardado": 210,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -2695,6 +2695,13 @@ func crear_mundo():
 
 	# Una fortaleza remota protege el acceso al archipiélago arcano.
 	crear_castillo(Vector3(900, 0, 900) + Vector3(-28, 0, -24), -0.45, 3)
+
+	# V210: cuatro copias EXACTAS de Castle with keep en los cuatro puntos cardinales.
+	# Se llama a la misma función para conservar idénticos GLB, escala, colisiones, trono y jefe.
+	crear_castillo(Vector3(-640, 0, 0) + Vector3(-28, 0, -24), -0.45, 1) # Isla del Bosque
+	crear_castillo(Vector3(640, 0, 0) + Vector3(-28, 0, -24), -0.45, 2) # Isla Rocosa
+	crear_castillo(Vector3(0, 0, -640) + Vector3(-28, 0, -24), -0.45, 4) # Isla Boreal
+	crear_castillo(Vector3(0, 0, 640) + Vector3(-28, 0, -24), -0.45, 5) # Isla Tropical
 
 	# Entradas de mina grandes y visibles en el continente.
 	crear_cueva(Vector3(-158, 0, -82), "MINA DEL BOSQUE")
@@ -9025,7 +9032,15 @@ func crear_jefe(pos: Vector3, indice: int, castillo: Node3D = null) -> Character
 	var vida_jefe_v184 = 600
 	jefe.set_meta("vida", vida_jefe_v184)
 	jefe.set_meta("vida_max", vida_jefe_v184)
-	jefe.set_meta("recompensa", 120 + indice * 80)
+	var monedas_jefe_v210: Dictionary = {
+		0: 120,
+		1: 200,
+		2: 280,
+		3: 360,
+		4: 440,
+		5: 520
+	}
+	jefe.set_meta("recompensa", int(monedas_jefe_v210.get(indice, 120 + indice * 80)))
 	jefe.set_meta("offset_giro_modelo_v145", PI)
 	jefe.set_meta("radio_activacion_jefe_v205", 13.5)
 
@@ -10765,8 +10780,29 @@ func recolectar():
 			inventario["Hierro"] = int(inventario.get("Hierro", 0)) + 8
 			if not herramientas.has("Espada del guardián"):
 				herramientas.append("Espada del guardián")
+
+			# Botín especial distinto para cada una de las cuatro fortalezas nuevas.
+			var botin_especial_jefe_v210 = ""
+			match indice_castillo_caido_v202:
+				1: # Isla del Bosque
+					inventario["Oro"] = int(inventario.get("Oro", 0)) + 6
+					inventario["Obsidiana"] = int(inventario.get("Obsidiana", 0)) + 2
+					botin_especial_jefe_v210 = " +6 oro y +2 obsidiana"
+				2: # Isla Rocosa
+					inventario["Obsidiana"] = int(inventario.get("Obsidiana", 0)) + 5
+					inventario["Cristal lunar"] = int(inventario.get("Cristal lunar", 0)) + 2
+					botin_especial_jefe_v210 = " +5 obsidiana y +2 cristal lunar"
+				4: # Isla Boreal
+					inventario["Cristal dracónico"] = int(inventario.get("Cristal dracónico", 0)) + 2
+					inventario["Esencia arcana"] = int(inventario.get("Esencia arcana", 0)) + 3
+					botin_especial_jefe_v210 = " +2 cristal dracónico y +3 esencia arcana"
+				5: # Isla Tropical
+					inventario["Cristal lunar"] = int(inventario.get("Cristal lunar", 0)) + 4
+					inventario["Oro"] = int(inventario.get("Oro", 0)) + 4
+					botin_especial_jefe_v210 = " +4 cristal lunar y +4 oro"
+
 			var aviso_semilla_v202 = " | ¡Soltó la semilla del dragón de fuego!" if solto_semilla_fuego_v202 else ""
-			mostrar_aviso("¡JEFE DERROTADO! +%d monedas. Reaparece en 30 minutos.%s" % [premio, aviso_semilla_v202])
+			mostrar_aviso("¡JEFE DERROTADO! +%d monedas.%s%s. Reaparece en 30 minutos." % [premio, botin_especial_jefe_v210, aviso_semilla_v202])
 		elif es_guardian_mina:
 			ganar_xp(35)
 			mostrar_aviso("Guardián de la mina derrotado: +4 obsidiana y +1 cristal lunar")
@@ -13671,7 +13707,10 @@ func actualizar_respawns_v202(delta: float) -> void:
 		if restante_castillo_v202 <= 0.0:
 			var castillo_v202 = get_node_or_null("Fortaleza_%d" % indice_castillo_v202) as Node3D
 			if castillo_v202 != null:
-				var pos_jefe_v202 = castillo_v202.to_global(Vector3(0, 0, -7.1))
+				var pos_jefe_local_v210: Vector3 = castillo_v202.get_meta(
+					"posicion_jefe_local_v205", Vector3(0, 0, -7.1)
+				)
+				var pos_jefe_v202 = castillo_v202.to_global(pos_jefe_local_v210)
 				crear_jefe(pos_jefe_v202, indice_castillo_v202, castillo_v202)
 				mostrar_aviso("¡El guardián del castillo volvió a aparecer!")
 				respawn_castillos_v202.erase(clave_castillo_v202)
