@@ -7023,11 +7023,11 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 				arquitectura.queue_free()
 				return false
 		_crear_colision_caja_castillo_v141(
-				arquitectura,
-				"Muro_Lateral_Colision_%s_V182" % ("Izquierdo" if lado_muro_v182 < 0.0 else "Derecho"),
-				Vector3(1.05, 8.5, 20.0),
-				Vector3(lado_muro_v182 * 11.4, 4.25, 0.0)
-			)
+			arquitectura,
+			"Muro_Lateral_Colision_%s_V182" % ("Izquierdo" if lado_muro_v182 < 0.0 else "Derecho"),
+			Vector3(1.05, 8.5, 20.0),
+			Vector3(lado_muro_v182 * 11.4, 4.25, 0.0)
+		)
 
 	# V152: dos paños cortos pegados a los laterales del arco de entrada.
 	# No son las murallas laterales largas del castillo: enmarcan solamente el portón.
@@ -13271,9 +13271,9 @@ func crear_decoracion_isla_hielo_v161(pos: Vector3) -> void:
 	_poner_glb_visual_v144(self, base + "frozen-stone-ruins.glb", "Ruinas_Hielo_V161", pos + Vector3(-42, 0.22, -37), Vector3(15, 9, 15))
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 8100 + 6 * 73
-	for i in range(12):
+	for i in range(20):
 		var angulo = TAU * float(i) / 12.0
-		var punto = pos + Vector3(cos(angulo) * 58.0, 0.22, sin(angulo) * 58.0)
+		var punto = pos + Vector3(cos(angulo) * (43.0 if i % 2 == 0 else 62.0), 0.22, sin(angulo) * (43.0 if i % 2 == 0 else 62.0))
 		_poner_glb_visual_v144(self, base + "snowy-pine-tree-set.glb", "Pinos_Hielo_V161_%02d" % i, punto, Vector3(8, 8, 8), rng.randf_range(0, TAU))
 	for i in range(8):
 		var angulo = TAU * float(i) / 8.0 + 0.2
