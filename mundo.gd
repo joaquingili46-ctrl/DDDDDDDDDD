@@ -1,6 +1,6 @@
 extends Node3D
 
-# V207: Ctrl por evento de teclado, muralla 44 m alineada al frente +Z y portones dobles interiores con E.
+# V208: corregir frente +Z, recuperar portones dobles interiores y control Ctrl por eventos.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -937,7 +937,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 207,
+		"version_guardado": 208,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -8253,16 +8253,22 @@ func _crear_puertas_dobles_castle_keep_v207(padre: Node3D, indice: int) -> void:
 	var grupo = "castle_keep_puertas_v207_%d" % indice
 	var archivo_izq = "SM_F16_Gate_Leaf_Oak_Left.glb"
 	var archivo_der = "SM_F16_Gate_Leaf_Oak_Right.glb"
-	var puerta_izquierda = _crear_puerta_glb_castillo_v141(
-		padre, archivo_izq, "Puerta_Interior_Izquierda_CastleKeep_V207",
-		Vector3(-2.2, 0.0, 19.45), 2.2, 4.0, Vector3(1.05, 2.0, 0.0),
-		-1.28, grupo, indice
-	)
-	var puerta_derecha = _crear_puerta_glb_castillo_v141(
-		padre, archivo_der, "Puerta_Interior_Derecha_CastleKeep_V207",
-		Vector3(2.2, 0.0, 19.45), 2.2, 4.0, Vector3(-1.05, 2.0, 0.0),
-		1.28, grupo, indice
-	)
+	var ruta_izquierda = "res://assets/models/castillo_fab/" + archivo_izq
+	var ruta_derecha = "res://assets/models/castillo_fab/" + archivo_der
+	var puerta_izquierda: AnimatableBody3D = null
+	var puerta_derecha: AnimatableBody3D = null
+	if ResourceLoader.exists(ruta_izquierda):
+		puerta_izquierda = _crear_puerta_glb_castillo_v141(
+			padre, ruta_izquierda, "Puerta_Interior_Izquierda_CastleKeep_V207",
+			Vector3(-2.2, 0.0, 19.45), 2.2, 4.0, Vector3(1.05, 2.0, 0.0),
+			-1.28, grupo, indice
+		)
+	if ResourceLoader.exists(ruta_derecha):
+		puerta_derecha = _crear_puerta_glb_castillo_v141(
+			padre, ruta_derecha, "Puerta_Interior_Derecha_CastleKeep_V207",
+			Vector3(2.2, 0.0, 19.45), 2.2, 4.0, Vector3(-1.05, 2.0, 0.0),
+			1.28, grupo, indice
+		)
 	if puerta_izquierda == null:
 		puerta_izquierda = _crear_puerta_respaldo_castle_keep_v207(
 			padre, "Puerta_Interior_Izquierda_Respaldo_V207",
@@ -8292,7 +8298,9 @@ func _ocultar_reja_integrada_castle_keep_v206(raiz: Node) -> void:
 			or "rastrillo" in nombre
 			or "gate_leaf" in nombre
 			or "gateleaf" in nombre
+			or "door_leaf" in nombre
 			or "oak_gate" in nombre
+			or "oak_door" in nombre
 			or "gate_door" in nombre
 		)
 		if es_reja and hijo is Node3D:
