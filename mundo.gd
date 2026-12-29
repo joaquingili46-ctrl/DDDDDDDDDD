@@ -1,7 +1,7 @@
 extends Node3D
 
-# V199: Man-at-arms GLB, antorcha fabricable e iluminada, y criaturas Yeti/Dino fuera del mapa.
-# Hechicero puede soltar Báculo arcano al 10%; fabricación e inventario se ordenarán por estación/categoría.
+# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
+# Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
 
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
@@ -579,7 +579,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 199  ·  PERSONAJE, ANTORCHA Y ENEMIGOS"
+			version.text = "VERSIÓN 200  ·  FABRICACIÓN E INVENTARIO"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -11581,8 +11581,8 @@ func abrir_menu(nombre: String):
 		var slots_equipo = [
 			["MANO PRINCIPAL", equipado],
 			["CASCO", "Sin equipar"],
-			["PECHO", "Sin equipar"],
-			["PIERNAS", "Sin equipar"],
+			["PECHERA", "Sin equipar"],
+			["PANTALONES", "Sin equipar"],
 			["BOTAS", "Sin equipar"],
 			["ESCUDO", "Sin equipar"],
 			["EQUIPO DE AGUA", ("Chaleco y aletas" if chaleco_salvavidas and aletas_nado else ("Chaleco" if chaleco_salvavidas else ("Aletas" if aletas_nado else "Vacío")))]
@@ -11616,7 +11616,7 @@ func abrir_menu(nombre: String):
 			columna_equipo.add_child(valor_slot)
 
 		var nota_equipo = Label.new()
-		nota_equipo.text = "Los espacios de armadura y escudo se activarán cuando incorporemos sus objetos y estadísticas."
+		nota_equipo.text = "Los espacios de casco, pechera, pantalones, botas y escudo están preparados. Todavía falta crear sus objetos y estadísticas."
 		nota_equipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nota_equipo.add_theme_font_size_override("font_size", 10)
 		nota_equipo.add_theme_color_override("font_color", Color("#9da69f"))
@@ -11636,37 +11636,91 @@ func abrir_menu(nombre: String):
 		detalle_objeto.add_theme_color_override("font_color", Color("#d2d6ca"))
 		lista.add_child(detalle_objeto)
 
-		var grilla = GridContainer.new()
-		grilla.columns = 4
-		grilla.add_theme_constant_override("h_separation", 7)
-		grilla.add_theme_constant_override("v_separation", 7)
-		lista.add_child(grilla)
-		var hay_objetos = false
-		for material in inventario:
-			var cantidad = int(inventario[material])
-			if cantidad <= 0:
-				continue
-			hay_objetos = true
-			var tarjeta_objeto = Button.new()
-			tarjeta_objeto.custom_minimum_size = Vector2(135, 66)
-			tarjeta_objeto.text = "%s\n%s\n× %d" % [_icono_inventario_v139(str(material)), ("Carne cruda" if material == "Carne" else str(material)), cantidad]
-			tarjeta_objeto.add_theme_font_size_override("font_size", 11)
-			var estilo_objeto = StyleBoxFlat.new()
-			estilo_objeto.bg_color = Color("#26363e")
-			estilo_objeto.border_color = Color("#6e816d")
-			estilo_objeto.set_border_width_all(1)
-			estilo_objeto.set_corner_radius_all(6)
-			tarjeta_objeto.add_theme_stylebox_override("normal", estilo_objeto)
-			var estilo_objeto_hover = estilo_objeto.duplicate() as StyleBoxFlat
-			estilo_objeto_hover.bg_color = Color("#344943")
-			estilo_objeto_hover.border_color = Color("#d2ad65")
-			tarjeta_objeto.add_theme_stylebox_override("hover", estilo_objeto_hover)
-			grilla.add_child(tarjeta_objeto)
-			tarjeta_objeto.pressed.connect(mostrar_detalle_inventario_v139.bind(str(material), detalle_objeto))
-		if not hay_objetos:
-			var vacio_mochila = Label.new()
-			vacio_mochila.text = "Tu mochila está vacía. Explorá y recolectá recursos."
-			lista.add_child(vacio_mochila)
+		var grupos_mochila_v200: Array = [
+			["MATERIALES", ["Madera", "Piedra", "Fibra", "Cuerda", "Cuero", "Plumas"]],
+			["MINERALES", ["Hierro", "Oro", "Cobre", "Carbón", "Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana", "Perlas"]],
+			["COMIDA Y BEBIDA", ["Carne", "Carne cocida", "Pescado", "Bayas", "Hongos", "Agua"]],
+			["CONSUMIBLES Y OBJETOS ESPECIALES", ["Poción curativa", "Hierbas medicinales", "Flores lunares", "Resina", "Antorcha"]]
+		]
+		var materiales_ya_mostrados_v200: Dictionary = {}
+		var hay_objetos_v200 = false
+		for grupo_mochila_v200 in grupos_mochila_v200:
+			var grilla_grupo_v200 = GridContainer.new()
+			grilla_grupo_v200.columns = 4
+			grilla_grupo_v200.add_theme_constant_override("h_separation", 7)
+			grilla_grupo_v200.add_theme_constant_override("v_separation", 7)
+			var titulo_grupo_v200 = Label.new()
+			titulo_grupo_v200.text = str(grupo_mochila_v200[0])
+			titulo_grupo_v200.add_theme_font_size_override("font_size", 13)
+			titulo_grupo_v200.add_theme_color_override("font_color", Color("#d8c39a"))
+			lista.add_child(titulo_grupo_v200)
+			var cantidad_grupo_v200 = 0
+			for material in grupo_mochila_v200[1]:
+				materiales_ya_mostrados_v200[str(material)] = true
+				var cantidad = int(inventario.get(material, 0))
+				if cantidad <= 0:
+					continue
+				cantidad_grupo_v200 += 1
+				hay_objetos_v200 = true
+				var tarjeta_objeto_v200 = Button.new()
+				tarjeta_objeto_v200.custom_minimum_size = Vector2(135, 66)
+				tarjeta_objeto_v200.text = "%s\n%s\n× %d" % [_icono_inventario_v139(str(material)), ("Carne cruda" if material == "Carne" else str(material)), cantidad]
+				tarjeta_objeto_v200.add_theme_font_size_override("font_size", 11)
+				var estilo_objeto_v200 = StyleBoxFlat.new()
+				estilo_objeto_v200.bg_color = Color("#26363e")
+				estilo_objeto_v200.border_color = Color("#6e816d")
+				estilo_objeto_v200.set_border_width_all(1)
+				estilo_objeto_v200.set_corner_radius_all(6)
+				tarjeta_objeto_v200.add_theme_stylebox_override("normal", estilo_objeto_v200)
+				var estilo_hover_v200 = estilo_objeto_v200.duplicate() as StyleBoxFlat
+				estilo_hover_v200.bg_color = Color("#344943")
+				estilo_hover_v200.border_color = Color("#d2ad65")
+				tarjeta_objeto_v200.add_theme_stylebox_override("hover", estilo_hover_v200)
+				grilla_grupo_v200.add_child(tarjeta_objeto_v200)
+				tarjeta_objeto_v200.pressed.connect(mostrar_detalle_inventario_v139.bind(str(material), detalle_objeto))
+			if cantidad_grupo_v200 > 0:
+				lista.add_child(grilla_grupo_v200)
+		var extras_v200: Array[String] = []
+		for material in inventario.keys():
+			if int(inventario.get(material, 0)) > 0 and not materiales_ya_mostrados_v200.has(str(material)):
+				extras_v200.append(str(material))
+		if not extras_v200.is_empty():
+			var titulo_extras_v200 = Label.new()
+			titulo_extras_v200.text = "OTROS OBJETOS"
+			titulo_extras_v200.add_theme_font_size_override("font_size", 13)
+			titulo_extras_v200.add_theme_color_override("font_color", Color("#d8c39a"))
+			lista.add_child(titulo_extras_v200)
+			var grilla_extras_v200 = GridContainer.new()
+			grilla_extras_v200.columns = 4
+			grilla_extras_v200.add_theme_constant_override("h_separation", 7)
+			grilla_extras_v200.add_theme_constant_override("v_separation", 7)
+			lista.add_child(grilla_extras_v200)
+			for material in extras_v200:
+				var tarjeta_extra_v200 = Button.new()
+				tarjeta_extra_v200.custom_minimum_size = Vector2(135, 66)
+				tarjeta_extra_v200.text = "%s\n%s\n× %d" % [_icono_inventario_v139(material), material, int(inventario.get(material, 0))]
+				grilla_extras_v200.add_child(tarjeta_extra_v200)
+				tarjeta_extra_v200.pressed.connect(mostrar_detalle_inventario_v139.bind(material, detalle_objeto))
+		if not hay_objetos_v200:
+			var vacio_mochila_v200 = Label.new()
+			vacio_mochila_v200.text = "Tu mochila está vacía. Explorá y recolectá recursos."
+			lista.add_child(vacio_mochila_v200)
+		var titulo_herramientas_v200 = Label.new()
+		titulo_herramientas_v200.text = "ARMAS Y HERRAMIENTAS EQUIPABLES"
+		titulo_herramientas_v200.add_theme_font_size_override("font_size", 14)
+		titulo_herramientas_v200.add_theme_color_override("font_color", Color("#d8c39a"))
+		lista.add_child(titulo_herramientas_v200)
+		var grilla_herramientas_v200 = GridContainer.new()
+		grilla_herramientas_v200.columns = 3
+		grilla_herramientas_v200.add_theme_constant_override("h_separation", 7)
+		grilla_herramientas_v200.add_theme_constant_override("v_separation", 7)
+		lista.add_child(grilla_herramientas_v200)
+		for herramienta_v200 in herramientas:
+			var boton_herramienta_v200 = Button.new()
+			boton_herramienta_v200.text = ("✓ " if str(herramienta_v200) == equipado else "") + str(herramienta_v200)
+			boton_herramienta_v200.custom_minimum_size = Vector2(135, 42)
+			grilla_herramientas_v200.add_child(boton_herramienta_v200)
+			boton_herramienta_v200.pressed.connect(seleccionar.bind(str(herramienta_v200)))
 
 		var titulo_consumibles = Label.new()
 		titulo_consumibles.text = "CONSUMIBLES"
@@ -11708,45 +11762,63 @@ func abrir_menu(nombre: String):
 				lista.add_child(boton_colocar)
 				boton_colocar.pressed.connect(colocar.bind(objeto))
 	elif nombre == "Fabricación" or nombre == "Carpintería" or nombre == "Yunque" or nombre == "Construcción":
-		var explicacion = Label.new()
-		if nombre == "Carpintería":
-			explicacion.text = "MESA DE CARPINTERÍA\nConstruí barcos, herramientas de madera y piezas de refugio."
+		var explicacion_v200 = Label.new()
+		explicacion_v200.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if nombre == "Fabricación":
+			explicacion_v200.text = "ESTACIONES DE TRABAJO\nFabricá una estación. Después acercate a ella para ver sus recetas específicas."
+		elif nombre == "Carpintería":
+			explicacion_v200.text = "MESA DE CARPINTERÍA\nHerramientas de madera, antorchas, espadas sencillas y equipo de supervivencia."
 		elif nombre == "Yunque":
-			explicacion.text = "YUNQUE\nForjá herramientas de piedra, hierro y armas especiales."
-		elif nombre == "Construcción":
-			explicacion.text = "MESA DE CONSTRUCCIÓN\nFabricá escaleras de madera, escaleras de cuerda y puentes resistentes."
+			explicacion_v200.text = "YUNQUE\nHerramientas de piedra y hierro, espadas y objetos arcanos."
 		else:
-			explicacion.text = "Fabricación básica. Las recetas avanzadas requieren una estación adecuada."
-		explicacion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lista.add_child(explicacion)
-		for receta in recetas:
-			if not desbloqueados.has(receta):
-				continue
-			var requerida = estacion_requerida(receta)
-			if nombre == "Carpintería" and requerida != "Carpintería":
-				continue
-			if nombre == "Yunque" and requerida != "Yunque":
-				continue
-			if nombre == "Construcción" and requerida != "Construcción":
-				continue
-			if nombre == "Fabricación" and requerida != "":
-				# Se muestran bloqueadas para que el jugador sepa dónde se fabrican.
-				pass
-			var boton = Button.new()
-			var partes: Array[String] = []
-			for material in recetas[receta]:
-				partes.append(str(recetas[receta][material]) + " " + material)
-			var sufijo = ""
-			if requerida == "Carpintería":
-				sufijo = "  [Mesa de carpintería]"
-			elif requerida == "Yunque":
-				sufijo = "  [Yunque]"
-			elif requerida == "Construcción":
-				sufijo = "  [Mesa de construcción]"
-			boton.text = receta + " - " + ", ".join(partes) + sufijo
-			boton.disabled = not puede_fabricar(receta)
-			lista.add_child(boton)
-			boton.pressed.connect(fabricar.bind(receta))
+			explicacion_v200.text = "MESA DE CONSTRUCCIÓN\nPiezas para levantar y ampliar tu refugio."
+		lista.add_child(explicacion_v200)
+		var grupos_recetas_v200: Array = []
+		if nombre == "Fabricación":
+			grupos_recetas_v200 = [
+				["ESTACIONES", ["Mesa de carpintería", "Yunque", "Mesa de construcción"]],
+				["PUNTO DE RESTAURACIÓN", ["Altar de Vínculo"]]
+			]
+		elif nombre == "Carpintería":
+			grupos_recetas_v200 = [
+				["HERRAMIENTAS", ["Pico madera", "Hacha madera", "Pala", "Antorcha"]],
+				["ESPADAS Y ARMAS A DISTANCIA", ["Espada de madera", "Arco", "Flechas x5"]],
+				["SUPERVIVENCIA Y NAVEGACIÓN", ["Barco", "Chaleco salvavidas", "Aletas", "Poción curativa"]]
+			]
+		elif nombre == "Yunque":
+			grupos_recetas_v200 = [
+				["HERRAMIENTAS DE PIEDRA Y HIERRO", ["Pico piedra", "Pico hierro", "Hacha piedra", "Hacha hierro"]],
+				["ESPADAS", ["Espada de piedra", "Espada de hierro"]],
+				["OBJETOS ARCANOS", ["Báculo arcano", "Amuleto de protección"]]
+			]
+		else:
+			grupos_recetas_v200 = [
+				["PIEZAS DEL REFUGIO", ["Puerta", "Pared", "Suelo", "Fogata"]],
+				["ESCALERAS Y CONEXIONES", ["Cuerda x2", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]]
+			]
+		for grupo_v200 in grupos_recetas_v200:
+			var titulo_grupo_v200 = Label.new()
+			titulo_grupo_v200.text = str(grupo_v200[0])
+			titulo_grupo_v200.add_theme_font_size_override("font_size", 15)
+			titulo_grupo_v200.add_theme_color_override("font_color", Color("#d8c39a"))
+			lista.add_child(titulo_grupo_v200)
+			var recetas_grupo_v200: Array = grupo_v200[1]
+			for receta_v200 in recetas_grupo_v200:
+				var receta = str(receta_v200)
+				if not recetas.has(receta) or not desbloqueados.has(receta):
+					continue
+				var partes_v200: Array[String] = []
+				for material in recetas[receta]:
+					partes_v200.append(str(recetas[receta][material]) + " " + str(material))
+				var nombre_boton_v200 = "Altar de Vínculo — Punto de restauración" if receta == "Altar de Vínculo" else receta
+				var boton_v200 = Button.new()
+				boton_v200.text = nombre_boton_v200 + "\n" + ", ".join(partes_v200)
+				boton_v200.custom_minimum_size = Vector2(0, 48)
+				boton_v200.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				boton_v200.add_theme_font_size_override("font_size", 12)
+				boton_v200.disabled = not puede_fabricar(receta)
+				lista.add_child(boton_v200)
+				boton_v200.pressed.connect(fabricar.bind(receta))
 
 	elif nombre == "Cofre":
 		var descripcion_cofre = Label.new()
