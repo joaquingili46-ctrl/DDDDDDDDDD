@@ -1,7 +1,7 @@
 extends Node3D
 
-# V196: GLB mineros (vetas, portal, soportes, vagoneta, pico y pala) y selector nocturno por ruta/carpeta.
-# V195: refugios Mountain Refuge Hut solo en cabañas dispersas; aldeas mantienen sus casas previas.
+# V197: castillo con cuatro muros laterales GLB; minas cerradas y conectadas, sin guardián en nivel 3.
+# Antorcha, rieles, soportes, vagoneta, rocas y cartel buscan GLB; cabañas/camas no usan respaldos procedurales.
 
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
@@ -570,7 +570,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 196  ·  GLB MINERÍA Y ENEMIGOS"
+			version.text = "VERSIÓN 197  ·  CASTILLO GLB Y MINAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -5948,6 +5948,32 @@ func _poner_herramienta_glb_en_mano_v196(tipo: String) -> bool:
 	return true
 
 
+# V197: antorchas GLB y accesorios del pack de minería.
+func _colocar_antorcha_mina_v197(padre: Node3D, posicion: Vector3, giro: float = 0.0) -> Node3D:
+	var ruta = _buscar_glb_por_alias_v196(["low-poly-medieval-torch", "medieval-torch", "wall-torch", "torch"], "antorchas")
+	var visual: Node3D = null
+	if not ruta.is_empty():
+		visual = _poner_glb_visual_v144(padre, ruta, "Antorcha_GLb_V197", posicion, Vector3(0.34, 1.35, 0.34), giro)
+	if visual == null:
+		push_warning("V197: no se pudo cargar el GLB de antorcha; comprobá low-poly-medieval-torch.glb en assets/models/antorchas.")
+	else:
+		var luz = OmniLight3D.new()
+		luz.position = posicion + Vector3(0.0, 0.88, 0.0)
+		luz.light_color = Color("#ffad65")
+		luz.light_energy = 0.72
+		luz.omni_range = 8.0
+		padre.add_child(luz)
+	return visual
+
+
+func _colocar_prop_mina_v197(padre: Node3D, alias: Array, nombre: String, posicion: Vector3, tamano: Vector3, giro: float = 0.0) -> Node3D:
+	var ruta = _buscar_glb_por_alias_v196(alias, "minas")
+	if ruta.is_empty():
+		push_warning("V197: falta GLB del pack de minería para " + nombre + " | alias=" + str(alias))
+		return null
+	return _poner_glb_visual_v144(padre, ruta, nombre, posicion, tamano, giro)
+
+
 # V129: escalera abierta de mina, sin puerta ni plataforma de ascensor.
 func crear_escalera_abierta_mina_v129(padre: Node3D, ancho: float = 2.8, cantidad_pasos: int = 9, altura_inicio: float = 0.9, desnivel: float = 0.19, sentido_z: float = -1.0, ascendente: bool = false):
 	var madera = Color("#69472f")
@@ -6013,6 +6039,7 @@ func crear_boca_mina_abierta_v129(entrada: StaticBody3D):
 		)
 
 	if portal_glb_v153 == null:
+		push_warning("V197: no se pudo instanciar Mine Entrance Wooden Portal.glb; revisar que el archivo GLB fuente exista.")
 		var roca_oscura = Color("#474540")
 		var roca_clara = Color("#686259")
 		# Respaldo de rocas naturales si todavía no se instaló el GLB.
@@ -6026,19 +6053,17 @@ func crear_boca_mina_abierta_v129(entrada: StaticBody3D):
 			caja(entrada, Vector3(0.18, 2.75, 0.18), Vector3(lado * 1.48, 1.42, 0.32), Color("#5b3d29"))
 		crear_rama_visual(entrada, Vector3(-1.58, 2.72, 0.32), Vector3(1.58, 2.72, 0.32), 0.12, Color("#815b38"))
 
-	# La escalera, el cartel y la antorcha se conservan tanto con GLB como con respaldo.
+	# V197: entrada de mina con cartel y antorcha GLB del mismo pack/estética.
 	crear_escalera_abierta_mina_v129(entrada, 2.35, 9, 0.78, 0.18, -1.0, false)
-	var antorcha = Node3D.new()
-	antorcha.position = Vector3(2.75, 1.05, 0.05)
-	entrada.add_child(antorcha)
-	caja(antorcha, Vector3(0.12, 0.75, 0.12), Vector3.ZERO, Color("#583c2b"))
-	esfera(antorcha, Vector3(0, 0.48, 0), Vector3(0.26, 0.42, 0.26), Color("#e88a3a"))
-	var luz = OmniLight3D.new()
-	luz.position = Vector3(0, 0.60, 0)
-	luz.light_color = Color("#ffad65")
-	luz.light_energy = 0.75
-	luz.omni_range = 8.0
-	antorcha.add_child(luz)
+	_colocar_antorcha_mina_v197(entrada, Vector3(2.75, 1.05, 0.05), 0.0)
+	_colocar_prop_mina_v197(
+		entrada,
+		["mine-warning-sign", "mine-warning", "warning-sign", "mine-sign"],
+		"Cartel_Advertencia_Mina_GLb_V197",
+		Vector3(-2.9, 0.0, 0.1),
+		Vector3(1.3, 1.8, 0.28),
+		0.0
+	)
 
 
 func crear_cueva(pos: Vector3, nombre: String):
@@ -6079,10 +6104,11 @@ func crear_interior_mina():
 	caja_cueva(sala, Vector3(42, 1.0, 42), Vector3.ZERO, Color("#383b3d"), true)
 	caja_cueva(sala, Vector3(42, 12, 1.0), Vector3(0, 6, -21), Color("#484744"), true)
 	caja_cueva(sala, Vector3(42, 12, 1.0), Vector3(0, 6, 21), Color("#484744"), true)
-	# Aberturas laterales de seis metros para entrar a las galerías ramificadas.
+	# V197: aberturas laterales ajustadas al ancho real de los túneles (7.6 m).
+	# Los extremos de pared se solapan 0.5 m con los laterales del túnel para tapar rendijas.
 	for lado_mina in [-1.0, 1.0]:
 		for lado_z in [-1.0, 1.0]:
-			caja_cueva(sala, Vector3(1.0, 12, 18), Vector3(lado_mina * 21, 6, lado_z * 12), Color("#484744"), true)
+			caja_cueva(sala, Vector3(1.2, 12.6, 17.2), Vector3(lado_mina * 21.0, 6.0, lado_z * 12.4), Color("#484744"), true)
 	crear_galerias_ramificadas_mina(centro, 1)
 	caja_cueva(sala, Vector3(42, 1.0, 42), Vector3(0, 12, 0), Color("#292d31"))
 
@@ -6156,10 +6182,10 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 	caja_cueva(sala, Vector3(38, 1.0, 38), Vector3.ZERO, Color("#303438") if nivel == 2 else Color("#262a30"), true)
 	caja_cueva(sala, Vector3(38, 10, 1.0), Vector3(0, 5, -19), Color("#45413d"), true)
 	caja_cueva(sala, Vector3(38, 10, 1.0), Vector3(0, 5, 19), Color("#45413d"), true)
-	# Las galerías laterales se abren a ambos lados de cada nivel profundo.
+	# V197: huecos laterales del mismo ancho que los túneles y con paredes solapadas.
 	for lado_mina in [-1.0, 1.0]:
 		for lado_z in [-1.0, 1.0]:
-			caja_cueva(sala, Vector3(1.0, 10, 16), Vector3(lado_mina * 19, 5, lado_z * 11), Color("#45413d"), true)
+			caja_cueva(sala, Vector3(1.2, 10.6, 15.2), Vector3(lado_mina * 19.0, 5.0, lado_z * 11.4), Color("#45413d"), true)
 	crear_galerias_ramificadas_mina(centro, nivel)
 	caja_cueva(sala, Vector3(38, 1.0, 38), Vector3(0, 10, 0), Color("#202328"))
 
@@ -6205,7 +6231,7 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 		crear_excavacion(centro + Vector3(14, 0.6, -13), "Cristal lunar", 1)
 		crear_excavacion(centro + Vector3(-14, 0.6, 13), "Oro", 2)
 		crear_escalera_mina(centro + Vector3(14, 0, 13), 2, "SUBIR AL NIVEL 2")
-		crear_guardian_mina(centro + Vector3(0, 0.2, -7))
+		# V197: el tercer nivel queda sin guardián/enemigo de mina, tal como pidió el usuario.
 
 
 func caja_cueva(padre: Node3D, tam: Vector3, pos: Vector3, color: Color, colision: bool = false):
@@ -6278,37 +6304,45 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 
 	for lado in [-1.0, 1.0]:
 		var x_tunel = lado * 32.5
-		# Piso y techo del túnel. El piso queda a la misma altura que la cámara principal.
-		caja_cueva(estructura, Vector3(27, 0.6, 6.0), Vector3(x_tunel, 0.20, 0), piedra_suelo, true)
-		caja_cueva(estructura, Vector3(27, 0.65, 6.8), Vector3(x_tunel, 8.1, 0), piedra_pared)
-		# Paredes longitudinales con una entrada abierta hacia la cámara lateral.
-		caja_cueva(estructura, Vector3(27, 8.0, 0.8), Vector3(x_tunel, 4.0, -3.4), piedra_pared, true)
-		caja_cueva(estructura, Vector3(27, 8.0, 0.8), Vector3(x_tunel, 4.0, 3.4), piedra_pared, true)
+		# V197: corredor completamente cerrado, con juntas solapadas en suelo, techo y paredes.
+		caja_cueva(estructura, Vector3(29.0, 0.75, 7.6), Vector3(x_tunel, 0.20, 0), piedra_suelo, true)
+		caja_cueva(estructura, Vector3(29.0, 0.80, 7.8), Vector3(x_tunel, 8.15, 0), piedra_pared)
+		caja_cueva(estructura, Vector3(29.0, 8.2, 1.05), Vector3(x_tunel, 4.0, -3.8), piedra_pared, true)
+		caja_cueva(estructura, Vector3(29.0, 8.2, 1.05), Vector3(x_tunel, 4.0, 3.8), piedra_pared, true)
 
-		# Cámara de extracción: una sala secundaria al final de cada ramificación.
+		# Cámara de extracción: piso y techo más anchos, solapados con el corredor.
 		var x_sala = lado * 54.5
-		caja_cueva(estructura, Vector3(23, 0.6, 22), Vector3(x_sala, 0.20, 0), piedra_suelo, true)
-		caja_cueva(estructura, Vector3(23, 8.0, 0.8), Vector3(x_sala, 4.0, -11.0), piedra_pared, true)
-		caja_cueva(estructura, Vector3(23, 8.0, 0.8), Vector3(x_sala, 4.0, 11.0), piedra_pared, true)
-		caja_cueva(estructura, Vector3(0.8, 8.0, 22), Vector3(lado * 66.0, 4.0, 0), piedra_pared, true)
-		caja_cueva(estructura, Vector3(23, 0.65, 22), Vector3(x_sala, 8.1, 0), piedra_pared)
+		caja_cueva(estructura, Vector3(24.0, 0.75, 22.8), Vector3(x_sala, 0.20, 0), piedra_suelo, true)
+		caja_cueva(estructura, Vector3(24.0, 0.80, 23.0), Vector3(x_sala, 8.15, 0), piedra_pared)
+		caja_cueva(estructura, Vector3(24.0, 8.2, 1.05), Vector3(x_sala, 4.0, -11.4), piedra_pared, true)
+		caja_cueva(estructura, Vector3(24.0, 8.2, 1.05), Vector3(x_sala, 4.0, 11.4), piedra_pared, true)
+		caja_cueva(estructura, Vector3(1.05, 8.2, 22.8), Vector3(lado * 66.0, 4.0, 0), piedra_pared, true)
 
 		# V196: si el pack trae un marco de soporte GLB, se usa en lugar de los postes básicos.
 		var ruta_soporte_mina_v196 = _buscar_glb_por_alias_v196(
-			["mine-support-frame", "wooden-mine-support", "timber-mine-support", "mine-frame", "support-frame"],
+			["timber-support-frame", "timber-mine-support", "wooden-mine-support", "mine-support-frame", "mine-frame", "support-frame"],
 			"minas"
 		)
 		for avance in [23.0, 31.0, 39.0]:
-			var soporte_glb_v196: Node3D = null
+			var soporte_glb_v197: Node3D = null
 			if not ruta_soporte_mina_v196.is_empty():
-				soporte_glb_v196 = _poner_glb_visual_v144(
-					estructura, ruta_soporte_mina_v196, "Soporte_Mina_GLb_V196",
+				soporte_glb_v197 = _poner_glb_visual_v144(
+					estructura, ruta_soporte_mina_v196, "Soporte_Mina_GLb_V197",
 					Vector3(lado * avance, 0.0, 0.0), Vector3(6.0, 7.3, 6.1), 0.0
 				)
-			if soporte_glb_v196 == null:
-				caja(estructura, Vector3(0.34, 7.1, 0.34), Vector3(lado * avance, 3.65, -2.82), madera_soporte)
-				caja(estructura, Vector3(0.34, 7.1, 0.34), Vector3(lado * avance, 3.65, 2.82), madera_soporte)
-				caja(estructura, Vector3(0.42, 0.38, 6.2), Vector3(lado * avance, 7.25, 0), Color("#79573a"))
+			if soporte_glb_v197 == null:
+				push_warning("V197: no se pudo cargar Timber Support Frame.glb; no se agrega marco procedural.")
+		# Rieles rectos GLB, 6 módulos por galería, alineados con el eje X del túnel.
+		var ruta_riel_v197 = _buscar_glb_por_alias_v196(["straight-mine-rail", "mine-rail-straight", "straight-rail"], "minas")
+		if not ruta_riel_v197.is_empty():
+			for indice_riel_v197 in range(6):
+				var x_riel_v197 = lado * (21.0 + float(indice_riel_v197) * 4.8)
+				_poner_glb_visual_v144(
+					estructura, ruta_riel_v197, "Riel_Mina_GLb_V197",
+					Vector3(x_riel_v197, 0.24, 0.0), Vector3(4.8, 0.24, 1.6), 0.0
+				)
+		else:
+			push_warning("V197: falta Straight Mine Rail.glb; las galerías quedan sin vías GLB.")
 
 		# Estalactitas y estalagmitas para evitar que las salas parezcan cajas vacías.
 		for punto_roca in [Vector2(-7.0, -7.0), Vector2(6.0, -6.0), Vector2(-6.0, 7.0), Vector2(7.0, 6.0)]:
@@ -6335,13 +6369,25 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 				Vector3(x_sala, 0.0, 7.6), Vector3(1.9, 1.55, 1.65), 0.0
 			)
 		if carro_glb_v196 == null:
-			var carro = Node3D.new()
-			estructura.add_child(carro)
-			carro.position = Vector3(x_sala, 0.0, 7.6)
-			caja(carro, Vector3(1.55, 0.62, 1.1), Vector3(0, 0.68, 0), Color("#765338"))
-			caja(carro, Vector3(1.75, 0.12, 1.3), Vector3(0, 1.02, 0), Color("#8c6746"))
-			for rueda_x in [-0.68, 0.68]:
-				var rueda = esfera(carro, Vector3(rueda_x, 0.30, 0.0), Vector3(0.28, 0.28, 0.28), Color("#34383b"))
+			push_warning("V197: no se pudo cargar Minecart.glb; no se agrega vagoneta procedural.")
+		# Boulder GLB del pack: rocas grandes colocadas al borde de cada cámara.
+		var ruta_roca_mina_v197 = _buscar_glb_por_alias_v196(["large-cave-boulder", "large-boulder", "cave-boulder"], "minas")
+		if not ruta_roca_mina_v197.is_empty():
+			for punto_roca_v197 in [Vector3(-9.2, 0.0, -7.8), Vector3(8.8, 0.0, -7.0), Vector3(-8.5, 0.0, 7.7), Vector3(8.2, 0.0, 7.9)]:
+				_poner_glb_visual_v144(
+					estructura, ruta_roca_mina_v197, "Roca_Cueva_GLb_V197",
+					Vector3(x_sala + punto_roca_v197.x, punto_roca_v197.y, punto_roca_v197.z),
+					Vector3(2.8, 2.5, 2.8), 0.0
+				)
+		else:
+			push_warning("V197: no se encontró Large Cave Boulder.glb.")
+		# Farol de mano del pack, colocado junto al carro como decoración de cámara.
+		_colocar_prop_mina_v197(
+			estructura, ["hand-lantern", "mining-lantern", "lantern"],
+			"Farol_Mina_GLb_V197", Vector3(x_sala - 4.0, 1.0, 7.8),
+			Vector3(0.55, 0.95, 0.55), 0.0
+		)
+		_colocar_antorcha_mina_v197(estructura, Vector3(x_sala + 9.2, 2.2, -9.5), 0.0)
 
 		# Los minerales se vuelven más raros en las cámaras profundas.
 		if nivel == 1:
@@ -6539,6 +6585,7 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 		visual_mena_v153 = _poner_glb_visual_v144(nodo, ruta_mena_v153, "Mena_GLb_V153", Vector3(0, 0, 0), Vector3(2.3, 2.0, 2.1), 0.0)
 
 	if visual_mena_v153 == null:
+		push_error("ECLIPSE V197: no se pudo instanciar la veta GLB de " + recurso + ". Verificá el GLB original dentro de assets/models/minerales.")
 		esfera(nodo, Vector3(0, 0.5, 0), Vector3(1.5, 1.0, 1.25), Color("#55585a"))
 		esfera(nodo, Vector3(-0.38, 0.9, -0.12), Vector3(0.45, 0.75, 0.42), color)
 		esfera(nodo, Vector3(0.32, 0.88, 0.18), Vector3(0.4, 0.6, 0.4), color.lightened(0.15))
@@ -6642,9 +6689,8 @@ func crear_cabana(pos: Vector3, giro: float, indice: int) -> void:
 			return
 		push_warning("ECLIPSE V195: se encontró Mountain Refuge Hut pero falló la instancia; se usa el respaldo.")
 	else:
-		push_warning("ECLIPSE V195: no se encontró Mountain Refuge Hut en assets/models; se usa el respaldo procedural.")
-
-	_crear_cabana_procedural_respaldo_v195(pos, giro, indice)
+		push_error("ECLIPSE V197: no se mostró cabaña procedural. Falta importar el GLB Mountain Refuge Hut original.")
+	return
 
 
 func _crear_cabana_procedural_respaldo_v195(pos: Vector3, giro: float, indice: int):
@@ -7704,15 +7750,27 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		arquitectura.queue_free()
 		return false
 
-	# V184: dos murallas laterales continuas, alineadas con el portón y el muro trasero.
-	_crear_muralla_lateral_castillo_v186(arquitectura, -1.0)
-	_crear_muralla_lateral_castillo_v186(arquitectura, 1.0)
-
-	# V194: el Gatehouse GLB ya incorpora sus dos torres delanteras.
-	# No añadir cilindros duplicados: deformaban la fachada y sobresalían del portón.
-
-	# V194: se eliminan los dos paños procedurales duplicados junto al arco.
-	# El Gatehouse GLB conserva sus jambas y pilares originales.
+	# V197: laterales construidos con el MISMO GLB de muralla modular; sin bloques visuales de Godot.
+	# El módulo tiene 10 m y su eje largo local es X; se gira 90 grados para seguir el patio en Z.
+	for lado_lateral_v197 in [-1.0, 1.0]:
+		for z_lateral_v197 in [4.5, -5.5]:
+			var segmento_lateral_v197 = _poner_modelo_castillo_real_v141(
+				arquitectura, archivo_muralla,
+				"Muro_Lateral_GLB_V197_%s_%s" % ["I" if lado_lateral_v197 < 0.0 else "D", str(z_lateral_v197)],
+				Vector3(lado_lateral_v197 * 10.9, 0.0, z_lateral_v197),
+				PI * 0.5
+			)
+			if segmento_lateral_v197 == null:
+				arquitectura.queue_free()
+				push_error("V197: no se pudo colocar un segmento GLB de muralla lateral.")
+				return false
+			_crear_colision_caja_castillo_v141(
+				arquitectura,
+				"Colision_Muro_Lateral_V197",
+				Vector3(1.20, 8.5, 10.2),
+				Vector3(lado_lateral_v197 * 10.9, 4.25, z_lateral_v197)
+			)
+	print("ECLIPSE V197: castillo modular GLB completo | cuatro tramos laterales GLB + muro trasero + Gatehouse.")
 
 	# V149: prolongar el camino de adoquines hasta el exterior de la entrada.
 	for z_camino_v149 in [12.0, 16.0, 20.0]:
@@ -10681,12 +10739,9 @@ func _crear_interior_casa_refugio_v190(padre: Node3D, indice: int, es_cabana: bo
 		visual_cama = _poner_glb_visual_v144(cama, ruta_cama, "Modelo_Cama_GLb_V190", Vector3.ZERO, Vector3(1.55, 0.90, 2.0), 0.0)
 	if visual_cama == null:
 		if not ruta_cama.is_empty():
-			push_warning("ECLIPSE V193: se encontró la cama GLB pero no se pudo instanciar: " + ruta_cama)
+			push_error("ECLIPSE V197: se encontró el GLB de cama pero Godot no pudo instanciarlo: " + ruta_cama)
 		else:
-			push_warning("ECLIPSE V193: no se cargó cama GLB; se usa respaldo visual hasta instalar un modelo reconocido.")
-		caja(cama, Vector3(1.42, 0.28, 1.95), Vector3(0, 0.24, 0), Color("#654b39"))
-		caja(cama, Vector3(1.34, 0.18, 1.82), Vector3(0, 0.47, 0), Color("#b8b2a0"))
-		caja(cama, Vector3(1.25, 0.14, 0.43), Vector3(0, 0.64, -0.66), Color("#e0d5bd"))
+			push_error("ECLIPSE V197: no se encontró el GLB de cama. No se crea una cama procedural de reemplazo.")
 	var colision_cama = CollisionShape3D.new()
 	var forma_cama = BoxShape3D.new()
 	forma_cama.size = Vector3(1.48, 0.72, 2.02)
