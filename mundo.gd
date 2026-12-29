@@ -389,6 +389,21 @@ func _ready():
 		_borrar_nueva_partida_pendiente_v139()
 		iniciar_juego()
 
+	# V162: durante el armado de la Isla de Cristal, iniciar siempre allí,
+	# incluso si se continúa una partida guardada. Es un spawn temporal de pruebas.
+	_aplicar_spawn_temporal_isla_hielo_v162()
+
+
+func _aplicar_spawn_temporal_isla_hielo_v162() -> void:
+	if jugador == null or not is_instance_valid(jugador):
+		return
+	jugador.global_position = Vector3(-900, 2, 910)
+	jugador.velocity = Vector3.ZERO
+	jugador.rotation = Vector3.ZERO
+	if camara != null and is_instance_valid(camara):
+		camara.rotation = Vector3.ZERO
+	mostrar_aviso("SPAWN DE PRUEBA: Isla de Cristal")
+
 
 func crear_menu_principal():
 	capa_menu_principal = CanvasLayer.new()
