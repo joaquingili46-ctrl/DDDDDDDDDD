@@ -4659,11 +4659,16 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 	if direccion_movimiento.length_squared() > 0.001:
 		direccion_movimiento = direccion_movimiento.normalized()
 		mago.global_position += direccion_movimiento * velocidad * delta
-		# V165: el GLB del Mago de Hielo tiene el frente orientado hacia +Z;
-		# giramos 180 grados para que mire al jugador y no parezca correr de espaldas.
-		mago.rotation.y = lerp_angle(mago.rotation.y, atan2(-direccion_hacia.x, -direccion_hacia.z) + PI, clampf(delta * 5.0, 0.0, 1.0))
+		# V166: el cuerpo físico no controla la orientación del GLB.
+		# Dejamos el contenedor sin giro y orientamos el pivote visual directamente.
+		mago.rotation.y = 0.0
 
 	var modelo = mago.get_meta("modelo_visual_mago_hielo_v163", null) as Node3D
+	if modelo != null and is_instance_valid(modelo):
+		# El Human Mage importado mira en el eje opuesto al frente -Z de Godot.
+		# Aplicamos la corrección al pivote del GLB, no al StaticBody3D.
+		var yaw_visual_objetivo = atan2(-direccion_hacia.x, -direccion_hacia.z) + PI
+		modelo.global_rotation.y = lerp_angle(modelo.global_rotation.y, yaw_visual_objetivo, clampf(delta * 7.0, 0.0, 1.0))
 	var estado_movimiento = direccion_movimiento.length_squared() > 0.001
 	var estado_anterior = bool(mago.get_meta("estado_movimiento_mago_hielo_v163", false))
 	if estado_movimiento != estado_anterior:
