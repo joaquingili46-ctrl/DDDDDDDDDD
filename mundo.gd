@@ -432,7 +432,23 @@ func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
 	# V185: punto de prueba sobre la isla costera nueva, lejos de las escaleras y del volcán.
 	return Vector3(900.0, 2.8, -930.0)
 
+func _configurar_agacharse_v209() -> void:
+	var accion = "agacharse_v209"
+	if not InputMap.has_action(accion):
+		InputMap.add_action(accion)
+	var evento_ctrl_logico = InputEventKey.new()
+	evento_ctrl_logico.keycode = KEY_CTRL
+	if not InputMap.action_has_event(accion, evento_ctrl_logico):
+		InputMap.action_add_event(accion, evento_ctrl_logico)
+	var evento_ctrl_fisico = InputEventKey.new()
+	evento_ctrl_fisico.physical_keycode = KEY_CTRL
+	if not InputMap.action_has_event(accion, evento_ctrl_fisico):
+		InputMap.action_add_event(accion, evento_ctrl_fisico)
+	print("ECLIPSE V209: acción agacharse configurada con Ctrl izquierdo.")
+
+
 func _ready():
+	_configurar_agacharse_v209()
 	cargar_opciones()
 	for receta_armadura_v203 in datos_armadura_v203.keys():
 		desbloqueados[str(receta_armadura_v203)] = true
@@ -937,7 +953,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 208,
+		"version_guardado": 209,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -8088,7 +8104,12 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 func _actualizar_agachado_v206() -> void:
 	if forma_jugador_v206 == null or colision_jugador_v206 == null or camara == null:
 		return
-	var pedido_agacharse = tecla_ctrl_agacharse_v207 and not nadando and not barco_montado and not dragon_montado
+	var pedido_agacharse = (
+		Input.is_action_pressed("agacharse_v209")
+		or Input.is_key_pressed(KEY_CTRL)
+		or Input.is_physical_key_pressed(KEY_CTRL)
+		or tecla_ctrl_agacharse_v207
+	) and not nadando and not barco_montado and not dragon_montado
 	if pedido_agacharse == jugador_agachado_v206:
 		return
 
@@ -8290,10 +8311,11 @@ func _crear_puertas_dobles_castle_keep_v207(padre: Node3D, indice: int) -> void:
 	print("ECLIPSE V207: portones dobles interiores instalados: ", puerta_izquierda != null and puerta_derecha != null)
 
 
-func _ocultar_reja_integrada_castle_keep_v206(raiz: Node) -> void:
+func _retirar_portones_del_glb_castle_keep_v209(raiz: Node) -> void:
+	# La entrada queda libre por ahora: no añadimos hojas de puerta desalineadas.
 	for hijo in raiz.get_children():
 		var nombre = hijo.name.to_lower().replace("-", "_").replace(" ", "_")
-		var es_reja = (
+		var es_hoja_o_rastrillo = (
 			"portcullis" in nombre
 			or "rastrillo" in nombre
 			or "gate_leaf" in nombre
@@ -8303,10 +8325,11 @@ func _ocultar_reja_integrada_castle_keep_v206(raiz: Node) -> void:
 			or "oak_door" in nombre
 			or "gate_door" in nombre
 		)
-		if es_reja and hijo is Node3D:
-			(hijo as Node3D).visible = false
-			print("ECLIPSE V206: reja estática del GLB oculta: ", hijo.name)
-		_ocultar_reja_integrada_castle_keep_v206(hijo)
+		if es_hoja_o_rastrillo and hijo is Node3D:
+			print("ECLIPSE V209: se retira puerta/rastrillo del modelo para liberar el arco: ", hijo.name)
+			hijo.free()
+		else:
+			_retirar_portones_del_glb_castle_keep_v209(hijo)
 
 
 func _actualizar_bloqueo_reja_castle_keep_v206(shape_id: int, bloqueada: bool) -> void:
@@ -8400,14 +8423,15 @@ func _montar_castle_with_keep_v205(castillo: Node3D, indice: int) -> bool:
 	# También se escala el desplazamiento usado para centrarlo y apoyarlo en el suelo.
 	modelo.scale = Vector3.ONE * 0.60
 	modelo.position *= 0.60
-	_ocultar_reja_integrada_castle_keep_v206(modelo)
-	_crear_colisiones_perimetro_castle_keep_v206(arquitectura)
-	_crear_reja_interactiva_castle_keep_v206(arquitectura)
-	_crear_puertas_dobles_castle_keep_v207(arquitectura, indice)
+	_retirar_portones_del_glb_castle_keep_v209(modelo)
+	# V209: colisión trimesh de las mallas reales. Las murallas y torres son sólidas;
+	# el hueco del arco se conserva porque no se agrega una caja que lo tape.
+	_crear_colisiones_malla_castillo_v141(modelo)
+	print("ECLIPSE V209: colisiones reales de malla generadas. No se agregan portones separados.")
 
 	# Trono al costado del torreón, en el patio interior y orientado hacia la entrada.
 	var posicion_jefe_local = Vector3(-8.5, 0.0, 0.0)
-	var giro_jefe_local = -PI * 0.5
+	var giro_jefe_local = PI * 0.5
 	var ruta_trono = buscar_modelo_castillo_v128("res://assets/models/trono/oak-throne.glb")
 	var trono: Node3D = null
 	if not ruta_trono.is_empty() and ResourceLoader.exists(ruta_trono):
@@ -10885,8 +10909,6 @@ func interactuar():
 	elif obj.has_meta("dragon"):
 		domesticar_o_montar_dragon(obj)
 
-	elif obj.has_meta("castle_keep_gate_v206"):
-		_interactuar_reja_castle_keep_v206(obj)
 	elif obj.has_meta("puerta_porton_v141"):
 		var porton_abierto = bool(obj.get_meta("abierta", false))
 		obj.set_meta("abierta", not porton_abierto)
@@ -13849,9 +13871,15 @@ func procesar_animacion_reaparicion(delta: float):
 
 func _input(event):
 	if event is InputEventKey:
-		var es_control_v207 = event.keycode == KEY_CTRL or event.physical_keycode == KEY_CTRL
+		var es_control_v207 = (
+			event.keycode == KEY_CTRL
+			or event.physical_keycode == KEY_CTRL
+			or event.key_label == KEY_CTRL
+		)
 		if es_control_v207:
 			tecla_ctrl_agacharse_v207 = event.pressed and juego_iniciado and not juego_pausado
+			if event.pressed and not event.echo:
+				print("ECLIPSE V209: evento Ctrl detectado | físico=", event.physical_keycode, " | lógico=", event.keycode)
 	if not juego_iniciado or juego_pausado:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 			if juego_pausado:
