@@ -1,6 +1,6 @@
 extends Node3D
 
-# V171: modo temporal de prueba: iniciar y reaparecer en la Isla Volcánica junto al Mago de Fuego.
+# V172: modo temporal de prueba y carga automática de los GLB de la Isla Volcánica.
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
@@ -4629,8 +4629,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 
 	# V170: Fire Mage GLB de Vinish.dev. Comparte el rig de 17 huesos y clips Idle/Walk/Run.
 	if es_mago_fuego_v170:
-		var ruta_mago_fuego_v170 = "res://assets/models/magos/mago_fuego.glb"
-		if ResourceLoader.exists(ruta_mago_fuego_v170):
+		var ruta_mago_fuego_v170 = _resolver_modelo_mago_fuego_v172()
+		if not ruta_mago_fuego_v170.is_empty() and ResourceLoader.exists(ruta_mago_fuego_v170):
 			modelo_glb_mago = _poner_glb_visual_v144(
 				mago,
 				ruta_mago_fuego_v170,
@@ -5151,7 +5151,7 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	forma_acantilado.radial_segments = 48
 	acantilado.mesh = forma_acantilado
 	var material_acantilado = StandardMaterial3D.new()
-	material_acantilado.albedo_color = Color("#746b5d")
+	material_acantilado.albedo_color = Color("#30282a") if indice == 5 else Color("#746b5d")
 	material_acantilado.roughness = 1.0
 	acantilado.material_override = material_acantilado
 	acantilado.position = pos + Vector3(0, -4.5, 0)
@@ -5165,7 +5165,7 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	forma_playa.radial_segments = 64
 	playa.mesh = forma_playa
 	var material_playa = StandardMaterial3D.new()
-	material_playa.albedo_color = Color("#b6a477")
+	material_playa.albedo_color = Color("#493632") if indice == 5 else Color("#b6a477")
 	material_playa.roughness = 1.0
 	playa.material_override = material_playa
 	playa.position = pos + Vector3(0, 0.04, 0)
@@ -5191,7 +5191,7 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	forma_superficie.radial_segments = 64
 	superficie.mesh = forma_superficie
 	var material_superficie = StandardMaterial3D.new()
-	material_superficie.albedo_color = color
+	material_superficie.albedo_color = Color("#603d36") if indice == 5 else color
 	material_superficie.roughness = 1.0
 	superficie.material_override = material_superficie
 	superficie.position.y = 0.14
@@ -5211,6 +5211,11 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	# V161: Isla de Cristal con modelos propios del pack Winter Wonderland.
 	if indice == 6:
 		crear_decoracion_isla_hielo_v161(pos)
+		return
+
+	# V172: la Isla Volcánica usa los modelos GLB descargados, sin la vegetación genérica.
+	if indice == 5:
+		crear_decoracion_isla_fuego_v172(pos)
 		return
 
 	var rng = RandomNumberGenerator.new()
@@ -13019,3 +13024,152 @@ func crear_decoracion_isla_hielo_v161(pos: Vector3) -> void:
 		var punto = pos + Vector3(cos(angulo) * 39.0, 0.22, sin(angulo) * 39.0)
 		_poner_glb_visual_v144(self, base + "ice-crystal-set.glb", "Cristales_Hielo_V161_%02d" % i, punto, Vector3(4, 3, 4), rng.randf_range(0, TAU))
 	_poner_glb_visual_v144(self, base + "low-poly-ice-throne.glb", "Trono_Hielo_V161", pos + Vector3(-24, 0.22, -7), Vector3(3, 3, 3))
+
+
+# V172: búsqueda recursiva de modelos GLB para packs con subcarpetas.
+func _listar_glb_recursivos_v172(carpeta: String, salida: Array[String]) -> void:
+	var directorio = DirAccess.open(carpeta)
+	if directorio == null:
+		return
+	directorio.list_dir_begin()
+	var entrada = directorio.get_next()
+	while entrada != "":
+		if directorio.current_is_dir():
+			if not entrada.begins_with("."):
+				_listar_glb_recursivos_v172(carpeta.path_join(entrada), salida)
+		elif entrada.get_extension().to_lower() == "glb":
+			var ruta = carpeta.path_join(entrada)
+			if not salida.has(ruta):
+				salida.append(ruta)
+		entrada = directorio.get_next()
+	directorio.list_dir_end()
+
+
+func _resolver_modelo_mago_fuego_v172() -> String:
+	var candidatos = [
+		"res://assets/models/magos/mago_fuego.glb",
+		"res://assets/models/magos/mago-fuego.glb",
+		"res://assets/models/magos/fire-mage.glb",
+		"res://assets/models/magos/fire_mage.glb",
+		"res://assets/models/magos/Fire Mage.glb"
+	]
+	for ruta in candidatos:
+		if ResourceLoader.exists(ruta):
+			return ruta
+	var encontrados: Array[String] = []
+	_listar_glb_recursivos_v172("res://assets/models/magos", encontrados)
+	for ruta in encontrados:
+		var nombre = ruta.get_file().to_lower()
+		if "fuego" in nombre or "fire" in nombre:
+			return ruta
+	push_warning("V172: no se encontró el GLB del Mago de Fuego dentro de res://assets/models/magos/. Revisá el nombre y la ubicación del archivo.")
+	return ""
+
+
+func _buscar_modelo_isla_fuego_v172(archivos: Array[String], palabras: Array[String]) -> String:
+	for palabra in palabras:
+		for ruta in archivos:
+			if palabra in ruta.get_file().to_lower():
+				return ruta
+	return ""
+
+
+func _colocar_modelo_isla_fuego_v172(ruta: String, nombre: String, pos: Vector3, tamano: Vector3, giro: float = 0.0) -> bool:
+	if ruta.is_empty() or not ResourceLoader.exists(ruta):
+		return false
+	var visual = _poner_glb_visual_v144(self, ruta, nombre, pos, tamano, giro)
+	return visual != null
+
+
+# V172: incorpora todos los GLB de los dos packs de la Isla de Fuego.
+# Busca tanto la carpeta ordenada en assets/models como la ubicación alternativa en mods.
+func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
+	var archivos: Array[String] = []
+	var raices = [
+		"res://assets/models/isla_fuego",
+		"res://mods/Isla de Fuego",
+		"res://mods/Isla_de_Fuego",
+		"res://mods/isla_fuego",
+		"res://mods/isla-de-fuego"
+	]
+	for raiz in raices:
+		_listar_glb_recursivos_v172(raiz, archivos)
+	archivos.sort()
+
+	if archivos.is_empty():
+		push_warning("V172: no se encontraron GLB de Isla de Fuego. Revisá que ambos packs estén dentro de assets/models/isla_fuego/ o mods/Isla de Fuego/.")
+		print("ECLIPSE V172: 0 GLB de fuego encontrados. Raíces revisadas: ", raices)
+		return
+
+	var usados: Array[String] = []
+	var cargados = 0
+	var ruta_volcan = _buscar_modelo_isla_fuego_v172(archivos, ["volcano", "volcan", "magma", "lava-mountain"])
+	if not ruta_volcan.is_empty():
+		if _colocar_modelo_isla_fuego_v172(ruta_volcan, "Volcan_Principal_V172", pos + Vector3(0, 0.22, -21), Vector3(34, 29, 34), 0.18):
+			usados.append(ruta_volcan)
+			cargados += 1
+
+	var ruta_templo = _buscar_modelo_isla_fuego_v172(archivos, ["fire-temple", "flame-temple", "temple", "fortress", "keep", "tower"])
+	if not ruta_templo.is_empty() and not usados.has(ruta_templo):
+		if _colocar_modelo_isla_fuego_v172(ruta_templo, "Templo_Fuego_V172", pos + Vector3(-29, 0.22, -12), Vector3(19, 22, 19), -0.35):
+			usados.append(ruta_templo)
+			cargados += 1
+
+	var ruta_forja = _buscar_modelo_isla_fuego_v172(archivos, ["forge", "foundry", "blacksmith"])
+	if not ruta_forja.is_empty() and not usados.has(ruta_forja):
+		if _colocar_modelo_isla_fuego_v172(ruta_forja, "Forja_Volcanica_V172", pos + Vector3(29, 0.22, -7), Vector3(17, 15, 17), 0.55):
+			usados.append(ruta_forja)
+			cargados += 1
+
+	var ruta_arena = _buscar_modelo_isla_fuego_v172(archivos, ["fire-arena", "arena", "colosseum"])
+	if not ruta_arena.is_empty() and not usados.has(ruta_arena):
+		if _colocar_modelo_isla_fuego_v172(ruta_arena, "Arena_Fuego_V172", pos + Vector3(0, 0.22, 28), Vector3(21, 11, 21), 0.0):
+			usados.append(ruta_arena)
+			cargados += 1
+
+	# Si los nombres del pack son genéricos, al menos uno se usa como punto visual dominante.
+	if cargados == 0 and not archivos.is_empty():
+		var ruta_centro = archivos[0]
+		if _colocar_modelo_isla_fuego_v172(ruta_centro, "Estructura_Central_Fuego_V172", pos + Vector3(0, 0.22, -18), Vector3(27, 22, 27), 0.0):
+			usados.append(ruta_centro)
+			cargados += 1
+
+	var restantes: Array[String] = []
+	for ruta in archivos:
+		if not usados.has(ruta):
+			restantes.append(ruta)
+
+	# Reparte el resto de rocas, islas flotantes, pinchos, cristales y piezas de lava
+	# alrededor del volcán, manteniendo despejada la zona de aparición al sur.
+	var total_restantes = maxi(1, restantes.size())
+	for i in range(restantes.size()):
+		var ruta = restantes[i]
+		var nombre = ruta.get_file().get_basename().to_lower()
+		var angulo = TAU * float(i) / float(total_restantes) + 0.23
+		if sin(angulo) > 0.56:
+			angulo = wrapf(angulo + PI, 0.0, TAU)
+		var radio = 34.0 + float(i % 4) * 7.0
+		var altura = 0.22
+		var tamano = Vector3(6.0, 7.0, 6.0)
+
+		if "island" in nombre or "islet" in nombre or "floating" in nombre or "sky" in nombre:
+			radio = 49.0 + float(i % 3) * 5.0
+			altura = 3.5 if ("floating" in nombre or "sky" in nombre) else 0.22
+			tamano = Vector3(15.0, 8.0, 15.0)
+		elif "lava" in nombre or "pool" in nombre or "river" in nombre:
+			tamano = Vector3(12.0, 2.0, 10.0)
+		elif "spike" in nombre or "pillar" in nombre or "crystal" in nombre:
+			tamano = Vector3(5.5, 10.0, 5.5)
+		elif "rock" in nombre or "obsidian" in nombre or "boulder" in nombre:
+			tamano = Vector3(7.0, 6.0, 7.0)
+		elif "volcano" in nombre or "volcan" in nombre or "magma" in nombre:
+			tamano = Vector3(17.0, 15.0, 17.0)
+
+		var punto = pos + Vector3(cos(angulo) * radio, altura, sin(angulo) * radio)
+		if _colocar_modelo_isla_fuego_v172(ruta, "Decoracion_Fuego_V172_%02d" % i, punto, tamano, angulo + 0.4):
+			cargados += 1
+
+	# Dos charcas de lava complementan las piezas GLB y hacen legible el bioma volcánico.
+	crear_zona_lava(pos + Vector3(-24, 0.06, 17), Vector2(10, 7))
+	crear_zona_lava(pos + Vector3(23, 0.06, 20), Vector2(12, 8))
+	print("ECLIPSE V172: modelos GLB de Isla de Fuego cargados: ", cargados, " / ", archivos.size(), " | Archivos: ", archivos)
