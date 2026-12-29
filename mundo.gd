@@ -1,7 +1,7 @@
 extends Node3D
 
-# V197: castillo con cuatro muros laterales GLB; minas cerradas y conectadas, sin guardián en nivel 3.
-# Antorcha, rieles, soportes, vagoneta, rocas y cartel buscan GLB; cabañas/camas no usan respaldos procedurales.
+# V198: laterales del castillo medidos/orientados desde el GLB; minas cerradas y sólidas, sin enemigos.
+# Pico y pala comparten un solo GLB por herramienta; cabaña dispersa ampliada; guardado restaura posición/rotación.
 
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
@@ -416,13 +416,14 @@ func _ready():
 		iniciar_juego()
 		mostrar_aviso("MODO DE PRUEBA: apareciste en la Isla de Fuego.")
 	elif not datos_carga_pendiente_v139.is_empty():
-		var posicion_guardada_v194 = _vector3_guardado_v139(datos_carga_pendiente_v139.get("posicion_jugador", []), Vector3(0, 2, 0))
+		var posicion_guardada_v198 = _vector3_guardado_v139(datos_carga_pendiente_v139.get("posicion_jugador", []), Vector3(0, 2, 0))
+		var rotacion_guardada_v198 = _vector3_guardado_v139(datos_carga_pendiente_v139.get("rotacion_jugador", []), Vector3.ZERO)
 		_aplicar_guardado_v139(datos_carga_pendiente_v139)
 		_borrar_carga_pendiente_v139()
 		iniciar_juego()
-		call_deferred("_reaplicar_posicion_cargada_v194", posicion_guardada_v194)
-		print("ECLIPSE V194: carga del slot %d; posición guardada=%s" % [slot_carga_pendiente_v139, str(posicion_guardada_v194)])
-		mostrar_aviso("Partida cargada. ¡Continuaste desde tu última ubicación.")
+		call_deferred("_restaurar_transform_jugador_cargado_v198", posicion_guardada_v198, rotacion_guardada_v198)
+		print("ECLIPSE V198: slot=%d | posición guardada=%s" % [slot_carga_pendiente_v139, str(posicion_guardada_v198)])
+		mostrar_aviso("Partida cargada. Restaurando tu ubicación guardada.")
 	elif nueva_partida_pendiente_v139:
 		_borrar_nueva_partida_pendiente_v139()
 		iniciar_juego()
@@ -570,7 +571,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 197  ·  CASTILLO GLB Y MINAS"
+			version.text = "VERSIÓN 198  ·  CASTILLO Y MINAS SÓLIDAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -991,16 +992,19 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	mostrar_aviso("Partida cargada. ¡Continuá tu aventura!")
 
 
-func _reaplicar_posicion_cargada_v194(posicion: Vector3) -> void:
-	# Tras reconstruir mundo/colisiones, reaplicamos la ubicación del guardado
-	# después de un ciclo de física para evitar que el spawn inicial la sobrescriba.
-	await get_tree().physics_frame
+func _restaurar_transform_jugador_cargado_v198(posicion: Vector3, rotacion: Vector3) -> void:
+	# Esperar a que terminen de entrar al árbol la geometría, colisiones y el jugador.
+	for ciclo_v198 in range(3):
+		await get_tree().process_frame
+		await get_tree().physics_frame
 	if jugador == null or not is_instance_valid(jugador):
+		push_error("V198: no se encontró el jugador para restaurar el guardado.")
 		return
 	jugador.global_position = posicion
+	jugador.rotation = rotacion
 	jugador.velocity = Vector3.ZERO
 	jugador.force_update_transform()
-	print("ECLIPSE V194: POSICIÓN FINAL RESTAURADA = ", jugador.global_position)
+	print("ECLIPSE V198: transform final restaurado | posición=", jugador.global_position, " | rotación=", jugador.rotation)
 
 
 func _vector3_guardado_v139(valor: Variant, defecto: Vector3) -> Vector3:
@@ -5922,30 +5926,42 @@ func _buscar_modelo_mineral_v196(recurso: String) -> String:
 	return _buscar_glb_por_alias_v196(alias, "minerales")
 
 
-func _poner_herramienta_glb_en_mano_v196(tipo: String) -> bool:
+func _poner_herramienta_glb_en_mano_v198(tipo: String) -> bool:
+	# Un único GLB para todos los picos fabricables y otro único GLB para todas las palas.
 	var alias: Array = []
-	var categoria = "herramientas_mineria"
 	match tipo:
 		"pico":
-			alias = ["mining-pickaxe", "mining-pick", "pickaxe", "pick-axe", "pico-mineria", "pico"]
+			alias = ["mining-pickaxe", "mining-pick", "pickaxe"]
 		"pala":
-			alias = ["mining-shovel", "shovel", "spade", "pala-mineria", "pala"]
+			alias = ["mining-shovel", "shovel", "spade"]
 		_:
 			return false
-	var ruta = _buscar_glb_por_alias_v196(alias, categoria)
+	var ruta = _buscar_glb_por_alias_v196(alias, "minas")
 	if ruta.is_empty():
+		push_error("V198: no se encontró el modelo único de %s en el GLB del pack de minería." % tipo)
 		return false
 	var visual = _poner_glb_visual_v144(
-		mano, ruta, "Herramienta_GLb_V196",
+		mano, ruta, "Herramienta_Mineria_GLb_V198",
 		Vector3(0.0, 0.0, -0.30),
 		Vector3(0.88, 0.88, 0.88),
 		0.0
 	)
 	if visual == null:
-		push_warning("ECLIPSE V196: se encontró herramienta GLB pero no se pudo instanciar: " + ruta)
+		push_error("V198: el GLB de %s existe pero no se pudo instanciar: %s" % [tipo, ruta])
 		return false
-	print("ECLIPSE V196: herramienta en mano | tipo=", tipo, " | ", ruta)
+	print("ECLIPSE V198: modelo único compartido | tipo=", tipo, " | ", ruta)
 	return true
+
+
+# V198: colisión sólida para postes GLB, vagonetas y rocas decorativas de la mina.
+func _agregar_colision_caja_mina_v198(padre: StaticBody3D, nombre: String, tamano: Vector3, posicion: Vector3) -> void:
+	var col = CollisionShape3D.new()
+	col.name = nombre
+	var forma = BoxShape3D.new()
+	forma.size = tamano
+	col.shape = forma
+	col.position = posicion
+	padre.add_child(col)
 
 
 # V197: antorchas GLB y accesorios del pack de minería.
@@ -6104,13 +6120,14 @@ func crear_interior_mina():
 	caja_cueva(sala, Vector3(42, 1.0, 42), Vector3.ZERO, Color("#383b3d"), true)
 	caja_cueva(sala, Vector3(42, 12, 1.0), Vector3(0, 6, -21), Color("#484744"), true)
 	caja_cueva(sala, Vector3(42, 12, 1.0), Vector3(0, 6, 21), Color("#484744"), true)
-	# V197: aberturas laterales ajustadas al ancho real de los túneles (7.6 m).
-	# Los extremos de pared se solapan 0.5 m con los laterales del túnel para tapar rendijas.
+	# V198: las dos aberturas laterales miden lo mismo que el túnel (7.6 m).
+	# Los dinteles cierran la franja superior; paredes y techo tienen colisión.
 	for lado_mina in [-1.0, 1.0]:
 		for lado_z in [-1.0, 1.0]:
-			caja_cueva(sala, Vector3(1.2, 12.6, 17.2), Vector3(lado_mina * 21.0, 6.0, lado_z * 12.4), Color("#484744"), true)
+			caja_cueva(sala, Vector3(1.35, 12.8, 17.2), Vector3(lado_mina * 21.0, 6.0, lado_z * 12.4), Color("#484744"), true)
+		caja_cueva(sala, Vector3(1.35, 4.2, 7.8), Vector3(lado_mina * 21.0, 9.9, 0.0), Color("#484744"), true)
 	crear_galerias_ramificadas_mina(centro, 1)
-	caja_cueva(sala, Vector3(42, 1.0, 42), Vector3(0, 12, 0), Color("#292d31"))
+	caja_cueva(sala, Vector3(42.0, 1.0, 42.0), Vector3(0, 12.0, 0), Color("#292d31"), true)
 
 	var luz_mina = OmniLight3D.new()
 	luz_mina.light_color = Color("#e6a96b")
@@ -6182,12 +6199,13 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 	caja_cueva(sala, Vector3(38, 1.0, 38), Vector3.ZERO, Color("#303438") if nivel == 2 else Color("#262a30"), true)
 	caja_cueva(sala, Vector3(38, 10, 1.0), Vector3(0, 5, -19), Color("#45413d"), true)
 	caja_cueva(sala, Vector3(38, 10, 1.0), Vector3(0, 5, 19), Color("#45413d"), true)
-	# V197: huecos laterales del mismo ancho que los túneles y con paredes solapadas.
+	# V198: huecos laterales del tamaño exacto de los túneles; dintel superior y techo sólidos.
 	for lado_mina in [-1.0, 1.0]:
 		for lado_z in [-1.0, 1.0]:
-			caja_cueva(sala, Vector3(1.2, 10.6, 15.2), Vector3(lado_mina * 19.0, 5.0, lado_z * 11.4), Color("#45413d"), true)
+			caja_cueva(sala, Vector3(1.35, 10.6, 15.2), Vector3(lado_mina * 19.0, 5.0, lado_z * 11.4), Color("#45413d"), true)
+		caja_cueva(sala, Vector3(1.35, 2.8, 7.8), Vector3(lado_mina * 19.0, 8.9, 0.0), Color("#45413d"), true)
 	crear_galerias_ramificadas_mina(centro, nivel)
-	caja_cueva(sala, Vector3(38, 1.0, 38), Vector3(0, 10, 0), Color("#202328"))
+	caja_cueva(sala, Vector3(38.0, 1.0, 38.0), Vector3(0, 10.0, 0), Color("#202328"), true)
 
 	var luz = OmniLight3D.new()
 	luz.position = Vector3(0, 7, 0)
@@ -6304,19 +6322,19 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 
 	for lado in [-1.0, 1.0]:
 		var x_tunel = lado * 32.5
-		# V197: corredor completamente cerrado, con juntas solapadas en suelo, techo y paredes.
-		caja_cueva(estructura, Vector3(29.0, 0.75, 7.6), Vector3(x_tunel, 0.20, 0), piedra_suelo, true)
-		caja_cueva(estructura, Vector3(29.0, 0.80, 7.8), Vector3(x_tunel, 8.15, 0), piedra_pared)
-		caja_cueva(estructura, Vector3(29.0, 8.2, 1.05), Vector3(x_tunel, 4.0, -3.8), piedra_pared, true)
-		caja_cueva(estructura, Vector3(29.0, 8.2, 1.05), Vector3(x_tunel, 4.0, 3.8), piedra_pared, true)
+		# V198: corredor de 7.6 m de ancho y 7.2 m de alto, con suelo, paredes y techo sólidos.
+		caja_cueva(estructura, Vector3(30.0, 0.85, 7.6), Vector3(x_tunel, 0.20, 0), piedra_suelo, true)
+		caja_cueva(estructura, Vector3(30.0, 0.85, 7.6), Vector3(x_tunel, 7.55, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(30.0, 7.8, 0.95), Vector3(x_tunel, 3.8, -3.8), piedra_pared, true)
+		caja_cueva(estructura, Vector3(30.0, 7.8, 0.95), Vector3(x_tunel, 3.8, 3.8), piedra_pared, true)
 
-		# Cámara de extracción: piso y techo más anchos, solapados con el corredor.
+		# Cámara lateral cerrada, con un extremo de unión abierto hacia el corredor.
 		var x_sala = lado * 54.5
-		caja_cueva(estructura, Vector3(24.0, 0.75, 22.8), Vector3(x_sala, 0.20, 0), piedra_suelo, true)
-		caja_cueva(estructura, Vector3(24.0, 0.80, 23.0), Vector3(x_sala, 8.15, 0), piedra_pared)
-		caja_cueva(estructura, Vector3(24.0, 8.2, 1.05), Vector3(x_sala, 4.0, -11.4), piedra_pared, true)
-		caja_cueva(estructura, Vector3(24.0, 8.2, 1.05), Vector3(x_sala, 4.0, 11.4), piedra_pared, true)
-		caja_cueva(estructura, Vector3(1.05, 8.2, 22.8), Vector3(lado * 66.0, 4.0, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(24.5, 0.85, 22.8), Vector3(x_sala, 0.20, 0), piedra_suelo, true)
+		caja_cueva(estructura, Vector3(24.5, 0.85, 22.8), Vector3(x_sala, 7.55, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(24.5, 7.8, 0.95), Vector3(x_sala, 3.8, -11.4), piedra_pared, true)
+		caja_cueva(estructura, Vector3(24.5, 7.8, 0.95), Vector3(x_sala, 3.8, 11.4), piedra_pared, true)
+		caja_cueva(estructura, Vector3(0.95, 7.8, 22.8), Vector3(lado * 66.0, 3.8, 0), piedra_pared, true)
 
 		# V196: si el pack trae un marco de soporte GLB, se usa en lugar de los postes básicos.
 		var ruta_soporte_mina_v196 = _buscar_glb_por_alias_v196(
@@ -6324,14 +6342,22 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 			"minas"
 		)
 		for avance in [23.0, 31.0, 39.0]:
-			var soporte_glb_v197: Node3D = null
+			var posicion_soporte_v198 = Vector3(lado * avance, 0.0, 0.0)
+			var soporte_glb_v198: Node3D = null
 			if not ruta_soporte_mina_v196.is_empty():
-				soporte_glb_v197 = _poner_glb_visual_v144(
-					estructura, ruta_soporte_mina_v196, "Soporte_Mina_GLb_V197",
-					Vector3(lado * avance, 0.0, 0.0), Vector3(6.0, 7.3, 6.1), 0.0
+				soporte_glb_v198 = _poner_glb_visual_v144(
+					estructura, ruta_soporte_mina_v196, "Soporte_Mina_GLb_V198",
+					posicion_soporte_v198, Vector3(6.0, 7.0, 6.1), 0.0
 				)
-			if soporte_glb_v197 == null:
-				push_warning("V197: no se pudo cargar Timber Support Frame.glb; no se agrega marco procedural.")
+			if soporte_glb_v198 == null:
+				push_warning("V198: no se pudo instanciar Timber Support Frame.glb; revisá la ruta del GLB.")
+			# Los dos postes son sólidos; el espacio central de paso queda libre.
+			for z_poste_v198 in [-3.0, 3.0]:
+				_agregar_colision_caja_mina_v198(
+					estructura, "Colision_Poste_Soporte_V198",
+					Vector3(0.44, 6.6, 0.44),
+					Vector3(lado * avance, 3.3, z_poste_v198)
+				)
 		# Rieles rectos GLB, 6 módulos por galería, alineados con el eje X del túnel.
 		var ruta_riel_v197 = _buscar_glb_por_alias_v196(["straight-mine-rail", "mine-rail-straight", "straight-rail"], "minas")
 		if not ruta_riel_v197.is_empty():
@@ -6369,18 +6395,28 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 				Vector3(x_sala, 0.0, 7.6), Vector3(1.9, 1.55, 1.65), 0.0
 			)
 		if carro_glb_v196 == null:
-			push_warning("V197: no se pudo cargar Minecart.glb; no se agrega vagoneta procedural.")
+			push_warning("V198: no se pudo cargar Minecart.glb; verificá que el GLB fuente esté importado.")
+		else:
+			_agregar_colision_caja_mina_v198(
+				estructura, "Colision_Vagoneta_V198",
+				Vector3(1.65, 1.05, 1.35), Vector3(x_sala, 0.55, 7.6)
+			)
 		# Boulder GLB del pack: rocas grandes colocadas al borde de cada cámara.
 		var ruta_roca_mina_v197 = _buscar_glb_por_alias_v196(["large-cave-boulder", "large-boulder", "cave-boulder"], "minas")
 		if not ruta_roca_mina_v197.is_empty():
-			for punto_roca_v197 in [Vector3(-9.2, 0.0, -7.8), Vector3(8.8, 0.0, -7.0), Vector3(-8.5, 0.0, 7.7), Vector3(8.2, 0.0, 7.9)]:
-				_poner_glb_visual_v144(
-					estructura, ruta_roca_mina_v197, "Roca_Cueva_GLb_V197",
-					Vector3(x_sala + punto_roca_v197.x, punto_roca_v197.y, punto_roca_v197.z),
-					Vector3(2.8, 2.5, 2.8), 0.0
+			for punto_roca_v198 in [Vector3(-9.2, 0.0, -7.8), Vector3(8.8, 0.0, -7.0), Vector3(-8.5, 0.0, 7.7), Vector3(8.2, 0.0, 7.9)]:
+				var posicion_roca_v198 = Vector3(x_sala + punto_roca_v198.x, punto_roca_v198.y, punto_roca_v198.z)
+				var roca_glb_v198 = _poner_glb_visual_v144(
+					estructura, ruta_roca_mina_v197, "Roca_Cueva_GLb_V198",
+					posicion_roca_v198, Vector3(2.8, 2.5, 2.8), 0.0
 				)
+				if roca_glb_v198 != null:
+					_agregar_colision_caja_mina_v198(
+						estructura, "Colision_Roca_Cueva_V198",
+						Vector3(2.5, 2.3, 2.5), posicion_roca_v198 + Vector3(0.0, 1.15, 0.0)
+					)
 		else:
-			push_warning("V197: no se encontró Large Cave Boulder.glb.")
+			push_warning("V198: no se encontró Large Cave Boulder.glb.")
 		# Farol de mano del pack, colocado junto al carro como decoración de cámara.
 		_colocar_prop_mina_v197(
 			estructura, ["hand-lantern", "mining-lantern", "lantern"],
@@ -6630,6 +6666,11 @@ func entrar_cueva():
 	if barco_montado:
 		desmontar_barco()
 	posicion_exterior_cueva = jugador.global_position
+	# V198: nunca quedan enemigos nocturnos activos en las minas.
+	for enemigo_mina_v198 in enemigos.duplicate():
+		if is_instance_valid(enemigo_mina_v198) and enemigo_mina_v198.has_meta("enemigo_noche_v187"):
+			enemigos.erase(enemigo_mina_v198)
+			enemigo_mina_v198.queue_free()
 	en_cueva = true
 	nivel_mina_actual = 1
 	jugador.global_position = Vector3(700, -23.35, 711)
@@ -6673,7 +6714,7 @@ func crear_cabana(pos: Vector3, giro: float, indice: int) -> void:
 			ruta_refugio_v195,
 			"Refugio_Disperso_GLb_V195_%d" % indice,
 			pos,
-			Vector3(7.0, 4.4, 6.9),
+			Vector3(8.3, 5.35, 8.2),
 			giro
 		)
 		if refugio_glb_v195 != null:
@@ -7103,6 +7144,90 @@ func _poner_modelo_castillo_real_v141(padre: Node3D, archivo: String, nombre_nod
 			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		else:
 			malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return pivote
+
+
+func _poner_muralla_lateral_glb_v198(padre: Node3D, archivo: String, nombre: String, posicion: Vector3) -> Node3D:
+	var ruta = buscar_modelo_castillo_v128(archivo)
+	if ruta.is_empty() or not ResourceLoader.exists(ruta):
+		push_error("V198: no se encontró el GLB de muralla lateral: " + archivo)
+		return null
+	var recurso = ResourceLoader.load(ruta) as PackedScene
+	if recurso == null:
+		push_error("V198: no se pudo cargar la muralla GLB: " + ruta)
+		return null
+	var pivote = Node3D.new()
+	pivote.name = nombre
+	padre.add_child(pivote)
+	var instancia = recurso.instantiate() as Node3D
+	if instancia == null:
+		pivote.queue_free()
+		return null
+	pivote.add_child(instancia)
+	pivote.force_update_transform()
+	instancia.force_update_transform()
+
+	var mallas: Array[MeshInstance3D] = []
+	if instancia is MeshInstance3D:
+		mallas.append(instancia as MeshInstance3D)
+	for nodo in instancia.find_children("*", "MeshInstance3D", true, false):
+		var malla = nodo as MeshInstance3D
+		if malla != null and malla.mesh != null and not mallas.has(malla):
+			mallas.append(malla)
+
+	var limites = AABB()
+	var primera = true
+	for malla in mallas:
+		if malla.mesh == null:
+			continue
+		malla.force_update_transform()
+		var caja_local: AABB = pivote.global_transform.affine_inverse() * malla.global_transform * malla.get_aabb()
+		if primera:
+			limites = caja_local
+			primera = false
+		else:
+			limites = limites.merge(caja_local)
+	if primera or limites.size.x < 0.01 or limites.size.y < 0.01 or limites.size.z < 0.01:
+		pivote.queue_free()
+		push_error("V198: la muralla GLB no tiene dimensiones válidas: " + ruta)
+		return null
+
+	# Los tramos laterales deben medir 10.6 m de largo, 8.6 m de alto y 1.45 m de espesor.
+	# El eje más largo (X o Z) se alinea con el largo del patio sin asumir cómo exportó el creador el GLB.
+	var eje_largo_x = limites.size.x >= limites.size.z
+	var giro = PI * 0.5 if eje_largo_x else 0.0
+	var escala: Vector3
+	if eje_largo_x:
+		escala = Vector3(10.6 / limites.size.x, 8.6 / limites.size.y, 1.45 / limites.size.z)
+	else:
+		escala = Vector3(1.45 / limites.size.x, 8.6 / limites.size.y, 10.6 / limites.size.z)
+	pivote.rotation.y = giro
+	pivote.scale = escala
+	var ajuste = Vector3(
+		-limites.get_center().x * escala.x,
+		-limites.position.y * escala.y,
+		-limites.get_center().z * escala.z
+	)
+	pivote.position = posicion + Basis(Vector3.UP, giro) * ajuste
+
+	for malla in mallas:
+		malla.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for superficie in range(malla.mesh.get_surface_count()):
+			var material_original = malla.get_active_material(superficie)
+			if material_original is StandardMaterial3D:
+				var material_piedra = (material_original as StandardMaterial3D).duplicate() as StandardMaterial3D
+				material_piedra.albedo_color = material_piedra.albedo_color * Color(0.78, 0.79, 0.82, 1.0)
+				material_piedra.roughness = maxf(material_piedra.roughness, 0.9)
+				malla.set_surface_override_material(superficie, material_piedra)
+
+	# Collider independiente, ligeramente solapado con portón y muro trasero.
+	_crear_colision_caja_castillo_v141(
+		padre,
+		"Colision_" + nombre,
+		Vector3(1.62, 8.6, 10.8),
+		posicion + Vector3(0.0, 4.3, 0.0)
+	)
+	print("ECLIPSE V198: lateral GLB visible y sólido | eje largo=", "X" if eje_largo_x else "Z", " | ruta=", ruta)
 	return pivote
 
 
@@ -7750,27 +7875,22 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 		arquitectura.queue_free()
 		return false
 
-	# V197: laterales construidos con el MISMO GLB de muralla modular; sin bloques visuales de Godot.
-	# El módulo tiene 10 m y su eje largo local es X; se gira 90 grados para seguir el patio en Z.
-	for lado_lateral_v197 in [-1.0, 1.0]:
-		for z_lateral_v197 in [4.5, -5.5]:
-			var segmento_lateral_v197 = _poner_modelo_castillo_real_v141(
-				arquitectura, archivo_muralla,
-				"Muro_Lateral_GLB_V197_%s_%s" % ["I" if lado_lateral_v197 < 0.0 else "D", str(z_lateral_v197)],
-				Vector3(lado_lateral_v197 * 10.9, 0.0, z_lateral_v197),
-				PI * 0.5
-			)
-			if segmento_lateral_v197 == null:
-				arquitectura.queue_free()
-				push_error("V197: no se pudo colocar un segmento GLB de muralla lateral.")
-				return false
-			_crear_colision_caja_castillo_v141(
+	# V198: los cuatro laterales son GLB medidos y ajustados al hueco entre Gatehouse y muro trasero.
+	# Cada tramo mide 10.6 m y se solapa con el tramo vecino para que no quede cielo visible.
+	for lado_lateral_v198 in [-1.0, 1.0]:
+		for z_lateral_v198 in [4.35, -5.55]:
+			var nombre_muro_v198 = "Muro_Lateral_GLB_V198_%s_%s" % ["I" if lado_lateral_v198 < 0.0 else "D", str(z_lateral_v198)]
+			var segmento_lateral_v198 = _poner_muralla_lateral_glb_v198(
 				arquitectura,
-				"Colision_Muro_Lateral_V197",
-				Vector3(1.20, 8.5, 10.2),
-				Vector3(lado_lateral_v197 * 10.9, 4.25, z_lateral_v197)
+				archivo_muralla,
+				nombre_muro_v198,
+				Vector3(lado_lateral_v198 * 10.9, 0.0, z_lateral_v198)
 			)
-	print("ECLIPSE V197: castillo modular GLB completo | cuatro tramos laterales GLB + muro trasero + Gatehouse.")
+			if segmento_lateral_v198 == null:
+				arquitectura.queue_free()
+				push_error("V198: no se pudo montar uno de los cuatro laterales GLB del castillo.")
+				return false
+	print("ECLIPSE V198: castillo con Gatehouse GLB, muro trasero GLB y cuatro laterales GLB sólidos.")
 
 	# V149: prolongar el camino de adoquines hasta el exterior de la entrada.
 	for z_camino_v149 in [12.0, 16.0, 20.0]:
@@ -9709,13 +9829,11 @@ func equipar(nombre: String):
 	elif nombre == "Piedra":
 		esfera(mano, Vector3.ZERO, Vector3(0.32, 0.25, 0.3), Color("#777e83"))
 	elif nombre == "Pala":
-		if not _poner_herramienta_glb_en_mano_v196("pala"):
-			caja(mano, Vector3(0.09, 0.09, 0.78), Vector3(0, 0, -0.28), Color("#805332"))
-			caja(mano, Vector3(0.34, 0.11, 0.30), Vector3(0, -0.02, -0.73), Color("#9ba4aa"))
+		# La misma pala GLB del pack se usa al fabricarla y al excavar en cualquier zona.
+		_poner_herramienta_glb_en_mano_v198("pala")
 	elif nombre.begins_with("Pico"):
-		if not _poner_herramienta_glb_en_mano_v196("pico"):
-			caja(mano, Vector3(0.08, 0.08, 0.72), Vector3(0, 0, -0.25), Color("#805332"))
-			caja(mano, Vector3(0.62, 0.11, 0.13), Vector3(0, 0.08, -0.52), Color("#929ba5"))
+		# Pico de madera, piedra o hierro comparten un solo modelo GLB; solo cambia su eficacia.
+		_poner_herramienta_glb_en_mano_v198("pico")
 	else:
 		caja(mano, Vector3(0.07, 0.07, 0.65), Vector3.ZERO, Color("#805332"))
 		var metal = Color("#929ba5") if nombre.contains("hierro") else Color("#777f88")
@@ -10717,9 +10835,9 @@ func _configurar_puerta_refugio_v190(modelo: Node3D) -> void:
 
 	var colision = CollisionShape3D.new()
 	var forma = BoxShape3D.new()
-	forma.size = Vector3(1.0, 2.0, 0.16)
+	forma.size = Vector3(1.35, 2.4, 0.20)
 	colision.shape = forma
-	colision.position = Vector3(0.5, 1.0, 0.0)
+	colision.position = Vector3(0.675, 1.2, 0.0)
 	cuerpo_puerta.add_child(colision)
 	print("ECLIPSE V190: puerta animable y collider enlazados al pivote door.")
 
@@ -12697,6 +12815,8 @@ func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, dire
 		iniciar_muerte()
 
 func crear_monstruo():
+	if en_cueva:
+		return
 	var enemigo = CharacterBody3D.new()
 	var angulo = randf_range(0, TAU)
 	enemigo.position = jugador.position + Vector3(cos(angulo) * 18.0, 1.0, sin(angulo) * 18.0)
@@ -13502,11 +13622,14 @@ func _physics_process(delta):
 		if noche and not era_noche:
 			noches += 1
 			mostrar_aviso("¡Llegó la noche " + str(noches) + "!")
-			# V188: cada noche suma dos enemigos; el máximo evita saturar equipos modestos.
-			var cantidad_enemigos_noche_v160 = mini(2 + noches * 2, 18)
-			for i in range(cantidad_enemigos_noche_v160):
-				crear_monstruo()
-			print("ECLIPSE V160: noche ", noches, " | enemigos generados=", cantidad_enemigos_noche_v160)
+			if not en_cueva:
+				# V198: las oleadas nocturnas aparecen solo en la superficie.
+				var cantidad_enemigos_noche_v160 = mini(2 + noches * 2, 18)
+				for i in range(cantidad_enemigos_noche_v160):
+					crear_monstruo()
+				print("ECLIPSE V198: noche ", noches, " | enemigos de superficie=", cantidad_enemigos_noche_v160)
+			else:
+				print("ECLIPSE V198: sin enemigos nocturnos dentro de la mina.")
 
 		if tiempo >= duracion:
 			tiempo = 0
