@@ -1,6 +1,6 @@
 extends Node3D
 
-# V179: Isla flotante de fuego ampliada para ser la isla principal; mago y jugador ajustados al nuevo tamaño.
+# V180: reconoce floating_volcano.glb por su nombre real y lo carga como isla principal sin plataforma de respaldo.
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
@@ -5154,12 +5154,24 @@ func crear_vegetacion_extendida_v99():
 # Fuente del modelo: Floating Volcano Island, MrEliptik, Sketchfab.
 # Licencia: Creative Commons Attribution 4.0 (CC BY 4.0).
 func _es_isla_fuego_flotante_v178(ruta: String) -> bool:
-	var nombre = ruta.get_file().get_basename().to_lower().replace("_", " ").replace("-", " ")
+	var archivo = ruta.get_file().get_basename().to_lower()
+	var nombre = archivo.replace("_", " ").replace("-", " ")
 	var compacto = nombre.replace(" ", "")
-	return (("floating" in nombre and "volcano" in nombre and "island" in nombre) or "floatingvolcanoisland" in compacto or "b2aa6c4676ab4808856ef28aa6ed8933" in nombre)
-
+	# V180: el archivo que descargaste se llama exactamente floating_volcano.glb.
+	# También se aceptan variantes con "island" o el identificador de Sketchfab.
+	return (compacto == "floatingvolcano" or ("floating" in nombre and "volcano" in nombre and ("island" in nombre or "isla" in nombre)) or "b2aa6c4676ab4808856ef28aa6ed8933" in nombre)
 
 func _resolver_isla_fuego_flotante_v178() -> String:
+	# V180: prioriza la ruta y el nombre exactos del archivo descargado.
+	var preferidos = [
+		"res://mods/isla_fuego/floating_volcano.glb",
+		"res://mods/isla_fuego/floating_volcano_island_main.glb",
+		"res://assets/models/isla_fuego/floating_volcano.glb",
+		"res://assets/models/isla_fuego/floating_volcano_island_main.glb"
+	]
+	for ruta_preferida in preferidos:
+		if ResourceLoader.exists(ruta_preferida):
+			return ruta_preferida
 	var archivos: Array[String] = []
 	var raices = [
 		"res://mods/isla_fuego",
@@ -5176,7 +5188,6 @@ func _resolver_isla_fuego_flotante_v178() -> String:
 			return ruta
 	return ""
 
-
 func _crear_colisiones_isla_fuego_v178(raiz: Node3D) -> int:
 	if raiz == null or not is_instance_valid(raiz):
 		return 0
@@ -5189,6 +5200,11 @@ func _crear_colisiones_isla_fuego_v178(raiz: Node3D) -> int:
 			mallas.append(malla)
 	var creadas = 0
 	for malla in mallas:
+		# V180: Base.001 contiene la roca/superficie principal de la isla.
+		# No se crean colisiones sobre humo, nubes, lava decorativa ni palmeras.
+		var nombre_malla = malla.name.to_lower().replace("_", "").replace(" ", "")
+		if nombre_malla != "base.001" and nombre_malla != "base001":
+			continue
 		if malla.mesh == null or malla.mesh.get_surface_count() <= 0:
 			continue
 		var hijos_antes = malla.get_child_count()
@@ -5200,8 +5216,9 @@ func _crear_colisiones_isla_fuego_v178(raiz: Node3D) -> int:
 					hijo.set_meta("suelo_excavable", true)
 					hijo.collision_layer = 1
 					hijo.collision_mask = 1
+	if creadas == 0:
+		push_warning("V180: no se encontró la malla Base.001 para crear el suelo de Isla de Fuego.")
 	return creadas
-
 
 func _ajustar_nodo_a_isla_fuego_v178(nodo: Node3D, altura_extra: float = 0.0) -> void:
 	if nodo == null or not is_instance_valid(nodo):
@@ -5239,19 +5256,19 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 			ruta_isla_fuego_v178,
 			"Isla_Flotante_Fuego_MrEliptik_V178",
 			pos,
-			Vector3(230, 230, 230),
+			Vector3(320, 320, 320),
 			0.0
 		)
 		if visual_isla_fuego_v178 != null:
 			var colisiones_isla_v178 = _crear_colisiones_isla_fuego_v178(visual_isla_fuego_v178)
 			if colisiones_isla_v178 > 0:
 				usar_isla_fuego_nueva_v178 = true
-				print("ECLIPSE V179: isla flotante principal ampliada (230 unidades): ", ruta_isla_fuego_v178, " | mallas con colisión=", colisiones_isla_v178)
+				print("ECLIPSE V180: floating_volcano.glb cargado como isla principal (320 unidades): ", ruta_isla_fuego_v178, " | malla de terreno con colisión=", colisiones_isla_v178)
 			else:
 				visual_isla_fuego_v178.queue_free()
-				push_warning("V178: el GLB de la isla se cargó, pero no generó colisiones. Se utilizará la isla de respaldo.")
+				push_warning("V180: el GLB se cargó, pero no apareció la colisión de Base.001. Se utilizará la isla de respaldo.")
 		else:
-			push_warning("V178: no se pudo instanciar la nueva isla. Se utilizará la isla de respaldo.")
+			push_warning("V180: no se pudo instanciar floating_volcano.glb. Se utilizará la isla de respaldo.")
 
 	# La plataforma cilíndrica solo se crea para las islas que no tienen un GLB completo.
 	if not usar_isla_fuego_nueva_v178:
@@ -5320,7 +5337,7 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		cartel.font_size = 26
 	else:
 		cartel.font_size = 42
-	cartel.position = pos + Vector3(0, 2.8 if not usar_isla_fuego_nueva_v178 else 94.0, 0)
+	cartel.position = pos + Vector3(0, 2.8 if not usar_isla_fuego_nueva_v178 else 140.0, 0)
 	cartel.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	cartel.pixel_size = 0.009
 	cartel.modulate = Color("#fff2d2")
