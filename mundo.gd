@@ -1,6 +1,6 @@
 extends Node3D
 
-# V186: murallas de castillo reforzadas y sólidas, pozos de agua finitos y capacidad de cantimplora limitada.
+# V187: suelo volcánico sin z-fighting, base submarina con colisión, transición al océano y cuatro enemigos nocturnos GLB.
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
@@ -355,6 +355,7 @@ var recetas = {
 
 var desbloqueados = {}
 var mejoras = {}
+var contador_enemigos_noche_v187: int = 0
 var enemigos = []
 var animales = []
 var vendedores = []
@@ -4290,10 +4291,13 @@ func esta_en_mar(pos: Vector3) -> bool:
 		return false
 	for centro_isla in centros_islas:
 		var distancia_isla = Vector2(pos.x - centro_isla.x, pos.z - centro_isla.z).length()
-		if distancia_isla <= 82.0:
+		var radio_costa_v187 = 82.0
+		# Isla de Fuego: el agua empieza justo al salir de la roca de 54m de radio.
+		if absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1:
+			radio_costa_v187 = 54.0
+		if distancia_isla <= radio_costa_v187:
 			return false
 	return true
-
 
 func punto_en_agua_con_margen_colision_v117(pos: Vector3, margen: float = -1.5) -> bool:
 	# V117: se quita la colisión solo en el interior claro del agua; la orilla conserva apoyo.
@@ -5518,140 +5522,134 @@ func _ajustar_nodo_a_isla_fuego_v178(nodo: Node3D, altura_extra: float = 0.0) ->
 # V183: isla volcánica costera, asentada en el agua y accesible por una escalera.
 # Del GLB se conserva el volcán; se ocultan el cono flotante Base.001 y las nubes inferiores.
 func crear_isla_volcanica_costera_v183(pos: Vector3) -> void:
-	var altura_superficie_v183 = 0.78
-	var radio_superficie_v183 = 54.0
+	# V187: la tapa visual queda separada de la roca para evitar z-fighting.
+	# La roca baja hasta -17m, bajo la superficie del océano (-0.34m).
+	var altura_superficie_v187 = 0.84
+	var radio_superficie_v187 = 54.0
+	var altura_roca_v187 = 18.0
 
-	# Cuerpo rocoso visible bajo el nivel del agua: ya no queda suspendido en el aire.
-	var cuerpo_isla_v183 = MeshInstance3D.new()
-	cuerpo_isla_v183.name = "Roca_Costera_Isla_Fuego_V183"
-	var forma_cuerpo_v183 = CylinderMesh.new()
-	forma_cuerpo_v183.top_radius = radio_superficie_v183
-	forma_cuerpo_v183.bottom_radius = 64.0
-	forma_cuerpo_v183.height = 10.5
-	forma_cuerpo_v183.radial_segments = 36
-	cuerpo_isla_v183.mesh = forma_cuerpo_v183
-	var material_roca_v183 = StandardMaterial3D.new()
-	material_roca_v183.albedo_color = Color("#383337")
-	material_roca_v183.roughness = 1.0
-	cuerpo_isla_v183.material_override = material_roca_v183
-	cuerpo_isla_v183.position = pos + Vector3(0, altura_superficie_v183 - 5.25, 0)
-	cuerpo_isla_v183.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(cuerpo_isla_v183)
+	var cuerpo_isla_v187 = MeshInstance3D.new()
+	cuerpo_isla_v187.name = "Roca_Submarina_Isla_Fuego_V187"
+	var forma_cuerpo_v187 = CylinderMesh.new()
+	forma_cuerpo_v187.top_radius = radio_superficie_v187
+	forma_cuerpo_v187.bottom_radius = 67.0
+	forma_cuerpo_v187.height = altura_roca_v187
+	forma_cuerpo_v187.radial_segments = 48
+	cuerpo_isla_v187.mesh = forma_cuerpo_v187
+	var material_roca_v187 = StandardMaterial3D.new()
+	material_roca_v187.albedo_color = Color("#383337")
+	material_roca_v187.roughness = 1.0
+	cuerpo_isla_v187.material_override = material_roca_v187
+	# La tapa de la roca queda 6cm debajo del suelo visible: nunca coplanares.
+	cuerpo_isla_v187.position = pos + Vector3(0, altura_superficie_v187 - 9.06, 0)
+	cuerpo_isla_v187.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cuerpo_isla_v187)
 
-	# Suelo superior amplio, plano y caminable.
-	var suelo_isla_v183 = MeshInstance3D.new()
-	suelo_isla_v183.name = "Suelo_Isla_Fuego_V183"
-	var forma_suelo_v183 = CylinderMesh.new()
-	forma_suelo_v183.top_radius = radio_superficie_v183
-	forma_suelo_v183.bottom_radius = radio_superficie_v183
-	forma_suelo_v183.height = 0.18
-	forma_suelo_v183.radial_segments = 48
-	suelo_isla_v183.mesh = forma_suelo_v183
-	var material_suelo_v183 = StandardMaterial3D.new()
-	material_suelo_v183.albedo_color = Color("#665044")
-	material_suelo_v183.roughness = 1.0
-	suelo_isla_v183.material_override = material_suelo_v183
-	suelo_isla_v183.position = pos + Vector3(0, altura_superficie_v183 - 0.09, 0)
-	add_child(suelo_isla_v183)
+	# Única superficie visual superior, sin una segunda tapa coplanar.
+	var suelo_isla_v187 = MeshInstance3D.new()
+	suelo_isla_v187.name = "Suelo_Isla_Fuego_V187"
+	var forma_suelo_v187 = CylinderMesh.new()
+	forma_suelo_v187.top_radius = radio_superficie_v187
+	forma_suelo_v187.bottom_radius = radio_superficie_v187
+	forma_suelo_v187.height = 0.16
+	forma_suelo_v187.radial_segments = 64
+	suelo_isla_v187.mesh = forma_suelo_v187
+	var material_suelo_v187 = StandardMaterial3D.new()
+	material_suelo_v187.albedo_color = Color("#665044")
+	material_suelo_v187.roughness = 1.0
+	suelo_isla_v187.material_override = material_suelo_v187
+	# La tapa visible va de y=0.68 a y=0.84; la tapa rocosa inferior está en y=0.78.
+	suelo_isla_v187.position = pos + Vector3(0, altura_superficie_v187 - 0.08, 0)
+	add_child(suelo_isla_v187)
 
-	# Colisión exclusiva del terreno costero: el jugador puede recorrer toda la superficie.
-	var terreno_isla_v183 = StaticBody3D.new()
-	terreno_isla_v183.name = "Colision_Isla_Fuego_Costera_V183"
-	terreno_isla_v183.position = pos
-	terreno_isla_v183.set_meta("suelo_excavable", true)
-	terreno_isla_v183.collision_layer = 1
-	terreno_isla_v183.collision_mask = 1
-	add_child(terreno_isla_v183)
-	var colision_suelo_v183 = CollisionShape3D.new()
-	var forma_colision_suelo_v183 = CylinderShape3D.new()
-	forma_colision_suelo_v183.radius = radio_superficie_v183 - 0.5
-	forma_colision_suelo_v183.height = 0.22
-	colision_suelo_v183.shape = forma_colision_suelo_v183
-	colision_suelo_v183.position.y = altura_superficie_v183 - 0.09
-	terreno_isla_v183.add_child(colision_suelo_v183)
+	# Un solo cilindro físico ocupa toda la roca, de la superficie hasta debajo del mar.
+	var terreno_isla_v187 = StaticBody3D.new()
+	terreno_isla_v187.name = "Colision_Roca_Completa_Isla_Fuego_V187"
+	terreno_isla_v187.position = pos
+	terreno_isla_v187.set_meta("suelo_excavable", true)
+	terreno_isla_v187.collision_layer = 1
+	terreno_isla_v187.collision_mask = 1
+	terreno_isla_v187.set_meta("ef_no_desactivar_colision", true)
+	add_child(terreno_isla_v187)
+	var colision_roca_v187 = CollisionShape3D.new()
+	colision_roca_v187.name = "Colision_Roca_Hasta_Fondo_V187"
+	var forma_colision_roca_v187 = CylinderShape3D.new()
+	forma_colision_roca_v187.radius = radio_superficie_v187
+	forma_colision_roca_v187.height = altura_roca_v187
+	colision_roca_v187.shape = forma_colision_roca_v187
+	colision_roca_v187.position.y = altura_superficie_v187 - altura_roca_v187 * 0.5
+	terreno_isla_v187.add_child(colision_roca_v187)
 
-	# Escalera de piedra desde la superficie del agua (-0.34) hasta el suelo de la isla.
+	# Escalera desde la superficie del mar hasta el borde de la isla.
 	for i in range(8):
-		var escalon_v183 = StaticBody3D.new()
-		escalon_v183.name = "Escalon_Isla_Fuego_V183_%02d" % i
-		escalon_v183.position = pos + Vector3(0, -0.40 + float(i) * 0.13, 68.0 - float(i) * 1.95)
-		escalon_v183.collision_layer = 1
-		escalon_v183.collision_mask = 1
-		add_child(escalon_v183)
-		var tono_escalon_v183 = Color("#62564e") if i % 2 == 0 else Color("#716056")
-		caja(escalon_v183, Vector3(8.0, 0.30, 2.35), Vector3.ZERO, tono_escalon_v183, false)
-		var colision_escalon_v183 = CollisionShape3D.new()
-		var forma_escalon_v183 = BoxShape3D.new()
-		forma_escalon_v183.size = Vector3(8.0, 0.30, 2.35)
-		colision_escalon_v183.shape = forma_escalon_v183
-		escalon_v183.add_child(colision_escalon_v183)
+		var escalon_v187 = StaticBody3D.new()
+		escalon_v187.name = "Escalon_Isla_Fuego_V187_%02d" % i
+		escalon_v187.position = pos + Vector3(0, -0.22 + float(i) * 0.15, 68.0 - float(i) * 1.85)
+		escalon_v187.collision_layer = 1
+		escalon_v187.collision_mask = 1
+		add_child(escalon_v187)
+		var tono_escalon_v187 = Color("#62564e") if i % 2 == 0 else Color("#716056")
+		caja(escalon_v187, Vector3(8.0, 0.30, 2.35), Vector3.ZERO, tono_escalon_v187, false)
+		var colision_escalon_v187 = CollisionShape3D.new()
+		var forma_escalon_v187 = BoxShape3D.new()
+		forma_escalon_v187.size = Vector3(8.0, 0.30, 2.35)
+		colision_escalon_v187.shape = forma_escalon_v187
+		escalon_v187.add_child(colision_escalon_v187)
 
-	# El GLB aporta el volcán original. Se ocultan solo la base flotante y las nubes.
-	var ruta_volcan_v183 = _resolver_isla_fuego_flotante_v178()
-	var volc_anterior_v183 = false
-	if not ruta_volcan_v183.is_empty():
-		var visual_volcan_v183 = _poner_glb_visual_v144(
-			self,
-			ruta_volcan_v183,
-			"Volcan_Principal_Costero_V183",
-			pos,
-			Vector3(80, 65, 80),
-			0.0
+	# El volcán original se conserva; solamente se ocultan su cono flotante y nubes inferiores.
+	var ruta_volcan_v187 = _resolver_isla_fuego_flotante_v178()
+	var volcan_cargado_v187 = false
+	if not ruta_volcan_v187.is_empty():
+		var visual_volcan_v187 = _poner_glb_visual_v144(
+			self, ruta_volcan_v187, "Volcan_Principal_Costero_V187",
+			pos, Vector3(80, 65, 80), 0.0
 		)
-		if visual_volcan_v183 != null:
-			var escala_volcan_v183 = visual_volcan_v183.scale.x
-			# En el GLB, la base del volcán arranca en Y=1.851 y el cono flotante
-			# comienza en Y=-0.691. Alineamos la base del volcán con el suelo costero.
-			visual_volcan_v183.position.y += altura_superficie_v183 - (2.54157 * escala_volcan_v183)
-			var bases_ocultas_v183 = 0
-			var nubes_ocultas_v183 = 0
-			for nodo_volcan_v183 in visual_volcan_v183.find_children("*", "MeshInstance3D", true, false):
-				var nombre_volcan_v183 = nodo_volcan_v183.name.to_lower().replace(" ", "")
-				if nombre_volcan_v183.begins_with("base.001"):
-					nodo_volcan_v183.visible = false
-					bases_ocultas_v183 += 1
-				elif nombre_volcan_v183.begins_with("clouds"):
-					nodo_volcan_v183.visible = false
-					nubes_ocultas_v183 += 1
-			volc_anterior_v183 = true
-			print("ECLIPSE V183: volcán GLB visible sobre isla costera | base flotante oculta=", bases_ocultas_v183, " | nubes ocultas=", nubes_ocultas_v183, " | archivo=", ruta_volcan_v183)
-		else:
-			push_warning("V183: no se pudo cargar el volcán GLB. Se mostrará el volcán de respaldo.")
-	else:
-		push_warning("V183: no se encontró floating_volcano.glb dentro de mods/isla_fuego.")
+		if visual_volcan_v187 != null:
+			var escala_volcan_v187 = visual_volcan_v187.scale.x
+			visual_volcan_v187.position.y += altura_superficie_v187 - (2.54157 * escala_volcan_v187)
+			var bases_ocultas_v187 = 0
+			var nubes_ocultas_v187 = 0
+			for nodo_volcan_v187 in visual_volcan_v187.find_children("*", "MeshInstance3D", true, false):
+				var nombre_volcan_v187 = nodo_volcan_v187.name.to_lower().replace(" ", "")
+				if nombre_volcan_v187.begins_with("base.001"):
+					nodo_volcan_v187.visible = false
+					bases_ocultas_v187 += 1
+				elif nombre_volcan_v187.begins_with("clouds"):
+					nodo_volcan_v187.visible = false
+					nubes_ocultas_v187 += 1
+			volcan_cargado_v187 = true
+			print("ECLIPSE V187: volcán GLB costero | bases flotantes ocultas=", bases_ocultas_v187, " | nubes ocultas=", nubes_ocultas_v187)
+	if not volcan_cargado_v187:
+		var cono_respaldo_v187 = MeshInstance3D.new()
+		cono_respaldo_v187.name = "Volcan_Respaldo_V187"
+		var forma_cono_v187 = CylinderMesh.new()
+		forma_cono_v187.top_radius = 2.5
+		forma_cono_v187.bottom_radius = 20.0
+		forma_cono_v187.height = 24.0
+		forma_cono_v187.radial_segments = 16
+		cono_respaldo_v187.mesh = forma_cono_v187
+		var mat_cono_v187 = StandardMaterial3D.new()
+		mat_cono_v187.albedo_color = Color("#302c2d")
+		cono_respaldo_v187.material_override = mat_cono_v187
+		cono_respaldo_v187.position = pos + Vector3(0, altura_superficie_v187 + 12.0, 0)
+		add_child(cono_respaldo_v187)
+		crear_zona_lava(pos + Vector3(0, altura_superficie_v187 + 24.05, 0), Vector2(5.0, 5.0))
+		push_warning("V187: no se pudo cargar el GLB; se generó un volcán de respaldo.")
 
-	# Respaldo visual simple: la isla y el enemigo siguen existiendo aunque falte el GLB.
-	if not volc_anterior_v183:
-		var cono_respaldo_v183 = MeshInstance3D.new()
-		cono_respaldo_v183.name = "Volcan_Respaldo_V183"
-		var forma_cono_v183 = CylinderMesh.new()
-		forma_cono_v183.top_radius = 2.5
-		forma_cono_v183.bottom_radius = 20.0
-		forma_cono_v183.height = 24.0
-		forma_cono_v183.radial_segments = 16
-		cono_respaldo_v183.mesh = forma_cono_v183
-		var mat_cono_v183 = StandardMaterial3D.new()
-		mat_cono_v183.albedo_color = Color("#302c2d")
-		mat_cono_v183.roughness = 1.0
-		cono_respaldo_v183.material_override = mat_cono_v183
-		cono_respaldo_v183.position = pos + Vector3(0, altura_superficie_v183 + 12.0, 0)
-		add_child(cono_respaldo_v183)
-		crear_zona_lava(pos + Vector3(0, altura_superficie_v183 + 24.05, 0), Vector2(5.0, 5.0))
-
-	# Identidad del lugar y registro del mapa.
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
-	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(60.0, 60.0)})
-	var cartel_volcan_v183 = Label3D.new()
-	cartel_volcan_v183.text = "ISLA VOLCÁNICA\nVolcano Island · MrEliptik · CC BY 4.0"
-	cartel_volcan_v183.position = pos + Vector3(0, 5.0, -43.0)
-	cartel_volcan_v183.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	cartel_volcan_v183.font_size = 26
-	cartel_volcan_v183.pixel_size = 0.009
-	cartel_volcan_v183.modulate = Color("#fff0d5")
-	add_child(cartel_volcan_v183)
-	print("ECLIPSE V183: isla volcánica a nivel del agua | superficie caminable | escalera de 8 peldaños")
-
+	# V187: el borde seguro termina exactamente en el borde físico de la isla.
+	# Al salir de la roca, el jugador ya está sobre el océano y entra al nado.
+	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(54.0, 54.0)})
+	var cartel_v187 = Label3D.new()
+	cartel_v187.text = "ISLA VOLCÁNICA\nVolcano Island · MrEliptik · CC BY 4.0"
+	cartel_v187.position = pos + Vector3(0, 5.0, -43.0)
+	cartel_v187.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_v187.font_size = 26
+	cartel_v187.pixel_size = 0.009
+	cartel_v187.modulate = Color("#fff0d5")
+	add_child(cartel_v187)
+	print("ECLIPSE V187: isla costera | roca bajo el océano hasta -17m | colisión completa | suelo separado sin z-fighting")
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	# V183: Isla de Fuego asentada en el agua; se usa el volcán del GLB, no su cono flotante.
@@ -11962,37 +11960,278 @@ func detallar_enemigo_v49(a: Node3D, jefe: bool, guardian: bool):
 			crear_rama_visual(a, Vector3(lado * 0.47, 2.88, 0.08), Vector3(lado * 0.56, 3.05, 0.10), 0.045, borde)
 
 
+# V187: animación para los cuatro enemigos nocturnos con sus clips GLB (idle/run/fly/attack).
+func _animar_enemigo_noche_glb_v187(enemigo: CharacterBody3D, rapidez: float) -> void:
+	var tipo = str(enemigo.get_meta("enemigo_noche_tipo_v187", "espada"))
+	if not enemigo.has_meta("clips_enemigo_noche_v187"):
+		var datos_clips: Array = []
+		var pivote = enemigo.get_node_or_null("Modelo_Guardian_GLb_V145")
+		if pivote != null:
+			var reproductores: Array[AnimationPlayer] = []
+			recopilar_animadores_fauna_v123(pivote, reproductores)
+			for reproductor in reproductores:
+				var idle = ""
+				var caminar = ""
+				var correr = ""
+				var volar = ""
+				var atacar = ""
+				for clip in reproductor.get_animation_list():
+					var nombre = str(clip).to_lower()
+					if ("idle" in nombre or "rest" in nombre) and idle == "":
+						idle = str(clip)
+					if ("walk" in nombre or "run" in nombre or "move" in nombre) and caminar == "":
+						caminar = str(clip)
+					if ("run" in nombre or "sprint" in nombre) and correr == "":
+						correr = str(clip)
+					if ("fly" in nombre or "flight" in nombre or "hover" in nombre) and volar == "":
+						volar = str(clip)
+					if ("attack" in nombre or "fight" in nombre or "strike" in nombre) and atacar == "":
+						atacar = str(clip)
+				datos_clips.append([reproductor, idle, caminar, correr, volar, atacar])
+		enemigo.set_meta("clips_enemigo_noche_v187", datos_clips)
+
+	for dato in enemigo.get_meta("clips_enemigo_noche_v187", []):
+		var reproductor = dato[0] as AnimationPlayer
+		if not is_instance_valid(reproductor):
+			continue
+		var idle = str(dato[1])
+		var caminar = str(dato[2])
+		var correr = str(dato[3])
+		var volar = str(dato[4])
+		var elegido = idle
+		if tipo in ["volador_magico", "dragon_pequeno"] and volar != "":
+			elegido = volar
+		elif rapidez > 2.4 and correr != "":
+			elegido = correr
+		elif rapidez > 0.15:
+			elegido = caminar if caminar != "" else correr
+		if elegido != "" and (reproductor.current_animation != elegido or not reproductor.is_playing()):
+			var animacion = reproductor.get_animation(elegido)
+			if animacion != null:
+				animacion.loop_mode = Animation.LOOP_LINEAR
+			reproductor.play(elegido, 0.18)
+
+
+# Proyectil ligero del hechicero nocturno y del mini dragón.
+func _crear_proyectil_enemigo_noche_v187(enemigo: Node3D, danio: float, color: Color, tipo: String) -> void:
+	var proyectil = Node3D.new()
+	proyectil.name = "Proyectil_Enemigo_Noche_V187"
+	add_child(proyectil)
+	proyectil.global_position = enemigo.global_position + Vector3(0, 1.65, 0)
+	var orbe = esfera(proyectil, Vector3.ZERO, Vector3(0.36, 0.36, 0.36), color)
+	var material_orbe = StandardMaterial3D.new()
+	material_orbe.albedo_color = color
+	material_orbe.emission_enabled = true
+	material_orbe.emission = color
+	material_orbe.emission_energy_multiplier = 1.45
+	material_orbe.roughness = 0.3
+	orbe.material_override = material_orbe
+	var destino = jugador.global_position + Vector3(0, 0.35, 0)
+	var tween = create_tween()
+	tween.tween_property(proyectil, "global_position", destino, 0.82)
+	tween.tween_callback(_resolver_proyectil_enemigo_noche_v187.bind(proyectil, destino, danio, tipo))
+
+
+func _resolver_proyectil_enemigo_noche_v187(proyectil: Node3D, destino: Vector3, danio: float, tipo: String) -> void:
+	if is_instance_valid(proyectil):
+		proyectil.queue_free()
+	if jugador == null or muriendo or reapareciendo or tiempo_proteccion_reaparicion > 0.0:
+		return
+	if jugador.global_position.distance_to(destino) <= 3.2:
+		if amuleto_proteccion:
+			danio *= 0.65
+		vida = maxf(0.0, vida - danio)
+		mostrar_flash_danio(danio)
+		mostrar_aviso("¡%s te alcanzó! -%d vida" % [tipo, int(danio)])
+		if vida <= 0.0:
+			iniciar_muerte()
+
+
+# IA para enemigos terrestres, hechicero volador y mini dragón volador.
+func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, direccion: Vector3, distancia: float) -> void:
+	var tipo = str(enemigo.get_meta("enemigo_noche_tipo_v187", "espada"))
+	var cooldown = maxf(0.0, float(enemigo.get_meta("reloj_ataque_noche_v187", 0.0)) - delta)
+	var direccion_plana = Vector3(direccion.x, 0.0, direccion.z)
+	if direccion_plana.length_squared() > 0.001:
+		direccion_plana = direccion_plana.normalized()
+	var rapidez_horizontal = 0.0
+	var danio_cuerpo = 12.0
+
+	match tipo:
+		"espada":
+			danio_cuerpo = 13.0
+			if distancia > 1.75:
+				enemigo.velocity.x = direccion_plana.x * 2.65
+				enemigo.velocity.z = direccion_plana.z * 2.65
+			else:
+				enemigo.velocity.x = 0.0
+				enemigo.velocity.z = 0.0
+				if cooldown <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
+					vida = maxf(0.0, vida - danio_cuerpo)
+					mostrar_flash_danio(danio_cuerpo)
+					mostrar_aviso("¡El guerrero nocturno te golpeó con su espada!")
+					cooldown = 1.25
+		"garras":
+			danio_cuerpo = 17.0
+			if distancia > 1.55:
+				enemigo.velocity.x = direccion_plana.x * 3.25
+				enemigo.velocity.z = direccion_plana.z * 3.25
+			else:
+				enemigo.velocity.x = 0.0
+			enemigo.velocity.z = 0.0
+				if cooldown <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
+					vida = maxf(0.0, vida - danio_cuerpo)
+					mostrar_flash_danio(danio_cuerpo)
+					mostrar_aviso("¡La bestia de garras te alcanzó!")
+					cooldown = 0.95
+		"volador_magico":
+			var objetivo_y = jugador.global_position.y + 4.0
+			enemigo.velocity.y = clampf((objetivo_y - enemigo.global_position.y) * 1.8, -3.2, 3.2)
+			var movimiento = Vector3.ZERO
+			if distancia > 18.0:
+				movimiento = direccion_plana * 2.0
+			elif distancia < 11.0:
+				movimiento = -direccion_plana * 1.8
+			else:
+				movimiento = Vector3(-direccion_plana.z, 0.0, direccion_plana.x) * 1.25
+			enemigo.velocity.x = movimiento.x
+			enemigo.velocity.z = movimiento.z
+			danio_cuerpo = 9.0
+			var reloj_proyectil = maxf(0.0, float(enemigo.get_meta("reloj_proyectil_noche_v187", 1.0)) - delta)
+			if distancia < 38.0 and reloj_proyectil <= 0.0:
+				_crear_proyectil_enemigo_noche_v187(enemigo, 12.0 + noches * 0.8, Color("#a66cff"), "Hechicero volador")
+				reloj_proyectil = 2.8
+			enemigo.set_meta("reloj_proyectil_noche_v187", reloj_proyectil)
+		"dragon_pequeno":
+			var objetivo_y_dragon = jugador.global_position.y + 2.8
+			enemigo.velocity.y = clampf((objetivo_y_dragon - enemigo.global_position.y) * 1.9, -3.5, 3.5)
+			if distancia > 2.35:
+				enemigo.velocity.x = direccion_plana.x * 3.65
+				enemigo.velocity.z = direccion_plana.z * 3.65
+			else:
+				enemigo.velocity.x = 0.0
+				enemigo.velocity.z = 0.0
+				if cooldown <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
+					vida = maxf(0.0, vida - 15.0)
+					mostrar_flash_danio(15.0)
+					mostrar_aviso("¡El mini dragón te atacó!")
+					cooldown = 1.05
+			var reloj_fuego_dragon = maxf(0.0, float(enemigo.get_meta("reloj_proyectil_noche_v187", 3.0)) - delta)
+			if distancia < 22.0 and reloj_fuego_dragon <= 0.0:
+				_crear_proyectil_enemigo_noche_v187(enemigo, 10.0 + noches * 0.7, Color("#ff733d"), "Mini dragón")
+				reloj_fuego_dragon = 3.8
+			enemigo.set_meta("reloj_proyectil_noche_v187", reloj_fuego_dragon)
+
+	if tipo in ["espada", "garras"]:
+		if not enemigo.is_on_floor():
+			enemigo.velocity.y -= 9.8 * delta
+		else:
+			enemigo.velocity.y = 0.0
+	enemigo.move_and_slide()
+	enemigo.set_meta("reloj_ataque_noche_v187", cooldown)
+	if Vector2(enemigo.velocity.x, enemigo.velocity.z).length() > 0.08:
+		var rumbo = atan2(-enemigo.velocity.x, -enemigo.velocity.z)
+		enemigo.rotation.y = lerp_angle(enemigo.rotation.y, rumbo, clampf(delta * 7.0, 0.0, 1.0))
+	rapidez_horizontal = Vector2(enemigo.velocity.x, enemigo.velocity.z).length()
+	_animar_enemigo_noche_glb_v187(enemigo, rapidez_horizontal)
+	if vida <= 0.0:
+		iniciar_muerte()
+
+
 func crear_monstruo():
 	var enemigo = CharacterBody3D.new()
 	var angulo = randf_range(0, TAU)
-	enemigo.position = jugador.position + Vector3(
-		cos(angulo) * 18, 1, sin(angulo) * 18)
+	enemigo.position = jugador.position + Vector3(cos(angulo) * 18.0, 1.0, sin(angulo) * 18.0)
 	enemigo.set_meta("enemigo", true)
-	# Las criaturas nocturnas también ganan resistencia con cada noche sobrevivida.
-	var vida_monstruo_v160 = mini(70 + noches * 12, 280)
-	enemigo.set_meta("vida", vida_monstruo_v160)
-	enemigo.set_meta("vida_max", vida_monstruo_v160)
+	enemigo.set_meta("enemigo_noche_v187", true)
+
+	# Rotación equilibrada de los cuatro enemigos planeados para las oleadas nocturnas.
+	var indice_tipo_v187 = contador_enemigos_noche_v187 % 4
+	contador_enemigos_noche_v187 += 1
+	var tipo_noche_v187 = "espada"
+	var nombre_noche_v187 = "Guerrero nocturno"
+	var ruta_modelo_v187 = "res://assets/models/Orc Enemy.glb"
+	var tamano_modelo_v187 = Vector3(2.0, 2.8, 2.0)
+	var color_respaldo_v187 = Color("#756a50")
+	var vida_base_v187 = 115
+	match indice_tipo_v187:
+		0:
+			tipo_noche_v187 = "espada"
+			nombre_noche_v187 = "Guerrero nocturno"
+			ruta_modelo_v187 = "res://assets/models/Orc Enemy.glb"
+			tamano_modelo_v187 = Vector3(2.0, 2.8, 2.0)
+			color_respaldo_v187 = Color("#756a50")
+			vida_base_v187 = 125
+		1:
+			tipo_noche_v187 = "garras"
+			nombre_noche_v187 = "Bestia de garras"
+			ruta_modelo_v187 = "res://assets/models/Blue Demon.glb"
+			tamano_modelo_v187 = Vector3(2.3, 2.8, 2.2)
+			color_respaldo_v187 = Color("#3f5677")
+			vida_base_v187 = 140
+		2:
+			tipo_noche_v187 = "volador_magico"
+			nombre_noche_v187 = "Hechicero volador"
+			ruta_modelo_v187 = "res://assets/models/Ghost.glb"
+			tamano_modelo_v187 = Vector3(2.1, 2.6, 2.1)
+			color_respaldo_v187 = Color("#766a9b")
+			vida_base_v187 = 100
+		3:
+			tipo_noche_v187 = "dragon_pequeno"
+			nombre_noche_v187 = "Mini dragón nocturno"
+			ruta_modelo_v187 = "res://assets/models/Dragon.glb"
+			tamano_modelo_v187 = Vector3(3.2, 2.2, 3.8)
+			color_respaldo_v187 = Color("#a84c37")
+			vida_base_v187 = 165
+
+	enemigo.name = nombre_noche_v187.replace(" ", "_") + "_Noche_%d" % contador_enemigos_noche_v187
+	enemigo.set_meta("enemigo_noche_tipo_v187", tipo_noche_v187)
+	enemigo.set_meta("nombre_enemigo_noche_v187", nombre_noche_v187)
+	enemigo.set_meta("recompensa", 12 + noches * 3)
+	var vida_enemigo_v187 = mini(vida_base_v187 + noches * 14, 420)
+	enemigo.set_meta("vida", vida_enemigo_v187)
+	enemigo.set_meta("vida_max", vida_enemigo_v187)
+	enemigo.set_meta("reloj_ataque_noche_v187", randf_range(0.25, 0.85))
+	enemigo.set_meta("reloj_proyectil_noche_v187", randf_range(0.8, 2.2))
 	add_child(enemigo)
 
-	esfera(enemigo, Vector3(0, 0.9, 0),
-		Vector3(0.8, 1.6, 0.7), Color("#302c42"))
-	esfera(enemigo, Vector3(0, 1.7, 0),
-		Vector3(0.65, 0.65, 0.65), Color("#494258"))
-
-	for x in [-0.15, 0.15]:
-		esfera(enemigo, Vector3(x, 1.8, -0.3),
-			Vector3(0.12, 0.12, 0.12), Color("#ff4444"))
+	var modelo_enemigo_v187: Node3D = null
+	if ResourceLoader.exists(ruta_modelo_v187):
+		modelo_enemigo_v187 = _poner_glb_visual_v144(
+			enemigo, ruta_modelo_v187, "Modelo_Guardian_GLb_V145",
+			Vector3.ZERO, tamano_modelo_v187, 0.0
+		)
+	if modelo_enemigo_v187 == null:
+		# Respaldo geométrico de cada arquetipo si el GLB falla al importar.
+		esfera(enemigo, Vector3(0, 0.9, 0), Vector3(0.8, 1.6, 0.7), color_respaldo_v187)
+		esfera(enemigo, Vector3(0, 1.7, 0), Vector3(0.65, 0.65, 0.65), color_respaldo_v187.lightened(0.15))
+		for lado in [-1.0, 1.0]:
+			esfera(enemigo, Vector3(lado * 0.18, 1.8, -0.3), Vector3(0.12, 0.12, 0.12), Color("#ff4c4c"))
+		if tipo_noche_v187 == "espada":
+			crear_rama_visual(enemigo, Vector3(0.58, 0.9, 0), Vector3(0.85, 1.95, -0.1), 0.07, Color("#c9ced3"))
+		elif tipo_noche_v187 == "garras":
+			for lado in [-1.0, 1.0]:
+				crear_rama_visual(enemigo, Vector3(lado * 0.6, 0.75, -0.15), Vector3(lado * 0.95, 0.35, -0.42), 0.06, Color("#d9dce1"))
+		elif tipo_noche_v187 == "dragon_pequeno":
+			for lado in [-1.0, 1.0]:
+				var ala = caja(enemigo, Vector3(1.3, 0.08, 0.8), Vector3(lado * 0.8, 1.35, 0.25), Color("#6e302c"))
+				ala.rotation.z = lado * 0.35
+		else:
+			esfera(enemigo, Vector3(0, 1.45, 0.2), Vector3(0.75, 0.9, 0.18), color_respaldo_v187.lightened(0.25))
 
 	var col = CollisionShape3D.new()
+	col.name = "Colision_Enemigo_Noche_V187"
 	var shape = CapsuleShape3D.new()
-	shape.radius = 0.35
-	shape.height = 1.8
+	shape.radius = 0.62 if tipo_noche_v187 == "dragon_pequeno" else (0.48 if tipo_noche_v187 == "garras" else 0.40)
+	shape.height = 2.1 if tipo_noche_v187 == "dragon_pequeno" else 1.9
 	col.shape = shape
-	col.position.y = 0.9
+	col.position.y = shape.height * 0.5
 	enemigo.add_child(col)
-	detallar_enemigo_v49(enemigo, false, false)
-	enemigos.append(enemigo)
 
+	if tipo_noche_v187 in ["volador_magico", "dragon_pequeno"]:
+		enemigo.global_position.y = jugador.global_position.y + (4.0 if tipo_noche_v187 == "volador_magico" else 2.8)
+	print("ECLIPSE V187: enemigo nocturno generado | tipo=", nombre_noche_v187, " | GLB=", ruta_modelo_v187 if modelo_enemigo_v187 != null else "respaldo")
+	enemigos.append(enemigo)
 
 func iniciar_muerte():
 	if muriendo or reapareciendo:
@@ -12741,6 +12980,9 @@ func _physics_process(delta):
 			var direccion = jugador.global_position - enemigo.global_position
 			direccion.y = 0
 			var distancia = direccion.length()
+			if enemigo.has_meta("enemigo_noche_tipo_v187"):
+				_actualizar_enemigo_noche_v187(enemigo, delta, direccion, distancia)
+				continue
 
 			var bloqueo_ataque_v146 = maxf(0.0, float(enemigo.get_meta("bloqueo_ataque_v146", 0.0)) - delta)
 			var animacion_ataque_v146 = maxf(0.0, float(enemigo.get_meta("animacion_ataque_v146", 0.0)) - delta)
