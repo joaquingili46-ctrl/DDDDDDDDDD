@@ -12078,7 +12078,7 @@ func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, dire
 				enemigo.velocity.z = direccion_plana.z * 3.25
 			else:
 				enemigo.velocity.x = 0.0
-			enemigo.velocity.z = 0.0
+				enemigo.velocity.z = 0.0
 				if cooldown <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
 					vida = maxf(0.0, vida - danio_cuerpo)
 					mostrar_flash_danio(danio_cuerpo)
@@ -12982,6 +12982,8 @@ func _physics_process(delta):
 			var distancia = direccion.length()
 			if enemigo.has_meta("enemigo_noche_tipo_v187"):
 				_actualizar_enemigo_noche_v187(enemigo, delta, direccion, distancia)
+				if muriendo:
+					return
 				continue
 
 			var bloqueo_ataque_v146 = maxf(0.0, float(enemigo.get_meta("bloqueo_ataque_v146", 0.0)) - delta)
