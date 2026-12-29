@@ -1,5 +1,8 @@
 extends Node3D
 
+# V171: modo temporal de prueba: iniciar y reaparecer en la Isla Volcánica junto al Mago de Fuego.
+const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
+
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
 var mezcla_movimiento_v47: float = 0.0
 var mezcla_carrera_v47: float = 0.0
@@ -365,6 +368,11 @@ var danos = {
 	"Pala": 7,
 	"Báculo arcano": 28
 }
+
+
+func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
+	# Isla Volcánica centrada en (900, 0, -900); punto seco y despejado al sur del mago.
+	return Vector3(900.0, 2.0, -855.0)
 
 
 func _ready():
@@ -878,7 +886,8 @@ func guardar_partida_v139(slot: int) -> bool:
 func _aplicar_guardado_v139(datos: Dictionary):
 	if jugador == null or not is_instance_valid(jugador):
 		return
-	jugador.global_position = _vector3_guardado_v139(datos.get("posicion_jugador", []), jugador.global_position)
+	# V171: durante las pruebas, cargar cualquier partida también lleva a la Isla Volcánica.
+	jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else _vector3_guardado_v139(datos.get("posicion_jugador", []), jugador.global_position)
 	jugador.rotation = _vector3_guardado_v139(datos.get("rotacion_jugador", []), jugador.rotation)
 	if camara != null:
 		camara.rotation = _vector3_guardado_v139(datos.get("rotacion_camara", []), camara.rotation)
@@ -8215,8 +8224,8 @@ func crear_jugador():
 	jugador.floor_constant_speed = true
 	jugador.floor_stop_on_slope = true
 	jugador.safe_margin = 0.035
-	# V169: spawn normal en el continente; el altar activo lo sustituye al reaparecer.
-	jugador.position = Vector3(0, 2, 0)
+	# V171: spawn temporal de prueba en la Isla Volcánica, cerca del Mago de Fuego.
+	jugador.position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else Vector3(0, 2, 0)
 	add_child(jugador)
 
 	var col = CollisionShape3D.new()
@@ -11459,7 +11468,8 @@ func reaparecer():
 		mapa_hud.queue_redraw()
 
 	if jugador != null:
-		jugador.global_position = punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else Vector3(0, 2, 0)
+		# V171: el modo de prueba mantiene al jugador en la Isla Volcánica al reaparecer.
+		jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else (punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else Vector3(0, 2, 0))
 		jugador.velocity = Vector3.ZERO
 		jugador.rotation = Vector3.ZERO
 	if camara != null:
