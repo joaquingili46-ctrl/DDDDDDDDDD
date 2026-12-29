@@ -4556,27 +4556,30 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.position = pos
 	mago.set_meta("mago", true)
 	mago.set_meta("enemigo", true)
-	# Los cuatro guardianes son enemigos de progresión avanzada; el Archimago tiene más vida.
-	var vidas_magicas_v160: Array[int] = [900, 1050, 1200, 1600]
-	var vida_guardian_v160 = vidas_magicas_v160[clampi(indice, 0, vidas_magicas_v160.size() - 1)]
-	mago.set_meta("vida", vida_guardian_v160)
-	mago.set_meta("vida_max", vida_guardian_v160)
+	var es_mago_hielo_v163 = nombre == "Mago de hielo"
+	# V163: guardianes resistentes; el Mago de Hielo gana más vida para el combate de prueba.
+	var vidas_magicas_v163: Array[int] = [900, 1050, 1650, 1900]
+	var vida_guardian_v163 = vidas_magicas_v163[clampi(indice, 0, vidas_magicas_v163.size() - 1)]
+	mago.set_meta("vida", vida_guardian_v163)
+	mago.set_meta("vida_max", vida_guardian_v163)
 	mago.set_meta("recompensa", 55 + indice * 20)
-	mago.set_meta("reloj_lanzamiento", randf_range(1.0, 2.5))
-	mago.set_meta("danio_magico", 9 + indice * 2)
-	mago.set_meta("elemento_magico_v159", "hielo" if nombre == "Mago de hielo" else ("fuego" if nombre == "Mago de fuego" else ("sombras" if nombre == "Mago de sombras" else "arcano")))
+	mago.set_meta("reloj_lanzamiento", randf_range(0.35, 0.8) if es_mago_hielo_v163 else randf_range(1.0, 2.5))
+	mago.set_meta("danio_magico", 18 if es_mago_hielo_v163 else 9 + indice * 2)
+	mago.set_meta("elemento_magico_v159", "hielo" if es_mago_hielo_v163 else ("fuego" if nombre == "Mago de fuego" else ("sombras" if nombre == "Mago de sombras" else "arcano")))
+	mago.set_meta("lado_orbita_mago_hielo_v163", -1.0 if randf() < 0.5 else 1.0)
+	mago.set_meta("estado_movimiento_mago_hielo_v163", false)
 	add_child(mago)
 
 	var col = CollisionShape3D.new()
 	var forma = CapsuleShape3D.new()
-	forma.radius = 0.55
-	forma.height = 2.8
+	forma.radius = 0.62 if es_mago_hielo_v163 else 0.55
+	forma.height = 3.5 if es_mago_hielo_v163 else 2.8
 	col.shape = forma
-	col.position.y = 1.35
+	col.position.y = 1.7 if es_mago_hielo_v163 else 1.35
 	mago.add_child(col)
 
 	var modelo_glb_mago: Node3D = null
-	if nombre == "Mago de hielo":
+	if es_mago_hielo_v163:
 		var ruta_mago_hielo = "res://assets/models/magos/mago-hielo.glb"
 		if ResourceLoader.exists(ruta_mago_hielo):
 			modelo_glb_mago = _poner_glb_visual_v144(
@@ -4588,14 +4591,16 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				0.0
 			)
 			if modelo_glb_mago != null:
-				var animacion_reposo = _reproducir_clip_aldeano_v153(modelo_glb_mago, "idle")
-				if not animacion_reposo:
-					animacion_reposo = _reproducir_clip_aldeano_v153(modelo_glb_mago, "stand")
-				if not animacion_reposo:
-					animacion_reposo = _reproducir_clip_aldeano_v153(modelo_glb_mago, "breath")
-				print("ECLIPSE V159: Mago de Hielo GLB integrado | ruta=", ruta_mago_hielo, " | animación reposo=", animacion_reposo)
+				# Aumentamos solo la altura para que conserve su anchura y proporciones.
+				var escala_mago_hielo_v163 = modelo_glb_mago.scale
+				escala_mago_hielo_v163.y *= 1.22
+				modelo_glb_mago.scale = escala_mago_hielo_v163
+				mago.set_meta("modelo_visual_mago_hielo_v163", modelo_glb_mago)
+				mago.set_meta("posicion_base_modelo_hielo_v163", modelo_glb_mago.position)
+				var animacion_reposo_v163 = _cambiar_animacion_mago_hielo_v163(mago, false)
+				print("ECLIPSE V163: Mago de Hielo GLB | escala vertical +22% | animación reposo=", animacion_reposo_v163)
 		else:
-			push_warning("ECLIPSE V159: no se encontró " + ruta_mago_hielo + ". Se usará el mago de respaldo.")
+			push_warning("ECLIPSE V163: no se encontró " + ruta_mago_hielo + ". Se usará el mago de respaldo.")
 
 	if modelo_glb_mago == null:
 		# Respaldo procedural para los otros guardianes y si el GLB de hielo no carga.
@@ -4609,23 +4614,89 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	objetos_mapa.append(pos)
 
 
+func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
+	var modelo = mago.get_meta("modelo_visual_mago_hielo_v163", null) as Node3D
+	if modelo == null or not is_instance_valid(modelo):
+		return false
+	var patrones = ["walk", "walking", "run", "running", "locomotion", "move"] if en_movimiento else ["idle", "stand", "breath", "rest"]
+	var reproductores: Array[AnimationPlayer] = []
+	recopilar_animadores_fauna_v123(modelo, reproductores)
+	for reproductor in reproductores:
+		for clip in reproductor.get_animation_list():
+			var nombre_clip = str(clip).to_lower()
+			for patron in patrones:
+				if patron in nombre_clip:
+					var animacion = reproductor.get_animation(clip)
+					if animacion != null:
+						animacion.loop_mode = Animation.LOOP_LINEAR
+						if reproductor.current_animation != str(clip):
+							reproductor.play(str(clip), 0.14)
+						mago.set_meta("clip_animacion_mago_hielo_v163", str(clip))
+						return true
+	return false
+
+
+func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distancia: float) -> void:
+	var hacia_jugador = jugador.global_position - mago.global_position
+	hacia_jugador.y = 0.0
+	if hacia_jugador.length_squared() < 0.001:
+		return
+	var distancia_horizontal = hacia_jugador.length()
+	var direccion_hacia = hacia_jugador.normalized()
+	var direccion_movimiento = Vector3.ZERO
+	var velocidad = 0.0
+	if distancia_horizontal > 13.0:
+		direccion_movimiento = direccion_hacia
+		velocidad = 3.25
+	elif distancia_horizontal < 8.5:
+		direccion_movimiento = -direccion_hacia
+		velocidad = 2.8
+	else:
+		var lado = float(mago.get_meta("lado_orbita_mago_hielo_v163", 1.0))
+		direccion_movimiento = Vector3(-direccion_hacia.z, 0.0, direccion_hacia.x) * lado
+		velocidad = 2.25
+
+	if direccion_movimiento.length_squared() > 0.001:
+		direccion_movimiento = direccion_movimiento.normalized()
+		mago.global_position += direccion_movimiento * velocidad * delta
+		mago.rotation.y = lerp_angle(mago.rotation.y, atan2(-direccion_hacia.x, -direccion_hacia.z), clampf(delta * 5.0, 0.0, 1.0))
+
+	var modelo = mago.get_meta("modelo_visual_mago_hielo_v163", null) as Node3D
+	var estado_movimiento = direccion_movimiento.length_squared() > 0.001
+	var estado_anterior = bool(mago.get_meta("estado_movimiento_mago_hielo_v163", false))
+	if estado_movimiento != estado_anterior:
+		var tiene_clip = _cambiar_animacion_mago_hielo_v163(mago, estado_movimiento)
+		mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", tiene_clip)
+		mago.set_meta("estado_movimiento_mago_hielo_v163", estado_movimiento)
+	if modelo != null and is_instance_valid(modelo) and not bool(mago.get_meta("tiene_animacion_movimiento_mago_hielo_v163", false)):
+		var base: Vector3 = mago.get_meta("posicion_base_modelo_hielo_v163", modelo.position)
+		if estado_movimiento:
+			var fase = float(Time.get_ticks_msec()) * 0.012
+			modelo.position = base + Vector3(0.0, absf(sin(fase)) * 0.065, 0.0)
+			modelo.rotation.z = sin(fase * 0.5) * 0.025
+		else:
+			modelo.position = base
+			modelo.rotation.z = 0.0
+
+
 func crear_proyectil_magico(mago: Node3D):
 	reproducir_sonido("sonido_magia", -9.0)
+	var es_hielo_v163 = str(mago.get_meta("elemento_magico_v159", "")) == "hielo"
 	var proyectil = Node3D.new()
-	proyectil.name = "ProyectilArcano"
+	proyectil.name = "Proyectil_Hielo_V163" if es_hielo_v163 else "ProyectilArcano"
 	add_child(proyectil)
-	proyectil.global_position = mago.global_position + Vector3(0, 2.0, 0)
-	var color = Color("#a78be8")
-	esfera(proyectil, Vector3.ZERO, Vector3(0.48, 0.48, 0.48), color)
+	proyectil.global_position = mago.global_position + Vector3(0, 2.35 if es_hielo_v163 else 2.0, 0)
+	var color = Color("#74d9ff") if es_hielo_v163 else Color("#a78be8")
+	esfera(proyectil, Vector3.ZERO, Vector3(0.54, 0.54, 0.54) if es_hielo_v163 else Vector3(0.48, 0.48, 0.48), color)
 	var luz_orbe = OmniLight3D.new()
 	luz_orbe.light_color = color
-	luz_orbe.light_energy = 1.5
-	luz_orbe.omni_range = 4.0
+	luz_orbe.light_energy = 1.8 if es_hielo_v163 else 1.5
+	luz_orbe.omni_range = 4.5 if es_hielo_v163 else 4.0
 	proyectil.add_child(luz_orbe)
 	var destino = jugador.global_position + Vector3(0, 0.35, 0)
 	var danio = float(mago.get_meta("danio_magico", 10))
 	var tween = create_tween()
-	tween.tween_property(proyectil, "global_position", destino, 0.9)
+	tween.tween_property(proyectil, "global_position", destino, 0.52 if es_hielo_v163 else 0.9)
 	tween.tween_callback(resolver_proyectil_magico.bind(proyectil, destino, danio))
 
 
@@ -4651,11 +4722,15 @@ func actualizar_magia(delta: float):
 	for mago in magos:
 		if not is_instance_valid(mago):
 			continue
-		var reloj = maxf(0.0, float(mago.get_meta("reloj_lanzamiento", 0.0)) - delta)
+		var es_hielo_v163 = str(mago.get_meta("elemento_magico_v159", "")) == "hielo"
 		var distancia = mago.global_position.distance_to(jugador.global_position)
-		if distancia < 30.0 and distancia > 3.0 and reloj <= 0.0:
+		if es_hielo_v163 and distancia < 58.0 and distancia > 3.0:
+			_actualizar_movimiento_mago_hielo_v163(mago, delta, distancia)
+		var reloj = maxf(0.0, float(mago.get_meta("reloj_lanzamiento", 0.0)) - delta)
+		var alcance = 48.0 if es_hielo_v163 else 30.0
+		if distancia < alcance and distancia > 3.0 and reloj <= 0.0:
 			crear_proyectil_magico(mago)
-			reloj = 3.4
+			reloj = 1.8 if es_hielo_v163 else 3.4
 		mago.set_meta("reloj_lanzamiento", reloj)
 
 
