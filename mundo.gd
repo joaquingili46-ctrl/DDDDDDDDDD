@@ -4416,6 +4416,10 @@ func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
 
 
 func esta_en_agua(pos: Vector3) -> bool:
+	# V189: el borde circular de la isla de fuego no debe extenderse como un cuadrado.
+	var distancia_fuego_v189 = Vector2(pos.x - 900.0, pos.z + 900.0).length()
+	if not en_cueva and distancia_fuego_v189 > 54.0 and distancia_fuego_v189 < 180.0:
+		return true
 	# Las explanadas de castillos y sus alrededores nunca se consideran agua,
 	# aunque un lago o un tramo de río pase cerca de la estructura.
 	if esta_en_zona_tierra_segura(pos):
@@ -12665,6 +12669,20 @@ func _physics_process(delta):
 	if reloj_peligros_opt >= 0.10:
 		actualizar_peligros(reloj_peligros_opt)
 		reloj_peligros_opt = 0.0
+	# V189: red de seguridad al caer de la isla al mar. Evita la caida infinita
+	# si el jugador cruza el borde entre dos pasos de fisica.
+	if jugador != null and not en_cueva and not barco_montado and not dragon_montado:
+		var pos_fuego_v189 = jugador.global_position
+		var distancia_fuego_v189 = Vector2(pos_fuego_v189.x - 900.0, pos_fuego_v189.z + 900.0).length()
+		if distancia_fuego_v189 > 51.0 and distancia_fuego_v189 < 180.0 and pos_fuego_v189.y < -1.5:
+			nadando = true
+			profundidad_nado_oceano_v185 = 0.1
+			jugador.global_position.y = -0.50
+			jugador.velocity.y = 0.0
+			siguiendo_caida = false
+			tiempo_ahogo = 0.0
+			reloj_danio_ahogo = 0.0
+			mostrar_aviso("Entraste al océano. ESPACIO para subir · CTRL para bucear.")
 	actualizar_danio_caida()
 	reloj_audio_opt += delta
 	if reloj_audio_opt >= 0.35:
