@@ -1,6 +1,7 @@
 extends Node3D
 
-# V202: respawn de guardianes y magos; semilla y domesticación exclusiva del dragón de fuego; Plate King S.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
+# V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
+# Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
 
 const CAPACIDAD_AGUA_V186: int = 10
@@ -426,6 +427,8 @@ func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
 
 func _ready():
 	cargar_opciones()
+	for receta_armadura_v203 in datos_armadura_v203.keys():
+		desbloqueados[str(receta_armadura_v203)] = true
 	if not MODO_GUARDADO_DESACTIVADO_V185:
 		_preparar_carga_inicio_v139()
 		nueva_partida_pendiente_v139 = FileAccess.file_exists("user://pending_new_game_v139.txt")
@@ -611,7 +614,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 202  ·  DRAGÓN DE FUEGO Y RESPAWNS"
+			version.text = "VERSIÓN 203  ·  ARMADURAS Y RESPAWNS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -927,7 +930,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 202,
+		"version_guardado": 203,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -958,7 +961,8 @@ func guardar_partida_v139(slot: int) -> bool:
 		"estructuras": _capturar_estructuras_v139(),
 		"dragones_domesticados": _capturar_dragones_domesticados_v139(),
 		"respawn_castillos_v202": respawn_castillos_v202.duplicate(true),
-		"respawn_magos_v202": respawn_magos_v202.duplicate(true)
+		"respawn_magos_v202": respawn_magos_v202.duplicate(true),
+		"armadura_equipo_v203": armadura_equipo_v203.duplicate(true)
 	}
 	var archivo = FileAccess.open(_ruta_guardado_v139(slot), FileAccess.WRITE)
 	if archivo == null:
@@ -998,6 +1002,10 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	respawn_castillos_v202 = castillos_guardados_v202.duplicate(true) if castillos_guardados_v202 is Dictionary else {}
 	var magos_guardados_v202 = datos.get("respawn_magos_v202", {})
 	respawn_magos_v202 = magos_guardados_v202.duplicate(true) if magos_guardados_v202 is Dictionary else {}
+	var armadura_guardada_v203 = datos.get("armadura_equipo_v203", {})
+	if armadura_guardada_v203 is Dictionary:
+		armadura_equipo_v203 = armadura_guardada_v203.duplicate(true)
+	_actualizar_defensa_armadura_v203()
 	noches = int(datos.get("noches", noches))
 	tiempo = float(datos.get("tiempo", tiempo))
 	duracion = 720.0 # V160: día de 6 min + noche de 6 min, también para partidas antiguas.
@@ -1011,6 +1019,8 @@ func _aplicar_guardado_v139(datos: Dictionary):
 		herramientas = herramientas_guardadas.duplicate()
 	desbloqueados = datos.get("desbloqueados", desbloqueados).duplicate(true)
 	mejoras = datos.get("mejoras", mejoras).duplicate(true)
+	for receta_armadura_v203 in datos_armadura_v203.keys():
+		desbloqueados[str(receta_armadura_v203)] = true
 	equipado = str(datos.get("equipado", "Manos"))
 	chaleco_salvavidas = bool(datos.get("chaleco_salvavidas", false))
 	aletas_nado = bool(datos.get("aletas_nado", false))
@@ -5063,10 +5073,10 @@ func resolver_proyectil_magico(proyectil: Node3D, destino: Vector3, danio: float
 	if jugador.global_position.distance_to(destino) <= 3.0:
 		if amuleto_proteccion:
 			danio *= 0.65
-		vida = maxf(0.0, vida - danio)
-		mostrar_flash_danio(danio)
+		vida = maxf(0.0, vida - _reducir_danio_por_armadura_v203(danio))
+		mostrar_flash_danio(_reducir_danio_por_armadura_v203(danio))
 		reproducir_sonido("sonido_danio", -7.0)
-		mostrar_aviso("¡Un mago te alcanzó con magia! -%d vida" % int(danio))
+		mostrar_aviso("¡Un mago te alcanzó con magia! -%d vida" % int(_reducir_danio_por_armadura_v203(danio)))
 		if vida <= 0.0:
 			iniciar_muerte()
 
@@ -9899,6 +9909,40 @@ func desbloquear():
 		desbloqueados[receta] = true
 
 
+func _actualizar_defensa_armadura_v203() -> void:
+	defensa_armadura_v203 = 0
+	for slot_armadura_v203 in armadura_equipo_v203.keys():
+		var pieza_equipo_v203 = str(armadura_equipo_v203.get(slot_armadura_v203, ""))
+		if datos_armadura_v203.has(pieza_equipo_v203):
+			defensa_armadura_v203 += int(datos_armadura_v203[pieza_equipo_v203].get("defensa", 0))
+
+
+func equipar_armadura_v203(nombre: String) -> void:
+	if not datos_armadura_v203.has(nombre) or int(inventario.get(nombre, 0)) <= 0:
+		return
+	var slot_armadura_v203 = str(datos_armadura_v203[nombre].get("slot", ""))
+	if slot_armadura_v203.is_empty():
+		return
+	var anterior_armadura_v203 = str(armadura_equipo_v203.get(slot_armadura_v203, ""))
+	if anterior_armadura_v203 == nombre:
+		mostrar_aviso("Esa pieza ya está equipada.")
+		return
+	if not anterior_armadura_v203.is_empty():
+		inventario[anterior_armadura_v203] = int(inventario.get(anterior_armadura_v203, 0)) + 1
+	inventario[nombre] = int(inventario.get(nombre, 0)) - 1
+	armadura_equipo_v203[slot_armadura_v203] = nombre
+	_actualizar_defensa_armadura_v203()
+	mostrar_aviso("Equipaste %s. Defensa total: %d." % [nombre, defensa_armadura_v203])
+	actualizar_hud()
+	cerrar_menu()
+	abrir_menu("Inventario")
+
+
+func _reducir_danio_por_armadura_v203(danio_entrada: float) -> float:
+	var reduccion_v203 = clampf(float(defensa_armadura_v203) * 0.025, 0.0, 0.55)
+	return danio_entrada * (1.0 - reduccion_v203)
+
+
 func estacion_requerida(nombre: String) -> String:
 	# V199: cada receta pertenece a una estación concreta.
 	if nombre in ["Barco", "Hacha madera", "Pico madera", "Pala", "Antorcha", "Espada de madera", "Arco", "Flechas x5", "Chaleco salvavidas", "Aletas", "Poción curativa"]:
@@ -11645,10 +11689,10 @@ func abrir_menu(nombre: String):
 		lista.add_child(equipo_grilla)
 		var slots_equipo = [
 			["MANO PRINCIPAL", equipado],
-			["CASCO", "Sin equipar"],
-			["PECHERA", "Sin equipar"],
-			["PANTALONES", "Sin equipar"],
-			["BOTAS", "Sin equipar"],
+			["CASCO", str(armadura_equipo_v203.get("Casco", "")) if str(armadura_equipo_v203.get("Casco", "")) != "" else "Sin equipar"],
+			["PECHERA", str(armadura_equipo_v203.get("Pechera", "")) if str(armadura_equipo_v203.get("Pechera", "")) != "" else "Sin equipar"],
+			["PANTALONES", str(armadura_equipo_v203.get("Pantalones", "")) if str(armadura_equipo_v203.get("Pantalones", "")) != "" else "Sin equipar"],
+			["BOTAS", str(armadura_equipo_v203.get("Botas", "")) if str(armadura_equipo_v203.get("Botas", "")) != "" else "Sin equipar"],
 			["ESCUDO", "Sin equipar"],
 			["EQUIPO DE AGUA", ("Chaleco y aletas" if chaleco_salvavidas and aletas_nado else ("Chaleco" if chaleco_salvavidas else ("Aletas" if aletas_nado else "Vacío")))]
 		]
@@ -11681,7 +11725,7 @@ func abrir_menu(nombre: String):
 			columna_equipo.add_child(valor_slot)
 
 		var nota_equipo = Label.new()
-		nota_equipo.text = "Los espacios de casco, pechera, pantalones, botas y escudo están preparados. Todavía falta crear sus objetos y estadísticas."
+		nota_equipo.text = "Defensa total: %d. La obsidiana ofrece la mayor protección. Las mallas visuales aún deben adaptarse al esqueleto de Plate King S." % defensa_armadura_v203
 		nota_equipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nota_equipo.add_theme_font_size_override("font_size", 10)
 		nota_equipo.add_theme_color_override("font_color", Color("#9da69f"))
@@ -11705,7 +11749,8 @@ func abrir_menu(nombre: String):
 			["MATERIALES", ["Madera", "Piedra", "Fibra", "Cuerda", "Cuero", "Plumas"]],
 			["MINERALES", ["Hierro", "Oro", "Cobre", "Carbón", "Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana", "Perlas"]],
 			["COMIDA Y BEBIDA", ["Carne", "Carne cocida", "Pescado", "Bayas", "Hongos", "Agua"]],
-			["CONSUMIBLES Y OBJETOS ESPECIALES", ["Poción curativa", "Hierbas medicinales", "Flores lunares", "Resina", "Antorcha"]]
+			["CONSUMIBLES Y OBJETOS ESPECIALES", ["Poción curativa", "Hierbas medicinales", "Flores lunares", "Resina", "Antorcha"]],
+			["ARMADURAS", ["Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Botas de hierro", "Casco de oro", "Pechera de oro", "Pantalones de oro", "Botas de oro", "Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana", "Botas de obsidiana"]]
 		]
 		var materiales_ya_mostrados_v200: Dictionary = {}
 		var hay_objetos_v200 = false
@@ -11787,6 +11832,26 @@ func abrir_menu(nombre: String):
 			grilla_herramientas_v200.add_child(boton_herramienta_v200)
 			boton_herramienta_v200.pressed.connect(seleccionar.bind(str(herramienta_v200)))
 
+		var titulo_armaduras_v203 = Label.new()
+		titulo_armaduras_v203.text = "EQUIPAR ARMADURAS"
+		titulo_armaduras_v203.add_theme_font_size_override("font_size", 14)
+		titulo_armaduras_v203.add_theme_color_override("font_color", Color("#d8c39a"))
+		lista.add_child(titulo_armaduras_v203)
+		var grilla_armaduras_v203 = GridContainer.new()
+		grilla_armaduras_v203.columns = 3
+		grilla_armaduras_v203.add_theme_constant_override("h_separation", 7)
+		grilla_armaduras_v203.add_theme_constant_override("v_separation", 7)
+		lista.add_child(grilla_armaduras_v203)
+		for pieza_armadura_v203 in datos_armadura_v203.keys():
+			var cantidad_armadura_v203 = int(inventario.get(pieza_armadura_v203, 0))
+			if cantidad_armadura_v203 <= 0:
+				continue
+			var boton_armadura_v203 = Button.new()
+			boton_armadura_v203.text = "Equipar " + str(pieza_armadura_v203) + " ×" + str(cantidad_armadura_v203)
+			boton_armadura_v203.custom_minimum_size = Vector2(155, 42)
+			grilla_armaduras_v203.add_child(boton_armadura_v203)
+			boton_armadura_v203.pressed.connect(equipar_armadura_v203.bind(str(pieza_armadura_v203)))
+
 		var titulo_consumibles = Label.new()
 		titulo_consumibles.text = "CONSUMIBLES"
 		titulo_consumibles.add_theme_font_size_override("font_size", 14)
@@ -11854,7 +11919,8 @@ func abrir_menu(nombre: String):
 			grupos_recetas_v200 = [
 				["HERRAMIENTAS DE PIEDRA Y HIERRO", ["Pico piedra", "Pico hierro", "Hacha piedra", "Hacha hierro"]],
 				["ESPADAS", ["Espada de piedra", "Espada de hierro"]],
-				["OBJETOS ARCANOS", ["Báculo arcano", "Amuleto de protección"]]
+				["OBJETOS ARCANOS", ["Báculo arcano", "Amuleto de protección"]],
+				["ARMADURAS", ["Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Botas de hierro", "Casco de oro", "Pechera de oro", "Pantalones de oro", "Botas de oro", "Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana", "Botas de obsidiana"]]
 			]
 		else:
 			grupos_recetas_v200 = [
@@ -12985,9 +13051,9 @@ func _resolver_proyectil_enemigo_noche_v187(proyectil: Node3D, destino: Vector3,
 	if jugador.global_position.distance_to(destino) <= 3.2:
 		if amuleto_proteccion:
 			danio *= 0.65
-		vida = maxf(0.0, vida - danio)
-		mostrar_flash_danio(danio)
-		mostrar_aviso("¡%s te alcanzó! -%d vida" % [tipo, int(danio)])
+		vida = maxf(0.0, vida - _reducir_danio_por_armadura_v203(danio))
+		mostrar_flash_danio(_reducir_danio_por_armadura_v203(danio))
+		mostrar_aviso("¡%s te alcanzó! -%d vida" % [tipo, int(_reducir_danio_por_armadura_v203(danio))])
 		if vida <= 0.0:
 			iniciar_muerte()
 
@@ -13053,8 +13119,8 @@ func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, dire
 				enemigo.velocity.x = 0.0
 				enemigo.velocity.z = 0.0
 				if cooldown <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
-					vida = maxf(0.0, vida - danio_cuerpo)
-					mostrar_flash_danio(danio_cuerpo)
+					vida = maxf(0.0, vida - _reducir_danio_por_armadura_v203(danio_cuerpo))
+					mostrar_flash_danio(_reducir_danio_por_armadura_v203(danio_cuerpo))
 					mostrar_aviso("¡El guerrero nocturno te alcanzó!")
 					cooldown = maxf(0.7, 1.25 - noches_superadas_v188 * 0.025)
 		"garras":
@@ -13067,8 +13133,8 @@ func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, dire
 				enemigo.velocity.x = 0.0
 				enemigo.velocity.z = 0.0
 				if cooldown <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
-					vida = maxf(0.0, vida - danio_cuerpo)
-					mostrar_flash_danio(danio_cuerpo)
+					vida = maxf(0.0, vida - _reducir_danio_por_armadura_v203(danio_cuerpo))
+					mostrar_flash_danio(_reducir_danio_por_armadura_v203(danio_cuerpo))
 					mostrar_aviso("¡La bestia de garras te alcanzó!")
 					cooldown = maxf(0.62, 0.95 - noches_superadas_v188 * 0.02)
 		"volador_magico":
@@ -13642,8 +13708,8 @@ func actualizar_dragones(delta: float):
 				dragon.rotation.y = atan2(-objetivo_ataque.normalized().x, -objetivo_ataque.normalized().z)
 			dragon.set_meta("ataque_anim_hasta_v67", fase + 1.2)
 			var danio_dragon = float(dragon.get_meta("ataque", 12))
-			vida = maxf(0.0, vida - danio_dragon)
-			mostrar_flash_danio(danio_dragon)
+			vida = maxf(0.0, vida - _reducir_danio_por_armadura_v203(danio_dragon))
+			mostrar_flash_danio(_reducir_danio_por_armadura_v203(danio_dragon))
 			reproducir_sonido_3d(dragon, "sonido_dragon_ataque", -4.0)
 			reproducir_sonido("sonido_danio", -7.0)
 			impulso_camara = maxf(impulso_camara, 0.16)
@@ -14006,8 +14072,8 @@ func _physics_process(delta):
 				if enemigo.has_meta("jefe"):
 					if bloqueo_ataque_v146 <= 0.0:
 						if tiempo_proteccion_reaparicion <= 0.0:
-							vida = maxf(0.0, vida - 13.0)
-							mostrar_flash_danio(13.0)
+							vida = maxf(0.0, vida - _reducir_danio_por_armadura_v203(13.0))
+							mostrar_flash_danio(_reducir_danio_por_armadura_v203(13.0))
 							if vida <= 0.0:
 								iniciar_muerte()
 								return
@@ -14017,8 +14083,8 @@ func _physics_process(delta):
 						mostrar_aviso("¡El guardián te golpeó!")
 				else:
 					if tiempo_proteccion_reaparicion <= 0.0:
-						vida = maxf(0.0, vida - delta * 7.0)
-						mostrar_flash_danio(delta * 7.0)
+						vida = maxf(0.0, vida - _reducir_danio_por_armadura_v203(delta * 7.0))
+						mostrar_flash_danio(_reducir_danio_por_armadura_v203(delta * 7.0))
 						if reloj_sonido_enemigo <= 0.0:
 							reproducir_sonido("sonido_danio", -9.0)
 							reloj_sonido_enemigo = 1.0
@@ -14123,8 +14189,8 @@ func _physics_process(delta):
 				var alcance_ataque = 2.2 if tipo_animal == "Cocodrilo" else 1.9
 				if distancia < alcance_ataque and reloj_ataque_animal <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
 					var danio_animal = 11.0 if tipo_animal in ["Oso", "Cocodrilo", "Dinosaurio"] else (10.0 if tipo_animal in ["Alce", "Yeti", "Toro"] else (8.0 if tipo_animal == "Lobo" else 7.0))
-					vida = maxf(0.0, vida - danio_animal)
-					mostrar_flash_danio(danio_animal)
+					vida = maxf(0.0, vida - _reducir_danio_por_armadura_v203(danio_animal))
+					mostrar_flash_danio(_reducir_danio_por_armadura_v203(danio_animal))
 					reproducir_sonido("sonido_animal", -8.0)
 					reproducir_sonido("sonido_danio", -10.0)
 					reloj_ataque_animal = 1.35
