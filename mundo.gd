@@ -1,7 +1,8 @@
 extends Node3D
 
-# V184: murallas laterales continuas en posición fija y jefes de castillo con 600 de vida.
-const MODO_PRUEBA_ISLA_FUEGO_V171: bool = false
+# V185: prueba rápida en Isla de Fuego, pausa temporal de guardados, hundimiento gradual y GLB marinos opcionales.
+const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
+const MODO_GUARDADO_DESACTIVADO_V185: bool = true
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
 var mezcla_movimiento_v47: float = 0.0
@@ -184,6 +185,7 @@ var nivel_mina_actual = 0
 var estacion_fabricacion = ""
 var en_escalera_v103 = false
 var nadando = false
+var profundidad_nado_oceano_v185: float = 0.0
 var salto_agua_activo_v119 = false
 var tiempo_ahogo = 0.0
 var aviso_ahogo_mostrado = false
@@ -203,6 +205,9 @@ var reloj_sonido_pasos = 0.0
 var reloj_sonido_enemigo = 0.0
 var reloj_sonido_fuego = 0.0
 var tiburones: Array[Node3D] = []
+var barcos_oceano_v185: Array[Node3D] = []
+var aviso_modelo_tiburon_v185: bool = false
+var aviso_modelo_barco_v185: bool = false
 var magos: Array[Node3D] = []
 var fuentes_danio_fuego: Array[Node3D] = []
 var fuentes_danio_contacto: Array[Node3D] = []
@@ -371,16 +376,21 @@ var danos = {
 
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
-	# V181: aparece sobre el centro del terreno; luego se ajusta por raycast a la superficie superior.
-	if not _resolver_isla_fuego_flotante_v178().is_empty():
-		return Vector3(900.0, 110.0, -900.0)
-	return Vector3(900.0, 2.0, -870.0)
-
+	# V185: punto de prueba sobre la isla costera nueva, lejos de las escaleras y del volcán.
+	return Vector3(900.0, 2.8, -930.0)
 
 func _ready():
 	cargar_opciones()
-	_preparar_carga_inicio_v139()
-	nueva_partida_pendiente_v139 = FileAccess.file_exists("user://pending_new_game_v139.txt")
+	if not MODO_GUARDADO_DESACTIVADO_V185:
+		_preparar_carga_inicio_v139()
+		nueva_partida_pendiente_v139 = FileAccess.file_exists("user://pending_new_game_v139.txt")
+	else:
+		# No leemos ni sobrescribimos los archivos de guardado durante esta prueba.
+		datos_carga_pendiente_v139 = {}
+		slot_carga_pendiente_v139 = 0
+		nueva_partida_pendiente_v139 = false
+		_borrar_carga_pendiente_v139()
+		_borrar_nueva_partida_pendiente_v139()
 	if semilla_mundo_v139 <= 0:
 		semilla_mundo_v139 = int(Time.get_ticks_usec() % 2000000000)
 		if semilla_mundo_v139 <= 0:
@@ -396,8 +406,11 @@ func _ready():
 	crear_menu_principal()
 	get_viewport().size_changed.connect(actualizar_layout_resolucion)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | SPACE: flotar | SHIFT: acelerar | TAB: inventario | ESC: pausa | F3: FPS")
-	if not datos_carga_pendiente_v139.is_empty():
+	mostrar_aviso("E: interactuar/barco | WASD: mover/nadar | ESPACIO: subir | CTRL: bucear | SHIFT: acelerar | ESC: pausa | F3: FPS")
+	if MODO_PRUEBA_ISLA_FUEGO_V171:
+		iniciar_juego()
+		mostrar_aviso("MODO DE PRUEBA: apareciste en la Isla de Fuego.")
+	elif not datos_carga_pendiente_v139.is_empty():
 		_aplicar_guardado_v139(datos_carga_pendiente_v139)
 		_borrar_carga_pendiente_v139()
 		iniciar_juego()
@@ -405,7 +418,6 @@ func _ready():
 	elif nueva_partida_pendiente_v139:
 		_borrar_nueva_partida_pendiente_v139()
 		iniciar_juego()
-
 
 func crear_menu_principal():
 	capa_menu_principal = CanvasLayer.new()
@@ -542,9 +554,10 @@ func mostrar_pagina_menu(pagina: String):
 			separador.custom_minimum_size.y = 10
 			contenido_menu_principal.add_child(separador)
 			agregar_boton_menu("NUEVA PARTIDA", Callable(self, "nueva_partida_v139"))
-			if hay_guardado_slot_v139(1):
-				agregar_boton_menu("CONTINUAR", Callable(self, "cargar_partida_v139").bind(1))
-			agregar_boton_menu("CARGAR PARTIDA", Callable(self, "abrir_cargar_partida_v139"))
+			if not MODO_GUARDADO_DESACTIVADO_V185:
+				if hay_guardado_slot_v139(1):
+					agregar_boton_menu("CONTINUAR", Callable(self, "cargar_partida_v139").bind(1))
+				agregar_boton_menu("CARGAR PARTIDA", Callable(self, "abrir_cargar_partida_v139"))
 			agregar_boton_menu("MULTIJUGADOR  ·  HASTA 4 JUGADORES", Callable(self, "abrir_multijugador_v139"))
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
@@ -562,6 +575,10 @@ func mostrar_pagina_menu(pagina: String):
 			contenido_menu_principal.add_child(nota)
 
 		"cargar", "guardar":
+			if MODO_GUARDADO_DESACTIVADO_V185:
+				agregar_titulo_menu("GUARDADO DESACTIVADO DURANTE LA PRUEBA", 22)
+				agregar_boton_menu("VOLVER", Callable(self, "volver_menu_v139"))
+				return
 			agregar_titulo_menu("CARGAR PARTIDA" if pagina == "cargar" else "GUARDAR PARTIDA", 28)
 			var nota_slots = Label.new()
 			nota_slots.text = "Elegí uno de los tres espacios de partida."
@@ -660,8 +677,16 @@ func mostrar_pagina_menu(pagina: String):
 		"pausa":
 			agregar_titulo_menu("JUEGO EN PAUSA", 28)
 			agregar_boton_menu("CONTINUAR", Callable(self, "reanudar_juego"))
-			agregar_boton_menu("GUARDAR PARTIDA", Callable(self, "abrir_guardar_partida_v139"))
-			agregar_boton_menu("GUARDAR Y SALIR AL MENÚ", Callable(self, "guardar_y_salir_v139"))
+			if not MODO_GUARDADO_DESACTIVADO_V185:
+				agregar_boton_menu("GUARDAR PARTIDA", Callable(self, "abrir_guardar_partida_v139"))
+				agregar_boton_menu("GUARDAR Y SALIR AL MENÚ", Callable(self, "guardar_y_salir_v139"))
+			else:
+				var nota_guardado_v185 = Label.new()
+				nota_guardado_v185.text = "GUARDADO TEMPORALMENTE DESACTIVADO"
+				nota_guardado_v185.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				nota_guardado_v185.add_theme_font_size_override("font_size", 10)
+				nota_guardado_v185.add_theme_color_override("font_color", Color("#c8a978"))
+				contenido_menu_principal.add_child(nota_guardado_v185)
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_pausa"))
 			agregar_boton_menu("SALIR AL ESCRITORIO", Callable(self, "salir_del_juego"))
 			var nota_pausa = Label.new()
@@ -712,7 +737,7 @@ func volver_desde_opciones(pagina: String):
 
 
 func salir_del_juego():
-	if juego_iniciado:
+	if juego_iniciado and not MODO_GUARDADO_DESACTIVADO_V185:
 		guardar_partida_v139(1)
 	guardar_opciones()
 	get_tree().quit()
@@ -821,6 +846,9 @@ func _preparar_carga_inicio_v139():
 
 
 func cargar_partida_v139(slot: int):
+	if MODO_GUARDADO_DESACTIVADO_V185:
+		mostrar_aviso("La carga de partidas está pausada durante la prueba de Isla de Fuego.")
+		return
 	var datos = _leer_guardado_v139(slot)
 	if datos.is_empty():
 		mostrar_aviso("No hay datos válidos en esa partida.")
@@ -835,6 +863,8 @@ func cargar_partida_v139(slot: int):
 
 
 func guardar_partida_v139(slot: int) -> bool:
+	if MODO_GUARDADO_DESACTIVADO_V185:
+		return false
 	if jugador == null or not is_instance_valid(jugador):
 		push_warning("V139: no se puede guardar porque el jugador todavía no está listo.")
 		return false
@@ -2532,6 +2562,11 @@ func crear_mundo():
 	crear_naufragio(Vector3(535, -0.22, 155), 0.35, 0)
 	crear_naufragio(Vector3(-535, -0.22, -155), -0.6, 1)
 	crear_naufragio(Vector3(155, -0.22, -535), 0.95, 2)
+	# V185: tráfico marítimo decorativo en mar abierto, separado de costas y naufragios.
+	crear_barco_oceano_v185(Vector3(690, -0.24, 235), "carguero", 0, -0.48)
+	crear_barco_oceano_v185(Vector3(-690, -0.24, -245), "velero", 1, 0.72)
+	crear_barco_oceano_v185(Vector3(250, -0.24, -690), "pesca", 2, 1.15)
+	crear_barco_oceano_v185(Vector3(-275, -0.24, 690), "pesca", 3, -1.0)
 
 	# Relieves nuevos, colocados solo en zonas libres del continente.
 	crear_paisajes_v39()
@@ -4423,6 +4458,7 @@ func actualizar_estado_nado() -> bool:
 			nadando = false
 			tiempo_ahogo = 0.0
 			reloj_danio_ahogo = 0.0
+			profundidad_nado_oceano_v185 = 0.0
 		restaurar_colision_terreno()
 		return false
 	var pos = jugador.global_position
@@ -4436,7 +4472,8 @@ func actualizar_estado_nado() -> bool:
 			tiempo_ahogo = 0.0
 			reloj_danio_ahogo = 0.0
 			aviso_ahogo_mostrado = false
-			mostrar_aviso("Entraste al lago: flotás automáticamente. CTRL para bucear.")
+			profundidad_nado_oceano_v185 = 0.0
+			mostrar_aviso("Entraste al lago: ESPACIO para subir y CTRL para bucear.")
 			reproducir_sonido("sonido_agua", -10.0)
 		if not Input.is_key_pressed(KEY_CTRL):
 			jugador.global_position.y = superficie - 0.06
@@ -4447,15 +4484,17 @@ func actualizar_estado_nado() -> bool:
 			tiempo_ahogo = 0.0
 			reloj_danio_ahogo = 0.0
 			aviso_ahogo_mostrado = false
+			profundidad_nado_oceano_v185 = 0.0
 			jugador.global_position.y = superficie - 0.06
 			jugador.velocity.y = 0.0
-			mostrar_aviso("Entraste al agua: flotás automáticamente. CTRL para bucear.")
+			mostrar_aviso("Entraste al océano: te hundís lentamente. ESPACIO sube · CTRL bucea.")
 			reproducir_sonido("sonido_agua", -10.0)
 	elif nadando and not agua:
 		nadando = false
 		tiempo_ahogo = 0.0
 		reloj_danio_ahogo = 0.0
 		aviso_ahogo_mostrado = false
+		profundidad_nado_oceano_v185 = 0.0
 		restaurar_colision_terreno()
 		jugador.global_position.y = maxf(jugador.global_position.y, 0.95)
 		cansancio = minf(cansancio_max, cansancio + 8.0)
@@ -4479,15 +4518,28 @@ func actualizar_superficie_nado(delta: float, moviendo: bool):
 		gasto *= 0.90
 	cansancio = maxf(0.0, cansancio - delta * gasto)
 
-	if esta_en_lago_v116 and quiere_bucear_v116 and not quiere_subir and cansancio > 0.0:
-		# Solo los lagos tienen un fondo físico calculado para permitir bucear con seguridad.
-		var fondo_y_v118 = superficie - profundidad_lago_v116
-		var limite_fondo_v118 = fondo_y_v118 + 0.78
-		jugador.global_position.y = maxf(limite_fondo_v118, jugador.global_position.y - delta * 0.85)
-		jugador.velocity.y = -0.85 if jugador.global_position.y > limite_fondo_v118 + 0.02 else 0.0
+	if esta_en_lago_v116:
+		if quiere_bucear_v116 and not quiere_subir and cansancio > 0.0:
+			# Los lagos conservan su buceo limitado por el fondo físico.
+			var fondo_y_v118 = superficie - profundidad_lago_v116
+			var limite_fondo_v118 = fondo_y_v118 + 0.78
+			jugador.global_position.y = maxf(limite_fondo_v118, jugador.global_position.y - delta * 0.85)
+			jugador.velocity.y = -0.85 if jugador.global_position.y > limite_fondo_v118 + 0.02 else 0.0
+		else:
+			jugador.global_position.y = superficie - 0.06
+			jugador.velocity.y = 0.0
+		profundidad_nado_oceano_v185 = 0.0
 	else:
-		# Lagos, ríos y océano mantienen al jugador en la superficie por defecto.
-		jugador.global_position.y = superficie - 0.06
+		# V185: en el océano el cuerpo pierde flotación poco a poco (0,10 m/s).
+		# ESPACIO permite recuperar la superficie; CTRL permite bucear a voluntad.
+		if quiere_subir:
+			profundidad_nado_oceano_v185 = move_toward(profundidad_nado_oceano_v185, 0.0, delta * 1.45)
+		elif quiere_bucear_v116 and cansancio > 0.0:
+			profundidad_nado_oceano_v185 = minf(3.2, profundidad_nado_oceano_v185 + delta * 0.78)
+		else:
+			var velocidad_hundimiento_v185 = 0.10 if cansancio > 0.0 else 0.19
+			profundidad_nado_oceano_v185 = minf(2.6, profundidad_nado_oceano_v185 + delta * velocidad_hundimiento_v185)
+		jugador.global_position.y = superficie - 0.06 - profundidad_nado_oceano_v185
 		jugador.velocity.y = 0.0
 
 	var cabeza_y = jugador.global_position.y + camara.position.y
@@ -4506,13 +4558,12 @@ func actualizar_superficie_nado(delta: float, moviendo: bool):
 			if esta_en_lago_v116:
 				mostrar_aviso("Estás buceando. Soltá CTRL para volver a la superficie.")
 			else:
-				mostrar_aviso("¡Te estás hundiendo! Mantené ESPACIO para salir a la superficie.")
+				mostrar_aviso("Te estás hundiendo. Mantené ESPACIO para subir; CTRL para bajar.")
 			aviso_ahogo_mostrado = true
 	else:
 		tiempo_ahogo = maxf(0.0, tiempo_ahogo - delta * 2.0)
 		reloj_danio_ahogo = 0.0
 		aviso_ahogo_mostrado = false
-
 
 func registrar_peligro_fuego(nodo: Node3D, radio: float, danio_por_segundo: float):
 	nodo.set_meta("radio_danio", radio)
@@ -4918,6 +4969,105 @@ func actualizar_magia(delta: float):
 		mago.set_meta("reloj_lanzamiento", reloj)
 
 
+# V185: busca GLB marinos descargados y guardados en assets/models/animals o assets/models/barcos.
+func _resolver_modelo_marino_v185(tipo: String) -> String:
+	var preferidos: Array[String] = []
+	match tipo:
+		"tiburon":
+			preferidos = [
+				"res://assets/models/animals/shark.glb",
+				"res://assets/models/animals/tiburon.glb",
+				"res://assets/models/shark.glb"
+			]
+		"pesca":
+			preferidos = [
+				"res://assets/models/barcos/watercraft-boat-fishing-small.glb",
+				"res://assets/models/barcos/watercraft-speedboat.glb"
+			]
+		"velero":
+			preferidos = [
+				"res://assets/models/barcos/watercraft-sailboat.glb",
+				"res://assets/models/barcos/watercraft-ship-small.glb"
+			]
+		"carguero":
+			preferidos = [
+				"res://assets/models/barcos/watercraft-cargo-ship.glb",
+				"res://assets/models/barcos/watercraft-ship-large.glb",
+				"res://assets/models/barcos/watercraft-ocean-liner.glb"
+			]
+	for ruta_preferida in preferidos:
+		if ResourceLoader.exists(ruta_preferida):
+			return ruta_preferida
+
+	var archivos_marinos: Array[String] = []
+	_listar_glb_recursivos_v172("res://assets/models", archivos_marinos)
+	_listar_glb_recursivos_v172("res://mods", archivos_marinos)
+	archivos_marinos.sort()
+	for ruta in archivos_marinos:
+		var nombre = ruta.get_file().to_lower()
+		if tipo == "tiburon" and ("shark" in nombre or "tiburon" in nombre):
+			return ruta
+		if tipo == "pesca" and ("fishing-small" in nombre or "boat-fishing" in nombre or "speedboat" in nombre):
+			return ruta
+		if tipo == "velero" and ("sailboat" in nombre or "ship-small" in nombre):
+			return ruta
+		if tipo == "carguero" and ("cargo-ship" in nombre or "ship-large" in nombre or "ocean-liner" in nombre):
+			return ruta
+	return ""
+
+
+# Barcos ambientales que recorren el océano: GLB si existe, modelo liviano de respaldo si no.
+func crear_barco_oceano_v185(pos: Vector3, tipo: String, indice: int, giro: float) -> void:
+	var barco_marino = Node3D.new()
+	barco_marino.name = "Barco_Oceano_V185_%02d" % indice
+	barco_marino.position = pos
+	barco_marino.rotation.y = giro
+	barco_marino.set_meta("fase_barco_v185", float(indice) * 1.73)
+	barco_marino.set_meta("altura_base_barco_v185", pos.y)
+	add_child(barco_marino)
+
+	var ruta_modelo_barco = _resolver_modelo_marino_v185(tipo)
+	var modelo_cargado = false
+	if not ruta_modelo_barco.is_empty():
+		var tamano_objetivo = Vector3(12.0, 7.0, 25.0)
+		if tipo == "pesca":
+			tamano_objetivo = Vector3(6.0, 4.0, 10.0)
+		elif tipo == "velero":
+			tamano_objetivo = Vector3(8.0, 10.0, 14.0)
+		var visual_barco = _poner_glb_visual_v144(
+			barco_marino, ruta_modelo_barco, "Modelo_GLb_Barco_Oceano_V185",
+			Vector3.ZERO, tamano_objetivo, 0.0
+		)
+		modelo_cargado = visual_barco != null
+		if modelo_cargado:
+			print("ECLIPSE V185: barco GLB cargado: ", ruta_modelo_barco)
+	if not modelo_cargado:
+		# Respaldo low-poly mientras se descargan los GLB del pack Kenney.
+		var es_grande = tipo == "carguero"
+		var largo = 19.0 if es_grande else (9.0 if tipo == "pesca" else 13.0)
+		var ancho = 5.5 if es_grande else (2.7 if tipo == "pesca" else 3.8)
+		caja(barco_marino, Vector3(ancho, 0.9, largo), Vector3(0, 0.05, 0), Color("#69482f"))
+		caja(barco_marino, Vector3(ancho * 0.86, 0.18, largo * 0.82), Vector3(0, 0.58, 0), Color("#a77b4b"))
+		if tipo == "velero":
+			caja(barco_marino, Vector3(0.20, 9.0, 0.20), Vector3(0, 5.0, -1.0), Color("#60432e"))
+			caja(barco_marino, Vector3(5.0, 3.6, 0.15), Vector3(0, 5.1, -0.9), Color("#e6dfc6"))
+		else:
+			caja(barco_marino, Vector3(ancho * 0.38, 2.6, largo * 0.30), Vector3(0, 1.8, -largo * 0.12), Color("#ddd4bd"))
+	barcos_oceano_v185.append(barco_marino)
+	objetos_mapa.append(pos)
+	registrar_culling_visual(barco_marino, 1000.0)
+
+
+func actualizar_barcos_oceano_v185() -> void:
+	for barco in barcos_oceano_v185:
+		if not is_instance_valid(barco):
+			continue
+		var fase = float(barco.get_meta("fase_barco_v185", 0.0)) + float(Time.get_ticks_msec()) * 0.00012
+		var altura_base = float(barco.get_meta("altura_base_barco_v185", -0.24))
+		barco.position.y = altura_base + sin(fase) * 0.055
+		barco.rotation.z = sin(fase * 0.7) * 0.009
+
+
 func crear_tiburon(pos: Vector3, indice: int):
 	var tiburon = Node3D.new()
 	tiburon.name = "Tiburon_%d" % indice
@@ -4927,21 +5077,34 @@ func crear_tiburon(pos: Vector3, indice: int):
 	tiburon.set_meta("reloj_ataque", randf_range(0.2, 2.0))
 	tiburon.set_meta("rumbo", Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).normalized())
 	add_child(tiburon)
-	var gris = Color("#697b84")
-	esfera(tiburon, Vector3(0, 0, 0), Vector3(1.0, 0.48, 2.5), gris)
-	esfera(tiburon, Vector3(0, -0.02, -1.0), Vector3(0.72, 0.36, 1.0), gris.lightened(0.12))
-	# Aleta dorsal y cola estilizadas.
-	var dorsal = caja(tiburon, Vector3(0.14, 0.72, 0.62), Vector3(0, 0.48, 0.1), gris.darkened(0.12))
-	dorsal.rotation.z = -0.18
-	var cola_izq = caja(tiburon, Vector3(0.12, 0.55, 0.95), Vector3(0, 0.0, 1.55), gris)
-	cola_izq.rotation.x = -0.32
-	var aleta_izq = caja(tiburon, Vector3(1.0, 0.10, 0.72), Vector3(-0.72, -0.12, 0.1), gris)
-	var aleta_der = caja(tiburon, Vector3(1.0, 0.10, 0.72), Vector3(0.72, -0.12, 0.1), gris)
-	aleta_izq.rotation.y = -0.20
-	aleta_der.rotation.y = 0.20
-	esfera(tiburon, Vector3(0, -0.08, -1.18), Vector3(0.13, 0.10, 0.12), Color("#20252a"))
-	tiburones.append(tiburon)
 
+	var ruta_tiburon_v185 = _resolver_modelo_marino_v185("tiburon")
+	var modelo_tiburon_v185: Node3D = null
+	if not ruta_tiburon_v185.is_empty():
+		modelo_tiburon_v185 = _poner_glb_visual_v144(
+			tiburon, ruta_tiburon_v185, "Modelo_Tiburon_GLb_V185",
+			Vector3.ZERO, Vector3(2.8, 1.2, 5.2), 0.0
+		)
+	if modelo_tiburon_v185 != null:
+		tiburon.set_meta("modelo_glb_tiburon_v185", modelo_tiburon_v185)
+		print("ECLIPSE V185: tiburón GLB cargado: ", ruta_tiburon_v185)
+	else:
+		if not aviso_modelo_tiburon_v185:
+			print("ECLIPSE V185: no se encontró shark.glb; se conserva el tiburón procedural hasta instalarlo.")
+			aviso_modelo_tiburon_v185 = true
+		var gris = Color("#697b84")
+		esfera(tiburon, Vector3(0, 0, 0), Vector3(1.0, 0.48, 2.5), gris)
+		esfera(tiburon, Vector3(0, -0.02, -1.0), Vector3(0.72, 0.36, 1.0), gris.lightened(0.12))
+		var dorsal = caja(tiburon, Vector3(0.14, 0.72, 0.62), Vector3(0, 0.48, 0.1), gris.darkened(0.12))
+		dorsal.rotation.z = -0.18
+		var cola_izq = caja(tiburon, Vector3(0.12, 0.55, 0.95), Vector3(0, 0.0, 1.55), gris)
+		cola_izq.rotation.x = -0.32
+		var aleta_izq = caja(tiburon, Vector3(1.0, 0.10, 0.72), Vector3(-0.72, -0.12, 0.1), gris)
+		var aleta_der = caja(tiburon, Vector3(1.0, 0.10, 0.72), Vector3(0.72, -0.12, 0.1), gris)
+		aleta_izq.rotation.y = -0.20
+		aleta_der.rotation.y = 0.20
+		esfera(tiburon, Vector3(0, -0.08, -1.18), Vector3(0.13, 0.10, 0.12), Color("#20252a"))
+	tiburones.append(tiburon)
 
 func actualizar_tiburones(delta: float):
 	var jugador_en_mar = nadando and esta_en_mar(jugador.global_position) and not barco_montado and not dragon_montado
@@ -4982,10 +5145,14 @@ func actualizar_tiburones(delta: float):
 			if rumbo.length() > 0.1:
 				tiburon.rotation.y = atan2(-rumbo.x, -rumbo.z)
 		tiburon.global_position.y = -0.08 + sin(fase * 2.0) * 0.07
-		# Movimiento leve de cola para que no parezcan objetos quietos.
-		var cola = tiburon.get_child(3) if tiburon.get_child_count() > 3 else null
-		if cola is Node3D:
-			cola.rotation.y = sin(fase * 4.0) * 0.16
+		# Movimiento leve de cola/cuerpo según el modelo disponible.
+		var modelo_glb_tiburon_v185 = tiburon.get_meta("modelo_glb_tiburon_v185", null) as Node3D
+		if modelo_glb_tiburon_v185 != null and is_instance_valid(modelo_glb_tiburon_v185):
+			modelo_glb_tiburon_v185.rotation.y = sin(fase * 4.0) * 0.035
+		else:
+			var cola = tiburon.get_child(3) if tiburon.get_child_count() > 3 else null
+			if cola is Node3D:
+				cola.rotation.y = sin(fase * 4.0) * 0.16
 
 
 func crear_naufragio(pos: Vector3, giro: float, indice: int):
@@ -5053,16 +5220,24 @@ func crear_barco(pos: Vector3) -> StaticBody3D:
 	barco.set_meta("estructura_persistente_v139", "Barco")
 	add_child(barco)
 
-	# Casco de madera con proa estrecha, cubierta y dos remos.
-	caja(barco, Vector3(2.3, 0.48, 4.8), Vector3(0, 0.0, 0), Color("#805633"))
-	caja(barco, Vector3(1.85, 0.18, 3.9), Vector3(0, 0.30, 0), Color("#b58a55"))
-	caja(barco, Vector3(2.0, 0.18, 0.18), Vector3(0, 0.28, -1.95), Color("#694629"))
-	caja(barco, Vector3(1.8, 0.18, 0.18), Vector3(0, 0.28, 1.85), Color("#694629"))
-	caja(barco, Vector3(0.16, 0.55, 0.16), Vector3(0, 0.62, 0.2), Color("#6d482b"))
-	caja(barco, Vector3(0.9, 0.12, 0.75), Vector3(0, 0.62, 0.2), Color("#9a7247"))
-	for lado in [-1.0, 1.0]:
-		var remo = caja(barco, Vector3(0.10, 0.10, 2.4), Vector3(lado * 1.35, 0.18, 0.0), Color("#a77b4b"))
-		remo.rotation.y = lado * -0.22
+	# V185: usa el GLB de barco pesquero si está instalado; si no, mantiene el barco original.
+	var ruta_barco_fabricado_v185 = _resolver_modelo_marino_v185("pesca")
+	var modelo_barco_fabricado_v185: Node3D = null
+	if not ruta_barco_fabricado_v185.is_empty():
+		modelo_barco_fabricado_v185 = _poner_glb_visual_v144(
+			barco, ruta_barco_fabricado_v185, "Modelo_Barco_Fabricado_GLb_V185",
+			Vector3.ZERO, Vector3(3.8, 2.6, 6.0), 0.0
+		)
+	if modelo_barco_fabricado_v185 == null:
+		caja(barco, Vector3(2.3, 0.48, 4.8), Vector3(0, 0.0, 0), Color("#805633"))
+		caja(barco, Vector3(1.85, 0.18, 3.9), Vector3(0, 0.30, 0), Color("#b58a55"))
+		caja(barco, Vector3(2.0, 0.18, 0.18), Vector3(0, 0.28, -1.95), Color("#694629"))
+		caja(barco, Vector3(1.8, 0.18, 0.18), Vector3(0, 0.28, 1.85), Color("#694629"))
+		caja(barco, Vector3(0.16, 0.55, 0.16), Vector3(0, 0.62, 0.2), Color("#6d482b"))
+		caja(barco, Vector3(0.9, 0.12, 0.75), Vector3(0, 0.62, 0.2), Color("#9a7247"))
+		for lado in [-1.0, 1.0]:
+			var remo = caja(barco, Vector3(0.10, 0.10, 2.4), Vector3(lado * 1.35, 0.18, 0.0), Color("#a77b4b"))
+			remo.rotation.y = lado * -0.22
 
 	var colision = CollisionShape3D.new()
 	colision.name = "ColisionBarco"
@@ -8649,7 +8824,7 @@ func crear_jugador():
 	# V171: spawn temporal de prueba en la Isla Volcánica, cerca del Mago de Fuego.
 	jugador.position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else Vector3(0, 2, 0)
 	add_child(jugador)
-	if MODO_PRUEBA_ISLA_FUEGO_V171 and not _resolver_isla_fuego_flotante_v178().is_empty():
+	if MODO_PRUEBA_ISLA_FUEGO_V171:
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", jugador, 1.0)
 
 	var col = CollisionShape3D.new()
@@ -12231,6 +12406,7 @@ func _physics_process(delta):
 	actualizar_flash_danio(delta)
 	actualizar_dragones(delta)
 	actualizar_tiburones(delta)
+	actualizar_barcos_oceano_v185()
 	actualizar_magia(delta)
 	reloj_culling += delta
 	if reloj_culling >= 0.05:
