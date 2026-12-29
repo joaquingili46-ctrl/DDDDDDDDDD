@@ -4635,7 +4635,7 @@ func actualizar_superficie_nado(delta: float, moviendo: bool):
 	var profundidad_lago_v116 = profundidad_lago_v114_en(jugador.global_position)
 	var esta_en_lago_v116 = profundidad_lago_v116 > 0.0
 	var quiere_subir = Input.is_key_pressed(KEY_SPACE)
-	var quiere_bucear_v116 = Input.is_key_pressed(KEY_CTRL)
+	var quiere_bucear_v116 = Input.is_physical_key_pressed(KEY_CTRL)
 	var corre = Input.is_key_pressed(KEY_SHIFT) and moviendo
 	var gasto = 0.35 + (0.55 if moviendo else 0.10) + (0.9 if quiere_subir else 0.0) + (0.7 if corre else 0.0) + (0.5 if quiere_bucear_v116 else 0.0)
 	if chaleco_salvavidas:
