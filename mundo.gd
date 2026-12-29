@@ -1,7 +1,7 @@
 extends Node3D
 
-# V198: laterales del castillo medidos/orientados desde el GLB; minas cerradas y sólidas, sin enemigos.
-# Pico y pala comparten un solo GLB por herramienta; cabaña dispersa ampliada; guardado restaura posición/rotación.
+# V199: Man-at-arms GLB, antorcha fabricable e iluminada, y criaturas Yeti/Dino fuera del mapa.
+# Hechicero puede soltar Báculo arcano al 10%; fabricación e inventario se ordenarán por estación/categoría.
 
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
@@ -33,6 +33,11 @@ var dedos_der_ref: Array[Node3D] = []
 var pulgar_izq_ref: Node3D
 var pulgar_der_ref: Node3D
 var cuerpo_ref: Node3D
+var modelo_jugador_v199: Node3D = null
+var animador_jugador_v199: AnimationPlayer = null
+var animacion_idle_jugador_v199: String = ""
+var animacion_caminar_jugador_v199: String = ""
+var animacion_correr_jugador_v199: String = ""
 var pierna_izq_ref: Node3D
 var pierna_der_ref: Node3D
 var reloj_animacion = 0.0
@@ -337,7 +342,9 @@ var recetas = {
 	"Flechas x5": {"Madera": 2, "Piedra": 2, "Plumas": 3},
 	"Espada de hierro": {"Madera": 2, "Hierro": 7},
 	"Espada de piedra": {"Madera": 3, "Piedra": 8},
+	"Espada de madera": {"Madera": 7, "Fibra": 2},
 	"Pala": {"Madera": 5, "Fibra": 4},
+	"Antorcha": {"Madera": 4, "Fibra": 2},
 	"Barco": {"Madera": 28, "Fibra": 12, "Hierro": 2},
 	"Chaleco salvavidas": {"Fibra": 12, "Cuero": 4},
 	"Aletas": {"Fibra": 8, "Cuero": 3},
@@ -373,6 +380,7 @@ var danos = {
 	"Pico hierro": 14,
 	"Espada de hierro": 24,
 	"Espada de piedra": 13,
+	"Espada de madera": 8,
 	"Espada del guardián": 38,
 	"Arco": 18,
 	"Pala": 7,
@@ -571,7 +579,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 198  ·  CASTILLO Y MINAS SÓLIDAS"
+			version.text = "VERSIÓN 199  ·  PERSONAJE, ANTORCHA Y ENEMIGOS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -985,7 +993,7 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	_restaurar_estructuras_v139(datos.get("estructuras", []))
 	_actualizar_estados_altares_v169()
 	_restaurar_dragones_domesticados_v139(datos.get("dragones_domesticados", []))
-	if equipado == "Manos" or danos.has(equipado):
+	if equipado == "Manos" or danos.has(equipado) or herramientas.has(equipado):
 		equipar(equipado)
 	actualizar_barra_rapida()
 	actualizar_hud()
@@ -2455,8 +2463,6 @@ func crear_mundo():
 		crear_animal(Vector3(rng.randf_range(85, 145), 0, rng.randf_range(115, 175)), "Burro")
 	for i in range(2):
 		crear_animal(Vector3(rng.randf_range(-65, 15), 0, rng.randf_range(70, 135)), "Perro")
-	crear_animal(Vector3(-315, 0, -260), "Yeti")
-	crear_animal(Vector3(315, 0, -310), "Dinosaurio")
 
 	# Dragones raros: se encuentran explorando, no aparecen cerca del refugio inicial.
 	crear_dragon(Vector3(-88, 0, -118), "Dragon de bosque", Color("#4d9b68"), 1.0)
@@ -5964,6 +5970,31 @@ func _agregar_colision_caja_mina_v198(padre: StaticBody3D, nombre: String, taman
 	padre.add_child(col)
 
 
+# V199: la antorcha fabricable usa el mismo GLB en la mano y un foco cálido.
+func _poner_antorcha_en_mano_v199() -> bool:
+	var ruta = _buscar_glb_por_alias_v196(["low-poly-medieval-torch", "medieval-torch"], "antorchas")
+	if ruta.is_empty():
+		push_error("V199: falta low-poly-medieval-torch.glb en assets/models/antorchas/.")
+		return false
+	var visual = _poner_glb_visual_v144(
+		mano, ruta, "Antorcha_Mano_GLb_V199",
+		Vector3(0.02, -0.04, -0.34), Vector3(0.38, 1.20, 0.38), 0.0
+	)
+	if visual == null:
+		push_error("V199: no se pudo instanciar el GLB de antorcha: " + ruta)
+		return false
+	var luz = OmniLight3D.new()
+	luz.name = "Luz_Antorcha_Mano_V199"
+	luz.position = Vector3(0.02, 0.12, -0.78)
+	luz.light_color = Color("#ffad65")
+	luz.light_energy = 1.35
+	luz.omni_range = 11.0
+	luz.shadow_enabled = false
+	mano.add_child(luz)
+	print("ECLIPSE V199: antorcha GLB en la mano con iluminación | ", ruta)
+	return true
+
+
 # V197: antorchas GLB y accesorios del pack de minería.
 func _colocar_antorcha_mina_v197(padre: Node3D, posicion: Vector3, giro: float = 0.0) -> Node3D:
 	var ruta = _buscar_glb_por_alias_v196(["low-poly-medieval-torch", "medieval-torch", "wall-torch", "torch"], "antorchas")
@@ -9230,6 +9261,15 @@ func crear_drop(recurso: String, posicion: Vector3):
 			pepita.height = 0.20
 			forma = pepita
 			material.albedo_color = Color("#f1c84e")
+		"Báculo arcano":
+			var cristal_baculo = SphereMesh.new()
+			cristal_baculo.radius = 0.20
+			cristal_baculo.height = 0.34
+			forma = cristal_baculo
+			material.albedo_color = Color("#a987e8")
+			material.emission_enabled = true
+			material.emission = Color("#8e5bd6")
+			material.emission_energy_multiplier = 0.65
 		_: # Piedra y hierro usan fragmentos de roca.
 			var fragmento = SphereMesh.new()
 			fragmento.radius = 0.13
@@ -9266,9 +9306,16 @@ func _on_drop_body_entered(cuerpo: Node3D, drop: Area3D):
 		return
 	var recurso = str(drop.get_meta("drop_recurso", ""))
 	var cantidad = int(drop.get_meta("drop_cantidad", 1))
-	inventario[recurso] = int(inventario.get(recurso, 0)) + cantidad
-	drop.queue_free()
-	mostrar_aviso("Recogiste " + recurso + " x" + str(cantidad))
+	if danos.has(recurso):
+		if not herramientas.has(recurso):
+			herramientas.append(recurso)
+		equipar(recurso)
+		drop.queue_free()
+		mostrar_aviso("¡Recogiste " + recurso + "! Ya está en tu barra rápida.")
+	else:
+		inventario[recurso] = int(inventario.get(recurso, 0)) + cantidad
+		drop.queue_free()
+		mostrar_aviso("Recogiste " + recurso + " x" + str(cantidad))
 	actualizar_hud()
 
 
@@ -9391,6 +9438,72 @@ func crear_jugador():
 	esfera(pierna_der_ref, Vector3(0, -0.17, 0), Vector3(0.23, 0.40, 0.26), Color("#303d50"))
 	esfera(pierna_der_ref, Vector3(0, -0.43, 0), Vector3(0.18, 0.32, 0.21), Color("#303d50"))
 	esfera(pierna_der_ref, Vector3(0, -0.60, -0.11), Vector3(0.23, 0.16, 0.36), Color("#252a32"))
+	_instalar_modelo_personaje_principal_v199()
+
+
+func _instalar_modelo_personaje_principal_v199() -> void:
+	if cuerpo_ref == null:
+		return
+	var ruta = _buscar_glb_por_alias_v196(["man-at-arms", "manatarms"], "player")
+	if ruta.is_empty():
+		push_warning("ECLIPSE V199: no se encontró Man-at-arms.glb en assets/models/player/.")
+		return
+	for hijo in cuerpo_ref.get_children():
+		if hijo is Node3D:
+			(hijo as Node3D).visible = false
+	modelo_jugador_v199 = _poner_glb_visual_v144(
+		cuerpo_ref, ruta, "Personaje_Principal_ManAtArms_V199",
+		Vector3.ZERO, Vector3(0.92, 1.82, 0.92), PI
+	)
+	if modelo_jugador_v199 == null:
+		modelo_jugador_v199 = null
+		for hijo in cuerpo_ref.get_children():
+			if hijo is Node3D:
+				(hijo as Node3D).visible = true
+		push_error("ECLIPSE V199: Man-at-arms.glb no se pudo instanciar.")
+		return
+	_preparar_animaciones_personaje_principal_v199(modelo_jugador_v199)
+	print("ECLIPSE V199: protagonista Man-at-arms GLB cargado | ", ruta)
+
+
+func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
+	animador_jugador_v199 = null
+	animacion_idle_jugador_v199 = ""
+	animacion_caminar_jugador_v199 = ""
+	animacion_correr_jugador_v199 = ""
+	var reproductores: Array[AnimationPlayer] = []
+	recopilar_animadores_fauna_v123(raiz, reproductores)
+	if reproductores.is_empty():
+		push_warning("ECLIPSE V199: el GLB del protagonista no contiene AnimationPlayer; se verá estático.")
+		return
+	animador_jugador_v199 = reproductores[0]
+	for clip in animador_jugador_v199.get_animation_list():
+		var nombre = str(clip).to_lower()
+		if animacion_idle_jugador_v199.is_empty() and ("idle" in nombre or "rest" in nombre):
+			animacion_idle_jugador_v199 = str(clip)
+		elif animacion_correr_jugador_v199.is_empty() and ("run" in nombre or "sprint" in nombre):
+			animacion_correr_jugador_v199 = str(clip)
+		elif animacion_caminar_jugador_v199.is_empty() and ("walk" in nombre or "move" in nombre):
+			animacion_caminar_jugador_v199 = str(clip)
+	if not animacion_idle_jugador_v199.is_empty():
+		animador_jugador_v199.play(animacion_idle_jugador_v199)
+
+
+func _actualizar_animacion_personaje_principal_v199(moviendo: bool, corriendo: bool) -> void:
+	if animador_jugador_v199 == null or not is_instance_valid(animador_jugador_v199):
+		return
+	var elegido = animacion_idle_jugador_v199
+	if moviendo and corriendo and not animacion_correr_jugador_v199.is_empty():
+		elegido = animacion_correr_jugador_v199
+	elif moviendo and not animacion_caminar_jugador_v199.is_empty():
+		elegido = animacion_caminar_jugador_v199
+	elif moviendo and not animacion_correr_jugador_v199.is_empty():
+		elegido = animacion_correr_jugador_v199
+	if elegido != "" and (animador_jugador_v199.current_animation != elegido or not animador_jugador_v199.is_playing()):
+		var animacion = animador_jugador_v199.get_animation(elegido)
+		if animacion != null:
+			animacion.loop_mode = Animation.LOOP_LINEAR
+		animador_jugador_v199.play(elegido, 0.18)
 
 
 func crear_interfaz():
@@ -9733,12 +9846,12 @@ func desbloquear():
 
 
 func estacion_requerida(nombre: String) -> String:
-	# Fabricación por estaciones: madera en carpintería, armas y metal en yunque.
-	if nombre in ["Barco", "Hacha madera", "Pico madera", "Pala", "Arco", "Flechas x5", "Puerta", "Pared", "Suelo", "Fogata", "Yunque", "Mesa de construcción"]:
+	# V199: cada receta pertenece a una estación concreta.
+	if nombre in ["Barco", "Hacha madera", "Pico madera", "Pala", "Antorcha", "Espada de madera", "Arco", "Flechas x5", "Chaleco salvavidas", "Aletas", "Poción curativa"]:
 		return "Carpintería"
-	if nombre in ["Cuerda x2", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
+	if nombre in ["Puerta", "Pared", "Suelo", "Fogata", "Cuerda x2", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
 		return "Construcción"
-	if nombre in ["Hacha piedra", "Hacha hierro", "Pico piedra", "Pico hierro", "Espada de piedra", "Espada de hierro", "Báculo arcano"]:
+	if nombre in ["Hacha piedra", "Hacha hierro", "Pico piedra", "Pico hierro", "Espada de piedra", "Espada de hierro", "Báculo arcano", "Amuleto de protección"]:
 		return "Yunque"
 	return ""
 
@@ -9799,6 +9912,11 @@ func fabricar(nombre: String):
 
 	if nombre == "Flechas x5":
 		inventario["Flechas"] = int(inventario.get("Flechas", 0)) + 5
+	elif nombre == "Antorcha":
+		inventario["Antorcha"] = int(inventario.get("Antorcha", 0)) + 1
+		if not herramientas.has("Antorcha"):
+			herramientas.append("Antorcha")
+		equipar("Antorcha")
 	elif nombre == "Cuerda x2":
 		inventario["Cuerda"] = int(inventario.get("Cuerda", 0)) + 2
 	elif nombre == "Chaleco salvavidas":
@@ -9826,6 +9944,8 @@ func equipar(nombre: String):
 	if nombre == "Manos":
 		# Las manos reales ya están modeladas en los brazos; no duplicarlas.
 		pass
+	elif nombre == "Antorcha":
+		_poner_antorcha_en_mano_v199()
 	elif nombre == "Piedra":
 		esfera(mano, Vector3.ZERO, Vector3(0.32, 0.25, 0.3), Color("#777e83"))
 	elif nombre == "Pala":
@@ -9840,7 +9960,8 @@ func equipar(nombre: String):
 		if nombre.contains("madera"):
 			metal = Color("#996d42")
 		if nombre.begins_with("Espada"):
-			caja(mano, Vector3(0.12, 0.10, 0.78), Vector3(0, 0.03, -0.48), Color("#b9c3ce"))
+			var color_filo_v199 = Color("#986b3f") if nombre == "Espada de madera" else Color("#b9c3ce")
+			caja(mano, Vector3(0.12, 0.10, 0.78), Vector3(0, 0.03, -0.48), color_filo_v199)
 			caja(mano, Vector3(0.38, 0.10, 0.12), Vector3(0, 0.02, -0.12), Color("#785638"))
 		elif nombre == "Arco":
 			esfera(mano, Vector3(0, 0, -0.38), Vector3(0.12, 0.62, 0.12), Color("#a87843"))
@@ -10107,6 +10228,7 @@ func recolectar():
 		return
 	if obj.has_meta("enemigo"):
 		if obj.has_meta("mago"):
+			var posicion_drop_mago_v199 = obj.global_position
 			inventario["Esencia arcana"] = int(inventario.get("Esencia arcana", 0)) + 3
 			inventario["Cristal lunar"] = int(inventario.get("Cristal lunar", 0)) + 1
 			monedas += int(obj.get_meta("recompensa", 55))
@@ -10114,11 +10236,14 @@ func recolectar():
 			enemigos.erase(obj)
 			obj.queue_free()
 			ganar_xp(40)
-			mostrar_aviso("¡Guardián arcano derrotado! +3 esencia, +1 cristal lunar")
+			var solto_baculo_v199 = _intentar_soltar_baculo_arcano_v199(posicion_drop_mago_v199)
+			mostrar_aviso("¡Guardián arcano derrotado! +3 esencia, +1 cristal lunar" + (" | ¡Báculo arcano soltado!" if solto_baculo_v199 else ""))
 			actualizar_hud()
 			return
 		var es_jefe = bool(obj.get_meta("jefe", false))
 		var es_guardian_mina = bool(obj.get_meta("guardian_mina", false))
+		var es_hechicero_nocturno_v199 = str(obj.get_meta("enemigo_noche_tipo_v187", "")) == "volador_magico"
+		var posicion_drop_enemigo_v199 = obj.global_position
 		var premio = int(obj.get_meta("recompensa", 10 + noches * 2))
 		monedas += premio
 		if es_guardian_mina:
@@ -10135,6 +10260,9 @@ func recolectar():
 		elif es_guardian_mina:
 			ganar_xp(35)
 			mostrar_aviso("Guardián de la mina derrotado: +4 obsidiana y +1 cristal lunar")
+		elif es_hechicero_nocturno_v199:
+			var solto_baculo_nocturno_v199 = _intentar_soltar_baculo_arcano_v199(posicion_drop_enemigo_v199)
+			mostrar_aviso("Hechicero derrotado: ganaste monedas" + (" | ¡Soltó su Báculo arcano!" if solto_baculo_nocturno_v199 else ""))
 		else:
 			mostrar_aviso("Enemigo derrotado: ganaste monedas")
 		actualizar_hud()
@@ -12192,6 +12320,8 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 	animal.set_meta("vida", 28)
 	animal.set_meta("vida_max", 28)
 	var tipo = tipo_forzado
+	if tipo in ["Yeti", "Dinosaurio"]:
+		tipo = "Ciervo"
 	if tipo == "":
 		var roll = randf()
 		if roll < 0.09:
@@ -12224,13 +12354,11 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 			tipo = "Toro"
 		elif roll < 0.97:
 			tipo = "Rana"
-		elif roll < 0.985:
-			tipo = "Yeti"
 		else:
-			tipo = "Dinosaurio"
+			tipo = "Ciervo"
 	animal.name = "Fauna_" + tipo
 	animal.set_meta("tipo_animal", tipo)
-	var vida_especie = 58 if tipo in ["Toro", "Yeti", "Dinosaurio"] else (48 if tipo in ["Vaca", "Caballo", "Burro"] else 28)
+	var vida_especie = 58 if tipo == "Toro" else (48 if tipo in ["Vaca", "Caballo", "Burro"] else 28)
 	animal.set_meta("vida", vida_especie)
 	animal.set_meta("vida_max", vida_especie)
 	animal.set_meta("rumbo", Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized())
@@ -12253,7 +12381,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		"Alce":"Stag.glb", "Ave":"Pigeon.glb", "Alpaca":"Alpaca.glb",
 		"Caballo":"Horse.glb", "Burro":"Donkey.glb", "Gallina":"Chicken.glb",
 		"Gato":"Cat.glb", "Perro":"Husky.glb", "Toro":"Bull.glb",
-		"Rana":"Frog.glb", "Yeti":"Yeti.glb", "Dinosaurio":"Dino.glb",
+		"Rana":"Frog.glb",
 		"Jabali":"wild_boar.glb", "Lobo":"Wolf.glb"
 	}
 	var medidas = {
@@ -12264,7 +12392,7 @@ func crear_animal(pos: Vector3, tipo_forzado: String = ""):
 		"Burro":Vector3(1.25,1.75,2.3), "Gallina":Vector3(0.60,0.72,0.82),
 		"Gato":Vector3(0.70,0.78,1.15), "Perro":Vector3(0.90,1.10,1.70),
 		"Toro":Vector3(1.8,2.0,2.8), "Rana":Vector3(1.0,0.8,1.0),
-		"Yeti":Vector3(1.7,2.5,2.2), "Dinosaurio":Vector3(1.8,2.5,3.2),
+		
 		# Caja visual objetivo: ancho, alto y largo aproximados del jabalí.
 		"Jabali":Vector3(1.4,1.15,1.8), "Lobo":Vector3(1.45,1.20,1.9)
 	}
@@ -12733,8 +12861,35 @@ func _normalizar_nombre_modelo_noche_v191(nombre: String) -> String:
 	return nombre.to_lower().replace(" ", "").replace("_", "").replace("-", "").replace(".glb", "").replace(".gltf", "")
 
 
-func _buscar_modelo_enemigo_noche_v191(candidatos: Array[String]) -> String:
-	return _buscar_glb_por_alias_v196(candidatos, "enemies")
+func _buscar_modelo_enemigo_noche_v199(candidatos: Array[String]) -> String:
+	_preparar_indice_modelos_aldea_v190()
+	var mejor_ruta = ""
+	var mejor_puntuacion = -1
+	for elemento in indice_glb_modelos_v155:
+		var ruta = str(elemento)
+		var ruta_min = ruta.to_lower()
+		if not ruta_min.contains("/assets/models/enemies/"):
+			continue
+		if ruta.get_extension().to_lower() != "glb" or not ResourceLoader.exists(ruta):
+			continue
+		var base = _normalizar_alias_modelo_v196(ruta.get_file().get_basename())
+		var segmentos = ruta.get_base_dir().split("/")
+		for indice_alias in range(candidatos.size()):
+			var clave = _normalizar_alias_modelo_v196(str(candidatos[indice_alias]))
+			var coincide = base == clave or base.contains(clave)
+			if not coincide:
+				for segmento in segmentos:
+					if _normalizar_alias_modelo_v196(str(segmento)).contains(clave):
+						coincide = true
+						break
+			if coincide:
+				var puntuacion = 1000 + clave.length() + (candidatos.size() - indice_alias) * 180
+				if puntuacion > mejor_puntuacion:
+					mejor_puntuacion = puntuacion
+					mejor_ruta = ruta
+	if not mejor_ruta.is_empty():
+		print("ECLIPSE V199: GLB propio seleccionado: ", mejor_ruta)
+	return mejor_ruta
 
 
 # IA para enemigos terrestres y hechicero volador: solo tres arquetipos nocturnos.
@@ -12817,96 +12972,78 @@ func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, dire
 func crear_monstruo():
 	if en_cueva:
 		return
+	var indice_tipo_v199 = contador_enemigos_noche_v187 % 3
+	contador_enemigos_noche_v187 += 1
+	var tipo_noche_v199 = "espada"
+	var nombre_noche_v199 = "Guerrero nocturno"
+	var candidatos_v199: Array[String] = ["guardian_nocturno", "night-warrior", "night-knight"]
+	var tamano_v199 = Vector3(2.0, 2.8, 2.0)
+	var vida_base_v199 = 125
+	match indice_tipo_v199:
+		0:
+			tipo_noche_v199 = "espada"
+			nombre_noche_v199 = "Guerrero nocturno"
+			candidatos_v199 = ["guardian_nocturno", "night-warrior", "night-knight"]
+			tamano_v199 = Vector3(2.0, 2.8, 2.0)
+			vida_base_v199 = 125
+		1:
+			tipo_noche_v199 = "garras"
+			nombre_noche_v199 = "Bestia de garras"
+			candidatos_v199 = ["bestia_garras", "bestia-de-garras", "claw-beast"]
+			tamano_v199 = Vector3(2.3, 2.8, 2.2)
+			vida_base_v199 = 145
+		2:
+			tipo_noche_v199 = "volador_magico"
+			nombre_noche_v199 = "Hechicero volador"
+			candidatos_v199 = ["hechicero_volador", "hechicero-volador", "old-wizard", "flying-wizard"]
+			tamano_v199 = Vector3(2.1, 2.8, 2.1)
+			vida_base_v199 = 110
+	var ruta_modelo_v199 = _buscar_modelo_enemigo_noche_v199(candidatos_v199)
+	if ruta_modelo_v199.is_empty():
+		push_warning("ECLIPSE V199: no se genera %s: falta su GLB propio en assets/models/enemies/." % nombre_noche_v199)
+		return
 	var enemigo = CharacterBody3D.new()
-	var angulo = randf_range(0, TAU)
+	var angulo = randf_range(0.0, TAU)
 	enemigo.position = jugador.position + Vector3(cos(angulo) * 18.0, 1.0, sin(angulo) * 18.0)
 	enemigo.set_meta("enemigo", true)
 	enemigo.set_meta("enemigo_noche_v187", true)
-
-	# V188: solo tres arquetipos; se reparten de forma equilibrada en cada oleada.
-	var indice_tipo_v188 = contador_enemigos_noche_v187 % 3
-	contador_enemigos_noche_v187 += 1
-	var tipo_noche_v188 = "espada"
-	var nombre_noche_v188 = "Guerrero nocturno"
-	var ruta_modelo_v188 = "res://assets/models/Orc Enemy.glb"
-	var tamano_modelo_v188 = Vector3(2.0, 2.8, 2.0)
-	var color_respaldo_v188 = Color("#756a50")
-	var vida_base_v188 = 125
-
-	match indice_tipo_v188:
-		0:
-			tipo_noche_v188 = "espada"
-			nombre_noche_v188 = "Guerrero nocturno"
-			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["guardian_nocturno", "night-warrior", "night-knight", "dark-knight", "undead-knight", "man-at-arms", "orc enemy"])
-			if ruta_modelo_v188.is_empty():
-				ruta_modelo_v188 = "res://assets/models/Orc Enemy.glb"
-			tamano_modelo_v188 = Vector3(2.0, 2.8, 2.0)
-			color_respaldo_v188 = Color("#756a50")
-			vida_base_v188 = 125
-		1:
-			tipo_noche_v188 = "garras"
-			nombre_noche_v188 = "Bestia de garras"
-			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["bestia_garras", "bestia-de-garras", "claw-beast", "beast-claws", "clawbeast", "beast-of-claws", "werewolf", "low-poly-demon", "blue demon"])
-			if ruta_modelo_v188.is_empty():
-				ruta_modelo_v188 = "res://assets/models/Blue Demon.glb"
-			tamano_modelo_v188 = Vector3(2.3, 2.8, 2.2)
-			color_respaldo_v188 = Color("#3f5677")
-			vida_base_v188 = 145
-		2:
-			tipo_noche_v188 = "volador_magico"
-			nombre_noche_v188 = "Hechicero volador"
-			ruta_modelo_v188 = _buscar_modelo_enemigo_noche_v191(["hechicero_volador", "hechicero-volador", "flying-wizard", "old-wizard", "warlock", "sorcerer", "wizard", "mage"])
-			if ruta_modelo_v188.is_empty():
-				ruta_modelo_v188 = "res://assets/models/Wizard.glb" if ResourceLoader.exists("res://assets/models/Wizard.glb") else "res://assets/models/Ghost.glb"
-			tamano_modelo_v188 = Vector3(2.1, 2.8, 2.1)
-			color_respaldo_v188 = Color("#766a9b")
-			vida_base_v188 = 110
-
-	enemigo.name = nombre_noche_v188.replace(" ", "_") + "_Noche_%d" % contador_enemigos_noche_v187
-	enemigo.set_meta("enemigo_noche_tipo_v187", tipo_noche_v188)
-	enemigo.set_meta("nombre_enemigo_noche_v187", nombre_noche_v188)
+	enemigo.name = nombre_noche_v199.replace(" ", "_") + "_Noche_%d" % contador_enemigos_noche_v187
+	enemigo.set_meta("enemigo_noche_tipo_v187", tipo_noche_v199)
+	enemigo.set_meta("nombre_enemigo_noche_v187", nombre_noche_v199)
 	enemigo.set_meta("recompensa", 12 + noches * 3)
-	# Vida y resistencia aumentan cada noche, con un máximo para mantener el combate jugable.
-	var vida_enemigo_v188 = minf(float(vida_base_v188) + maxf(0.0, float(noches - 1)) * 24.0, 600.0)
-	enemigo.set_meta("vida", vida_enemigo_v188)
-	enemigo.set_meta("vida_max", vida_enemigo_v188)
+	var vida_enemigo_v199 = minf(float(vida_base_v199) + maxf(0.0, float(noches - 1)) * 24.0, 600.0)
+	enemigo.set_meta("vida", vida_enemigo_v199)
+	enemigo.set_meta("vida_max", vida_enemigo_v199)
 	enemigo.set_meta("reloj_ataque_noche_v187", randf_range(0.25, 0.85))
 	enemigo.set_meta("reloj_proyectil_noche_v187", randf_range(0.8, 2.2))
 	add_child(enemigo)
-
-	var modelo_enemigo_v188: Node3D = null
-	if ResourceLoader.exists(ruta_modelo_v188):
-		modelo_enemigo_v188 = _poner_glb_visual_v144(
-			enemigo, ruta_modelo_v188, "Modelo_Guardian_GLb_V145",
-			Vector3.ZERO, tamano_modelo_v188, 0.0
-		)
-	if modelo_enemigo_v188 == null:
-		# Respaldo geométrico de cada arquetipo si el GLB no está disponible.
-		esfera(enemigo, Vector3(0, 0.9, 0), Vector3(0.8, 1.6, 0.7), color_respaldo_v188)
-		esfera(enemigo, Vector3(0, 1.7, 0), Vector3(0.65, 0.65, 0.65), color_respaldo_v188.lightened(0.15))
-		for lado in [-1.0, 1.0]:
-			esfera(enemigo, Vector3(lado * 0.18, 1.8, -0.3), Vector3(0.12, 0.12, 0.12), Color("#ff4c4c"))
-		if tipo_noche_v188 == "espada":
-			crear_rama_visual(enemigo, Vector3(0.58, 0.9, 0), Vector3(0.85, 1.95, -0.1), 0.07, Color("#c9ced3"))
-		elif tipo_noche_v188 == "garras":
-			for lado in [-1.0, 1.0]:
-				crear_rama_visual(enemigo, Vector3(lado * 0.6, 0.75, -0.15), Vector3(lado * 0.95, 0.35, -0.42), 0.06, Color("#d9dce1"))
-		else:
-			esfera(enemigo, Vector3(0, 1.45, 0.2), Vector3(0.75, 0.9, 0.18), color_respaldo_v188.lightened(0.25))
-
+	var modelo_enemigo_v199 = _poner_glb_visual_v144(
+		enemigo, ruta_modelo_v199, "Modelo_Guardian_GLb_V145",
+		Vector3.ZERO, tamano_v199, 0.0
+	)
+	if modelo_enemigo_v199 == null:
+		enemigo.queue_free()
+		push_error("ECLIPSE V199: no se pudo instanciar el GLB nocturno propio: " + ruta_modelo_v199)
+		return
 	var col = CollisionShape3D.new()
-	col.name = "Colision_Enemigo_Noche_V188"
-	var shape = CapsuleShape3D.new()
-	shape.radius = 0.48 if tipo_noche_v188 == "garras" else 0.40
-	shape.height = 1.9
-	col.shape = shape
-	col.position.y = shape.height * 0.5
+	col.name = "Colision_Enemigo_Noche_V199"
+	var forma = CapsuleShape3D.new()
+	forma.radius = 0.48 if tipo_noche_v199 == "garras" else 0.40
+	forma.height = 1.9
+	col.shape = forma
+	col.position.y = forma.height * 0.5
 	enemigo.add_child(col)
-
-	if tipo_noche_v188 == "volador_magico":
+	if tipo_noche_v199 == "volador_magico":
 		enemigo.global_position.y = jugador.global_position.y + 4.0
-	print("ECLIPSE V196: enemigo nocturno | tipo=", nombre_noche_v188, " | vida=", int(vida_enemigo_v188), " | GLB=", ruta_modelo_v188 if modelo_enemigo_v188 != null else "respaldo procedural")
+	print("ECLIPSE V199: enemigo nocturno propio | ", nombre_noche_v199, " | GLB=", ruta_modelo_v199)
 	enemigos.append(enemigo)
+
+func _intentar_soltar_baculo_arcano_v199(posicion: Vector3) -> bool:
+	if randf() >= 0.10:
+		return false
+	crear_drop("Báculo arcano", posicion + Vector3(0.0, 0.25, 0.0))
+	return true
+
 
 func iniciar_muerte():
 	if muriendo or reapareciendo:
@@ -13515,6 +13652,7 @@ func _physics_process(delta):
 		# Movimiento de primera persona: pasos, respiración y golpe en varias etapas.
 		var moviendo = entrada.length() > 0.05 and (jugador.is_on_floor() or nadando or barco_montado)
 		var corriendo = Input.is_key_pressed(KEY_SHIFT) and energia > 0.0 and moviendo
+		_actualizar_animacion_personaje_principal_v199(moviendo, corriendo)
 		if moviendo and not nadando and not barco_montado:
 			reloj_sonido_pasos -= delta
 			if reloj_sonido_pasos <= 0.0:
