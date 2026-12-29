@@ -4568,14 +4568,16 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.set_meta("mago", true)
 	mago.set_meta("enemigo", true)
 	var es_mago_hielo_v163 = nombre == "Mago de hielo"
+	var es_mago_fuego_v170 = nombre == "Mago de fuego"
+	# V170: fuego comparte el controlador, el rig y el movimiento del guardián de hielo.
 	# V163: guardianes resistentes; el Mago de Hielo gana más vida para el combate de prueba.
 	var vidas_magicas_v163: Array[int] = [900, 1050, 1650, 1900]
 	var vida_guardian_v163 = vidas_magicas_v163[clampi(indice, 0, vidas_magicas_v163.size() - 1)]
 	mago.set_meta("vida", vida_guardian_v163)
 	mago.set_meta("vida_max", vida_guardian_v163)
 	mago.set_meta("recompensa", 55 + indice * 20)
-	mago.set_meta("reloj_lanzamiento", randf_range(0.35, 0.8) if es_mago_hielo_v163 else randf_range(1.0, 2.5))
-	mago.set_meta("danio_magico", 18 if es_mago_hielo_v163 else 9 + indice * 2)
+	mago.set_meta("reloj_lanzamiento", randf_range(0.35, 0.8) if es_mago_hielo_v163 else (randf_range(0.55, 1.15) if es_mago_fuego_v170 else randf_range(1.0, 2.5)))
+	mago.set_meta("danio_magico", 18 if es_mago_hielo_v163 else (15 if es_mago_fuego_v170 else 9 + indice * 2))
 	mago.set_meta("elemento_magico_v159", "hielo" if es_mago_hielo_v163 else ("fuego" if nombre == "Mago de fuego" else ("sombras" if nombre == "Mago de sombras" else "arcano")))
 	mago.set_meta("lado_orbita_mago_hielo_v163", -1.0 if randf() < 0.5 else 1.0)
 	mago.set_meta("estado_movimiento_mago_hielo_v163", false)
@@ -4583,11 +4585,11 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 
 	var col = CollisionShape3D.new()
 	var forma = CapsuleShape3D.new()
-	forma.radius = 0.62 if es_mago_hielo_v163 else 0.55
-	forma.height = 3.5 if es_mago_hielo_v163 else 2.8
+	forma.radius = 0.62 if (es_mago_hielo_v163 or es_mago_fuego_v170) else 0.55
+	forma.height = 3.5 if (es_mago_hielo_v163 or es_mago_fuego_v170) else 2.8
 	col.shape = forma
-	# El collider del mago de hielo queda alineado con el suelo de la isla.
-	col.position.y = 2.0 if es_mago_hielo_v163 else 1.35
+	# Los magos de hielo y fuego comparten la cápsula y altura de combate.
+	col.position.y = 2.0 if (es_mago_hielo_v163 or es_mago_fuego_v170) else 1.35
 	mago.add_child(col)
 
 	var modelo_glb_mago: Node3D = null
@@ -4609,10 +4611,38 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				modelo_glb_mago.scale = escala_mago_hielo_v163
 				mago.set_meta("modelo_visual_mago_hielo_v163", modelo_glb_mago)
 				mago.set_meta("posicion_base_modelo_hielo_v163", modelo_glb_mago.position)
+				mago.set_meta("modelo_visual_mago_elemental_v170", modelo_glb_mago)
+				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
 				var animacion_reposo_v163 = _cambiar_animacion_mago_hielo_v163(mago, false)
 				print("ECLIPSE V163: Mago de Hielo GLB | escala vertical +22% | animación reposo=", animacion_reposo_v163)
 		else:
 			push_warning("ECLIPSE V163: no se encontró " + ruta_mago_hielo + ". Se usará el mago de respaldo.")
+
+	# V170: Fire Mage GLB de Vinish.dev. Comparte el rig de 17 huesos y clips Idle/Walk/Run.
+	if es_mago_fuego_v170:
+		var ruta_mago_fuego_v170 = "res://assets/models/magos/mago_fuego.glb"
+		if ResourceLoader.exists(ruta_mago_fuego_v170):
+			modelo_glb_mago = _poner_glb_visual_v144(
+				mago,
+				ruta_mago_fuego_v170,
+				"Modelo_Mago_Fuego_GLB_V170",
+				Vector3(0, 0, 0),
+				Vector3(1.65, 2.75, 1.65),
+				0.0
+			)
+			if modelo_glb_mago != null:
+				var escala_mago_fuego_v170 = modelo_glb_mago.scale
+				escala_mago_fuego_v170.y *= 1.22
+				modelo_glb_mago.scale = escala_mago_fuego_v170
+				mago.set_meta("modelo_visual_mago_elemental_v170", modelo_glb_mago)
+				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
+				# También conserva las claves del controlador de hielo para reutilizarlo sin duplicar IA.
+				mago.set_meta("modelo_visual_mago_hielo_v163", modelo_glb_mago)
+				mago.set_meta("posicion_base_modelo_hielo_v163", modelo_glb_mago.position)
+				var animacion_reposo_fuego_v170 = _cambiar_animacion_mago_hielo_v163(mago, false)
+				print("ECLIPSE V170: Fire Mage GLB cargado | animación reposo=", animacion_reposo_fuego_v170)
+		else:
+			push_warning("ECLIPSE V170: no se encontró " + ruta_mago_fuego_v170 + ". Se usará el mago de respaldo.")
 
 	if modelo_glb_mago == null:
 		# Respaldo procedural para los otros guardianes y si el GLB de hielo no carga.
@@ -4627,7 +4657,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 
 
 func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
-	var modelo = mago.get_meta("modelo_visual_mago_hielo_v163", null) as Node3D
+	var modelo = mago.get_meta("modelo_visual_mago_elemental_v170", mago.get_meta("modelo_visual_mago_hielo_v163", null)) as Node3D
 	if modelo == null or not is_instance_valid(modelo):
 		return false
 	var patrones = ["walk", "walking", "run", "running", "locomotion", "move"] if en_movimiento else ["idle", "stand", "breath", "rest"]
@@ -4687,7 +4717,7 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 		# El cuerpo físico queda sin giro; el pivote GLB orienta la apariencia.
 		mago.rotation.y = 0.0
 
-	var modelo = mago.get_meta("modelo_visual_mago_hielo_v163", null) as Node3D
+	var modelo = mago.get_meta("modelo_visual_mago_elemental_v170", mago.get_meta("modelo_visual_mago_hielo_v163", null)) as Node3D
 	if modelo != null and is_instance_valid(modelo):
 		# El Human Mage importado mira en el eje opuesto al frente -Z de Godot.
 		# Aplicamos la corrección al pivote del GLB, no al StaticBody3D.
@@ -4700,7 +4730,7 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 		mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", tiene_clip)
 		mago.set_meta("estado_movimiento_mago_hielo_v163", estado_movimiento)
 	if modelo != null and is_instance_valid(modelo) and not bool(mago.get_meta("tiene_animacion_movimiento_mago_hielo_v163", false)):
-		var base: Vector3 = mago.get_meta("posicion_base_modelo_hielo_v163", modelo.position)
+		var base: Vector3 = mago.get_meta("posicion_base_modelo_elemental_v170", mago.get_meta("posicion_base_modelo_hielo_v163", modelo.position))
 		if estado_movimiento:
 			var fase = float(Time.get_ticks_msec()) * 0.012
 			modelo.position = base + Vector3(0.0, absf(sin(fase)) * 0.065, 0.0)
@@ -4712,22 +4742,36 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 
 func crear_proyectil_magico(mago: Node3D):
 	reproducir_sonido("sonido_magia", -9.0)
-	var es_hielo_v163 = str(mago.get_meta("elemento_magico_v159", "")) == "hielo"
+	var elemento_magico_v170 = str(mago.get_meta("elemento_magico_v159", ""))
+	var es_hielo_v163 = elemento_magico_v170 == "hielo"
+	var es_fuego_v170 = elemento_magico_v170 == "fuego"
 	var proyectil = Node3D.new()
-	proyectil.name = "Proyectil_Hielo_V163" if es_hielo_v163 else "ProyectilArcano"
+	proyectil.name = "Proyectil_Hielo_V163" if es_hielo_v163 else ("Proyectil_Fuego_V170" if es_fuego_v170 else "ProyectilArcano")
 	add_child(proyectil)
-	proyectil.global_position = mago.global_position + Vector3(0, 2.35 if es_hielo_v163 else 2.0, 0)
-	var color = Color("#74d9ff") if es_hielo_v163 else Color("#a78be8")
-	esfera(proyectil, Vector3.ZERO, Vector3(0.54, 0.54, 0.54) if es_hielo_v163 else Vector3(0.48, 0.48, 0.48), color)
+	proyectil.global_position = mago.global_position + Vector3(0, 2.35 if (es_hielo_v163 or es_fuego_v170) else 2.0, 0)
+	var color = Color("#74d9ff") if es_hielo_v163 else (Color("#ff6424") if es_fuego_v170 else Color("#a78be8"))
+	var tamano_orbe = Vector3(0.58, 0.58, 0.58) if es_fuego_v170 else (Vector3(0.54, 0.54, 0.54) if es_hielo_v163 else Vector3(0.48, 0.48, 0.48))
+	esfera(proyectil, Vector3.ZERO, tamano_orbe, color)
+	if es_fuego_v170:
+		# Bola de fuego con exterior rojizo y núcleo amarillo incandescente.
+		esfera(proyectil, Vector3.ZERO, Vector3(0.43, 0.43, 0.43), Color("#ff9a28"))
+		var nucleo_orbe_fuego_v170: MeshInstance3D = esfera(proyectil, Vector3.ZERO, Vector3(0.23, 0.23, 0.23), Color("#fff0a5")) as MeshInstance3D
+		var material_nucleo_fuego_v170 = StandardMaterial3D.new()
+		material_nucleo_fuego_v170.albedo_color = Color("#fff0a5")
+		material_nucleo_fuego_v170.emission_enabled = true
+		material_nucleo_fuego_v170.emission = Color("#ffb23c")
+		material_nucleo_fuego_v170.emission_energy_multiplier = 2.2
+		material_nucleo_fuego_v170.roughness = 0.3
+		nucleo_orbe_fuego_v170.material_override = material_nucleo_fuego_v170
 	var luz_orbe = OmniLight3D.new()
 	luz_orbe.light_color = color
-	luz_orbe.light_energy = 1.8 if es_hielo_v163 else 1.5
-	luz_orbe.omni_range = 4.5 if es_hielo_v163 else 4.0
+	luz_orbe.light_energy = 2.5 if es_fuego_v170 else (1.8 if es_hielo_v163 else 1.5)
+	luz_orbe.omni_range = 5.0 if es_fuego_v170 else (4.5 if es_hielo_v163 else 4.0)
 	proyectil.add_child(luz_orbe)
 	var destino = jugador.global_position + Vector3(0, 0.35, 0)
 	var danio = float(mago.get_meta("danio_magico", 10))
 	var tween = create_tween()
-	tween.tween_property(proyectil, "global_position", destino, 0.52 if es_hielo_v163 else 0.9)
+	tween.tween_property(proyectil, "global_position", destino, 0.68 if es_fuego_v170 else (0.52 if es_hielo_v163 else 0.9))
 	tween.tween_callback(resolver_proyectil_magico.bind(proyectil, destino, danio))
 
 
@@ -4753,15 +4797,18 @@ func actualizar_magia(delta: float):
 	for mago in magos:
 		if not is_instance_valid(mago):
 			continue
-		var es_hielo_v163 = str(mago.get_meta("elemento_magico_v159", "")) == "hielo"
+		var elemento_magico_v170 = str(mago.get_meta("elemento_magico_v159", ""))
+		var es_hielo_v163 = elemento_magico_v170 == "hielo"
+		var es_fuego_v170 = elemento_magico_v170 == "fuego"
 		var distancia = mago.global_position.distance_to(jugador.global_position)
-		if es_hielo_v163 and distancia < 58.0 and distancia > 3.0:
+		# V170: hielo y fuego persiguen y orbitan con el mismo controlador físico.
+		if (es_hielo_v163 or es_fuego_v170) and distancia < 58.0 and distancia > 3.0:
 			_actualizar_movimiento_mago_hielo_v163(mago, delta, distancia)
 		var reloj = maxf(0.0, float(mago.get_meta("reloj_lanzamiento", 0.0)) - delta)
-		var alcance = 48.0 if es_hielo_v163 else 30.0
+		var alcance = 48.0 if (es_hielo_v163 or es_fuego_v170) else 30.0
 		if distancia < alcance and distancia > 3.0 and reloj <= 0.0:
 			crear_proyectil_magico(mago)
-			reloj = 1.8 if es_hielo_v163 else 3.4
+			reloj = 1.8 if es_hielo_v163 else (2.7 if es_fuego_v170 else 3.4)
 		mago.set_meta("reloj_lanzamiento", reloj)
 
 
