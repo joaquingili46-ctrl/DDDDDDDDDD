@@ -4643,18 +4643,25 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 		return
 	var distancia_horizontal = hacia_jugador.length()
 	var direccion_hacia = hacia_jugador.normalized()
+	var direccion_lateral = Vector3(-direccion_hacia.z, 0.0, direccion_hacia.x)
+	var lado = float(mago.get_meta("lado_orbita_mago_hielo_v163", 1.0))
 	var direccion_movimiento = Vector3.ZERO
 	var velocidad = 0.0
-	if distancia_horizontal > 13.0:
+
+	# V167: persigue directamente hasta quedar cerca del jugador.
+	# El movimiento lateral se reserva para distancias cortas, evitando que orbite
+	# a media distancia sin llegar a acercarse.
+	if distancia_horizontal > 6.0:
 		direccion_movimiento = direccion_hacia
-		velocidad = 3.25
-	elif distancia_horizontal < 8.5:
+		velocidad = 4.4
+	elif distancia_horizontal < 4.0:
 		direccion_movimiento = -direccion_hacia
-		velocidad = 2.8
+		velocidad = 2.1
 	else:
-		var lado = float(mago.get_meta("lado_orbita_mago_hielo_v163", 1.0))
-		direccion_movimiento = Vector3(-direccion_hacia.z, 0.0, direccion_hacia.x) * lado
-		velocidad = 2.25
+		# A distancia de combate mantiene presión con un desplazamiento lateral suave
+		# y un pequeño componente hacia el jugador para no quedarse dando vueltas.
+		direccion_movimiento = (direccion_hacia * 0.35 + direccion_lateral * lado * 0.65).normalized()
+		velocidad = 1.8
 
 	if direccion_movimiento.length_squared() > 0.001:
 		direccion_movimiento = direccion_movimiento.normalized()
