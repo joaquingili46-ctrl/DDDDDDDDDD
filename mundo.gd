@@ -4651,7 +4651,10 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				var animacion_reposo_fuego_v170 = _cambiar_animacion_mago_hielo_v163(mago, false)
 				print("ECLIPSE V170: Fire Mage GLB cargado | animación reposo=", animacion_reposo_fuego_v170)
 		else:
-			push_warning("ECLIPSE V170: no se encontró " + ruta_mago_fuego_v170 + ". Se usará el mago de respaldo.")
+			push_warning("ECLIPSE V172: no se pudo cargar el GLB del Mago de Fuego desde: " + ruta_mago_fuego_v170)
+
+	if modelo_glb_mago == null and es_mago_fuego_v170:
+		push_warning("ECLIPSE V172: el Mago de Fuego quedaría sin GLB. Revisá que el archivo esté en assets/models/magos y tenga un nombre con fuego o fire.")
 
 	if modelo_glb_mago == null:
 		# Respaldo procedural para los otros guardianes y si el GLB de hielo no carga.
@@ -13170,6 +13173,6 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 			cargados += 1
 
 	# Dos charcas de lava complementan las piezas GLB y hacen legible el bioma volcánico.
-	crear_zona_lava(pos + Vector3(-24, 0.06, 17), Vector2(10, 7))
-	crear_zona_lava(pos + Vector3(23, 0.06, 20), Vector2(12, 8))
+	crear_zona_lava(pos + Vector3(-45, 0.06, -12), Vector2(11, 8))
+	crear_zona_lava(pos + Vector3(44, 0.06, 10), Vector2(11, 8))
 	print("ECLIPSE V172: modelos GLB de Isla de Fuego cargados: ", cargados, " / ", archivos.size(), " | Archivos: ", archivos)
