@@ -7308,7 +7308,7 @@ func _poner_muralla_lateral_glb_v198(padre: Node3D, archivo: String, nombre: Str
 
 	# Núcleo opaco: evita ver el cielo a través de caras abiertas del GLB lateral.
 	# Queda dentro del espesor del muro y no bloquea la entrada al castillo.
-	var nucleo_muro = caja(pivote, Vector3(0.40, 8.15, 10.55), Vector3(0, 4.08, 0), Color("#77766f"), false)
+	var nucleo_muro = caja(padre, Vector3(0.40, 8.15, 10.55), posicion + Vector3(0, 4.08, 0), Color("#77766f"), false)
 	if nucleo_muro != null:
 		nucleo_muro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
