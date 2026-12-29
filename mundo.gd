@@ -1,6 +1,6 @@
 extends Node3D
 
-# V172: modo temporal de prueba y carga automática de los GLB de la Isla Volcánica.
+# V173: Isla Volcánica compactada y decoración GLB agrupada.
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
 
 # V68: feedback de daño, IA agresiva de dragones, fauna y audio espacial.
@@ -5146,10 +5146,12 @@ func crear_vegetacion_extendida_v99():
 
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
+	# V173: la Isla Volcánica se reduce sin modificar las dimensiones de las demás islas.
+	var escala_isla_v173 = 0.82 if indice == 5 else 1.0
 	var acantilado = MeshInstance3D.new()
 	var forma_acantilado = CylinderMesh.new()
-	forma_acantilado.top_radius = 80.0
-	forma_acantilado.bottom_radius = 101.0
+	forma_acantilado.top_radius = 80.0 * escala_isla_v173
+	forma_acantilado.bottom_radius = 101.0 * escala_isla_v173
 	forma_acantilado.height = 9.0
 	forma_acantilado.radial_segments = 48
 	acantilado.mesh = forma_acantilado
@@ -5162,8 +5164,8 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 
 	var playa = MeshInstance3D.new()
 	var forma_playa = CylinderMesh.new()
-	forma_playa.top_radius = 84.0
-	forma_playa.bottom_radius = 84.0
+	forma_playa.top_radius = 84.0 * escala_isla_v173
+	forma_playa.bottom_radius = 84.0 * escala_isla_v173
 	forma_playa.height = 0.08
 	forma_playa.radial_segments = 64
 	playa.mesh = forma_playa
@@ -5180,7 +5182,7 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	add_child(terreno)
 	var colision_terreno = CollisionShape3D.new()
 	var forma_colision = CylinderShape3D.new()
-	forma_colision.radius = 80.0
+	forma_colision.radius = 80.0 * escala_isla_v173
 	forma_colision.height = 0.20
 	colision_terreno.shape = forma_colision
 	colision_terreno.position.y = 0.10
@@ -5188,8 +5190,8 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 
 	var superficie = MeshInstance3D.new()
 	var forma_superficie = CylinderMesh.new()
-	forma_superficie.top_radius = 79.0
-	forma_superficie.bottom_radius = 79.0
+	forma_superficie.top_radius = 79.0 * escala_isla_v173
+	forma_superficie.bottom_radius = 79.0 * escala_isla_v173
 	forma_superficie.height = 0.12
 	forma_superficie.radial_segments = 64
 	superficie.mesh = forma_superficie
@@ -13104,36 +13106,39 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		print("ECLIPSE V172: 0 GLB de fuego encontrados. Raíces revisadas: ", raices)
 		return
 
+	# V173: concentración de decoración para una isla un 18% más compacta.
+	var factor_distribucion_v173 = 0.82
+	var factor_modelo_v173 = 0.92
 	var usados: Array[String] = []
 	var cargados = 0
 	var ruta_volcan = _buscar_modelo_isla_fuego_v172(archivos, ["volcano", "volcan", "magma", "lava-mountain"])
 	if not ruta_volcan.is_empty():
-		if _colocar_modelo_isla_fuego_v172(ruta_volcan, "Volcan_Principal_V172", pos + Vector3(0, 0.22, -21), Vector3(34, 29, 34), 0.18):
+		if _colocar_modelo_isla_fuego_v172(ruta_volcan, "Volcan_Principal_V173", pos + Vector3(0, 0.22, -21 * factor_distribucion_v173), Vector3(34, 29, 34) * factor_modelo_v173, 0.18):
 			usados.append(ruta_volcan)
 			cargados += 1
 
 	var ruta_templo = _buscar_modelo_isla_fuego_v172(archivos, ["fire-temple", "flame-temple", "temple", "fortress", "keep", "tower"])
 	if not ruta_templo.is_empty() and not usados.has(ruta_templo):
-		if _colocar_modelo_isla_fuego_v172(ruta_templo, "Templo_Fuego_V172", pos + Vector3(-29, 0.22, -12), Vector3(19, 22, 19), -0.35):
+		if _colocar_modelo_isla_fuego_v172(ruta_templo, "Templo_Fuego_V173", pos + Vector3(-29, 0.22, -12) * factor_distribucion_v173, Vector3(19, 22, 19) * factor_modelo_v173, -0.35):
 			usados.append(ruta_templo)
 			cargados += 1
 
 	var ruta_forja = _buscar_modelo_isla_fuego_v172(archivos, ["forge", "foundry", "blacksmith"])
 	if not ruta_forja.is_empty() and not usados.has(ruta_forja):
-		if _colocar_modelo_isla_fuego_v172(ruta_forja, "Forja_Volcanica_V172", pos + Vector3(29, 0.22, -7), Vector3(17, 15, 17), 0.55):
+		if _colocar_modelo_isla_fuego_v172(ruta_forja, "Forja_Volcanica_V173", pos + Vector3(29, 0.22, -7) * factor_distribucion_v173, Vector3(17, 15, 17) * factor_modelo_v173, 0.55):
 			usados.append(ruta_forja)
 			cargados += 1
 
 	var ruta_arena = _buscar_modelo_isla_fuego_v172(archivos, ["fire-arena", "arena", "colosseum"])
 	if not ruta_arena.is_empty() and not usados.has(ruta_arena):
-		if _colocar_modelo_isla_fuego_v172(ruta_arena, "Arena_Fuego_V172", pos + Vector3(0, 0.22, 28), Vector3(21, 11, 21), 0.0):
+		if _colocar_modelo_isla_fuego_v172(ruta_arena, "Arena_Fuego_V173", pos + Vector3(0, 0.22, 28) * factor_distribucion_v173, Vector3(21, 11, 21) * factor_modelo_v173, 0.0):
 			usados.append(ruta_arena)
 			cargados += 1
 
 	# Si los nombres del pack son genéricos, al menos uno se usa como punto visual dominante.
 	if cargados == 0 and not archivos.is_empty():
 		var ruta_centro = archivos[0]
-		if _colocar_modelo_isla_fuego_v172(ruta_centro, "Estructura_Central_Fuego_V172", pos + Vector3(0, 0.22, -18), Vector3(27, 22, 27), 0.0):
+		if _colocar_modelo_isla_fuego_v172(ruta_centro, "Estructura_Central_Fuego_V173", pos + Vector3(0, 0.22, -18) * factor_distribucion_v173, Vector3(27, 22, 27) * factor_modelo_v173, 0.0):
 			usados.append(ruta_centro)
 			cargados += 1
 
@@ -13168,11 +13173,17 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		elif "volcano" in nombre or "volcan" in nombre or "magma" in nombre:
 			tamano = Vector3(17.0, 15.0, 17.0)
 
+		radio *= factor_distribucion_v173
+		tamano *= factor_modelo_v173
 		var punto = pos + Vector3(cos(angulo) * radio, altura, sin(angulo) * radio)
-		if _colocar_modelo_isla_fuego_v172(ruta, "Decoracion_Fuego_V172_%02d" % i, punto, tamano, angulo + 0.4):
+		var punto_spawn_v173 = Vector2(0.0, 45.0)
+		if Vector2(punto.x - pos.x, punto.z - pos.z).distance_to(punto_spawn_v173) < 15.0:
+			angulo = wrapf(angulo + PI, 0.0, TAU)
+			punto = pos + Vector3(cos(angulo) * radio, altura, sin(angulo) * radio)
+		if _colocar_modelo_isla_fuego_v172(ruta, "Decoracion_Fuego_V173_%02d" % i, punto, tamano, angulo + 0.4):
 			cargados += 1
 
 	# Dos charcas de lava complementan las piezas GLB y hacen legible el bioma volcánico.
-	crear_zona_lava(pos + Vector3(-45, 0.06, -12), Vector2(11, 8))
-	crear_zona_lava(pos + Vector3(44, 0.06, 10), Vector2(11, 8))
+	crear_zona_lava(pos + Vector3(-45, 0.06, -12) * factor_distribucion_v173, Vector2(11, 8) * factor_modelo_v173)
+	crear_zona_lava(pos + Vector3(44, 0.06, 10) * factor_distribucion_v173, Vector2(11, 8) * factor_modelo_v173)
 	print("ECLIPSE V172: modelos GLB de Isla de Fuego cargados: ", cargados, " / ", archivos.size(), " | Archivos: ", archivos)
