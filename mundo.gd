@@ -13192,8 +13192,11 @@ func crear_decoracion_isla_fuego_v172(pos: Vector3) -> void:
 		Vector3(-39, 0, 18), Vector3(39, 0, 19), Vector3(32, 0, -32)
 	]
 	var decoraciones_extra_cargadas_v174 = 0
-	for i in range(mini(posiciones_extra_v174.size(), restantes.size())):
-		var ruta_extra_v174 = restantes[i]
+	var cantidad_extra_v174 = mini(posiciones_extra_v174.size(), restantes.size())
+	for i in range(cantidad_extra_v174):
+		# Muestrea el pack completo, no solo sus primeros archivos alfabéticos.
+		var indice_extra_v174 = int(round(float(i) * float(restantes.size() - 1) / float(maxi(1, cantidad_extra_v174 - 1))))
+		var ruta_extra_v174 = restantes[indice_extra_v174]
 		var nombre_extra_v174 = ruta_extra_v174.get_file().get_basename().to_lower()
 		var relativo_extra_v174: Vector3 = posiciones_extra_v174[i]
 		# Deja libre el área de aparición al sur de la isla.
