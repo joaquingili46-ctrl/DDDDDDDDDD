@@ -4551,7 +4551,14 @@ func crear_torre_arcana(pos: Vector3, color: Color):
 
 
 func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
-	var mago = StaticBody3D.new()
+	# V168: el guardián debe ser un cuerpo móvil para que la persecución se aplique físicamente.
+	var mago = CharacterBody3D.new()
+	mago.motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	mago.floor_max_angle = deg_to_rad(65.0)
+	mago.floor_snap_length = 0.45
+	mago.floor_stop_on_slope = true
+	mago.floor_constant_speed = true
+	mago.safe_margin = 0.035
 	mago.name = nombre.replace(" ", "_")
 	mago.position = pos
 	mago.set_meta("mago", true)
@@ -4575,7 +4582,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	forma.radius = 0.62 if es_mago_hielo_v163 else 0.55
 	forma.height = 3.5 if es_mago_hielo_v163 else 2.8
 	col.shape = forma
-	col.position.y = 1.7 if es_mago_hielo_v163 else 1.35
+	# El collider del mago de hielo queda alineado con el suelo de la isla.
+	col.position.y = 2.0 if es_mago_hielo_v163 else 1.35
 	mago.add_child(col)
 
 	var modelo_glb_mago: Node3D = null
@@ -4665,9 +4673,14 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 
 	if direccion_movimiento.length_squared() > 0.001:
 		direccion_movimiento = direccion_movimiento.normalized()
-		mago.global_position += direccion_movimiento * velocidad * delta
-		# V166: el cuerpo físico no controla la orientación del GLB.
-		# Dejamos el contenedor sin giro y orientamos el pivote visual directamente.
+		# V168: movimiento físico real. StaticBody3D no es adecuado para perseguir
+		# al jugador; CharacterBody3D desplaza el mago y resuelve sus colisiones.
+		var cuerpo_mago_v168 = mago as CharacterBody3D
+		if cuerpo_mago_v168 != null:
+			cuerpo_mago_v168.velocity = direccion_movimiento * velocidad
+			cuerpo_mago_v168.velocity.y = 0.0
+			cuerpo_mago_v168.move_and_slide()
+		# El cuerpo físico queda sin giro; el pivote GLB orienta la apariencia.
 		mago.rotation.y = 0.0
 
 	var modelo = mago.get_meta("modelo_visual_mago_hielo_v163", null) as Node3D
