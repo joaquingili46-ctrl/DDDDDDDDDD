@@ -1,6 +1,6 @@
 extends Node3D
 
-# V187: suelo volcánico sin z-fighting, base submarina con colisión, transición al océano y cuatro enemigos nocturnos GLB.
+# V188: tres enemigos nocturnos con dificultad creciente y detección de barcos GLB de Mint.
 const CAPACIDAD_AGUA_V186: int = 10
 const RESERVA_POZO_AGUA_V186: int = 12
 const MODO_PRUEBA_ISLA_FUEGO_V171: bool = true
@@ -4987,16 +4987,19 @@ func _resolver_modelo_marino_v185(tipo: String) -> String:
 			]
 		"pesca":
 			preferidos = [
+				"res://assets/models/barcos/low-poly-fishing-boat.glb",
 				"res://assets/models/barcos/watercraft-boat-fishing-small.glb",
 				"res://assets/models/barcos/watercraft-speedboat.glb"
 			]
 		"velero":
 			preferidos = [
+				"res://assets/models/barcos/low-poly-sailboat.glb",
 				"res://assets/models/barcos/watercraft-sailboat.glb",
 				"res://assets/models/barcos/watercraft-ship-small.glb"
 			]
 		"carguero":
 			preferidos = [
+				"res://assets/models/barcos/low-poly-cargo-ship.glb",
 				"res://assets/models/barcos/watercraft-cargo-ship.glb",
 				"res://assets/models/barcos/watercraft-ship-large.glb",
 				"res://assets/models/barcos/watercraft-ocean-liner.glb"
@@ -5010,19 +5013,17 @@ func _resolver_modelo_marino_v185(tipo: String) -> String:
 	_listar_glb_recursivos_v172("res://mods", archivos_marinos)
 	archivos_marinos.sort()
 	for ruta in archivos_marinos:
-		var nombre = ruta.get_file().to_lower()
+		var nombre = ruta.get_file().to_lower().replace("_", "-")
 		if tipo == "tiburon" and ("shark" in nombre or "tiburon" in nombre):
 			return ruta
-		if tipo == "pesca" and ("fishing-small" in nombre or "boat-fishing" in nombre or "speedboat" in nombre):
+		if tipo == "pesca" and ("low-poly-fishing-boat" in nombre or "fishing-boat" in nombre or "boat-fishing" in nombre or "fishing-small" in nombre or "speedboat" in nombre):
 			return ruta
-		if tipo == "velero" and ("sailboat" in nombre or "ship-small" in nombre):
+		if tipo == "velero" and ("low-poly-sailboat" in nombre or "sailboat" in nombre or "ship-small" in nombre):
 			return ruta
-		if tipo == "carguero" and ("cargo-ship" in nombre or "ship-large" in nombre or "ocean-liner" in nombre):
+		if tipo == "carguero" and ("low-poly-cargo-ship" in nombre or "cargo-ship" in nombre or "ship-large" in nombre or "ocean-liner" in nombre):
 			return ruta
 	return ""
 
-
-# Barcos ambientales que recorren el océano: GLB si existe, modelo liviano de respaldo si no.
 func crear_barco_oceano_v185(pos: Vector3, tipo: String, indice: int, giro: float) -> void:
 	var barco_marino = Node3D.new()
 	barco_marino.name = "Barco_Oceano_V185_%02d" % indice
@@ -11974,7 +11975,6 @@ func _animar_enemigo_noche_glb_v187(enemigo: CharacterBody3D, rapidez: float) ->
 				var caminar = ""
 				var correr = ""
 				var volar = ""
-				var atacar = ""
 				for clip in reproductor.get_animation_list():
 					var nombre = str(clip).to_lower()
 					if ("idle" in nombre or "rest" in nombre) and idle == "":
@@ -11985,9 +11985,7 @@ func _animar_enemigo_noche_glb_v187(enemigo: CharacterBody3D, rapidez: float) ->
 						correr = str(clip)
 					if ("fly" in nombre or "flight" in nombre or "hover" in nombre) and volar == "":
 						volar = str(clip)
-					if ("attack" in nombre or "fight" in nombre or "strike" in nombre) and atacar == "":
-						atacar = str(clip)
-				datos_clips.append([reproductor, idle, caminar, correr, volar, atacar])
+				datos_clips.append([reproductor, idle, caminar, correr, volar])
 		enemigo.set_meta("clips_enemigo_noche_v187", datos_clips)
 
 	for dato in enemigo.get_meta("clips_enemigo_noche_v187", []):
@@ -11999,7 +11997,7 @@ func _animar_enemigo_noche_glb_v187(enemigo: CharacterBody3D, rapidez: float) ->
 		var correr = str(dato[3])
 		var volar = str(dato[4])
 		var elegido = idle
-		if tipo in ["volador_magico", "dragon_pequeno"] and volar != "":
+		if tipo == "volador_magico" and volar != "":
 			elegido = volar
 		elif rapidez > 2.4 and correr != "":
 			elegido = correr
@@ -12011,8 +12009,6 @@ func _animar_enemigo_noche_glb_v187(enemigo: CharacterBody3D, rapidez: float) ->
 				animacion.loop_mode = Animation.LOOP_LINEAR
 			reproductor.play(elegido, 0.18)
 
-
-# Proyectil ligero del hechicero nocturno y del mini dragón.
 func _crear_proyectil_enemigo_noche_v187(enemigo: Node3D, danio: float, color: Color, tipo: String) -> void:
 	var proyectil = Node3D.new()
 	proyectil.name = "Proyectil_Enemigo_Noche_V187"
@@ -12051,6 +12047,9 @@ func _resolver_proyectil_enemigo_noche_v187(proyectil: Node3D, destino: Vector3,
 func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, direccion: Vector3, distancia: float) -> void:
 	var tipo = str(enemigo.get_meta("enemigo_noche_tipo_v187", "espada"))
 	var cooldown = maxf(0.0, float(enemigo.get_meta("reloj_ataque_noche_v187", 0.0)) - delta)
+	var noches_superadas_v188 = maxf(0.0, float(noches - 1))
+	var multiplicador_danio_v188 = 1.0 + minf(noches_superadas_v188 * 0.075, 1.25)
+	var aumento_velocidad_v188 = minf(noches_superadas_v188 * 0.055, 1.05)
 	var direccion_plana = Vector3(direccion.x, 0.0, direccion.z)
 	if direccion_plana.length_squared() > 0.001:
 		direccion_plana = direccion_plana.normalized()
@@ -12059,23 +12058,25 @@ func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, dire
 
 	match tipo:
 		"espada":
-			danio_cuerpo = 13.0
+			danio_cuerpo = (13.0 + noches_superadas_v188 * 1.4) * multiplicador_danio_v188
+			var rapidez_guerrero_v188 = 2.65 + aumento_velocidad_v188
 			if distancia > 1.75:
-				enemigo.velocity.x = direccion_plana.x * 2.65
-				enemigo.velocity.z = direccion_plana.z * 2.65
+				enemigo.velocity.x = direccion_plana.x * rapidez_guerrero_v188
+				enemigo.velocity.z = direccion_plana.z * rapidez_guerrero_v188
 			else:
 				enemigo.velocity.x = 0.0
 				enemigo.velocity.z = 0.0
 				if cooldown <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
 					vida = maxf(0.0, vida - danio_cuerpo)
 					mostrar_flash_danio(danio_cuerpo)
-					mostrar_aviso("¡El guerrero nocturno te golpeó con su espada!")
-					cooldown = 1.25
+					mostrar_aviso("¡El guerrero nocturno te alcanzó!")
+					cooldown = maxf(0.7, 1.25 - noches_superadas_v188 * 0.025)
 		"garras":
-			danio_cuerpo = 17.0
+			danio_cuerpo = (17.0 + noches_superadas_v188 * 1.7) * multiplicador_danio_v188
+			var rapidez_bestia_v188 = 3.25 + aumento_velocidad_v188 * 1.2
 			if distancia > 1.55:
-				enemigo.velocity.x = direccion_plana.x * 3.25
-				enemigo.velocity.z = direccion_plana.z * 3.25
+				enemigo.velocity.x = direccion_plana.x * rapidez_bestia_v188
+				enemigo.velocity.z = direccion_plana.z * rapidez_bestia_v188
 			else:
 				enemigo.velocity.x = 0.0
 				enemigo.velocity.z = 0.0
@@ -12083,44 +12084,26 @@ func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, dire
 					vida = maxf(0.0, vida - danio_cuerpo)
 					mostrar_flash_danio(danio_cuerpo)
 					mostrar_aviso("¡La bestia de garras te alcanzó!")
-					cooldown = 0.95
+					cooldown = maxf(0.62, 0.95 - noches_superadas_v188 * 0.02)
 		"volador_magico":
 			var objetivo_y = jugador.global_position.y + 4.0
 			enemigo.velocity.y = clampf((objetivo_y - enemigo.global_position.y) * 1.8, -3.2, 3.2)
 			var movimiento = Vector3.ZERO
+			var rapidez_hechicero_v188 = 2.0 + aumento_velocidad_v188 * 0.7
 			if distancia > 18.0:
-				movimiento = direccion_plana * 2.0
+				movimiento = direccion_plana * rapidez_hechicero_v188
 			elif distancia < 11.0:
-				movimiento = -direccion_plana * 1.8
+				movimiento = -direccion_plana * (1.8 + aumento_velocidad_v188 * 0.45)
 			else:
-				movimiento = Vector3(-direccion_plana.z, 0.0, direccion_plana.x) * 1.25
+				movimiento = Vector3(-direccion_plana.z, 0.0, direccion_plana.x) * (1.25 + aumento_velocidad_v188 * 0.35)
 			enemigo.velocity.x = movimiento.x
 			enemigo.velocity.z = movimiento.z
-			danio_cuerpo = 9.0
+			danio_cuerpo = 9.0 * multiplicador_danio_v188
 			var reloj_proyectil = maxf(0.0, float(enemigo.get_meta("reloj_proyectil_noche_v187", 1.0)) - delta)
 			if distancia < 38.0 and reloj_proyectil <= 0.0:
-				_crear_proyectil_enemigo_noche_v187(enemigo, 12.0 + noches * 0.8, Color("#a66cff"), "Hechicero volador")
-				reloj_proyectil = 2.8
+				_crear_proyectil_enemigo_noche_v187(enemigo, (12.0 + noches * 1.2) * multiplicador_danio_v188, Color("#a66cff"), "Hechicero volador")
+				reloj_proyectil = maxf(1.25, 2.8 - noches_superadas_v188 * 0.035)
 			enemigo.set_meta("reloj_proyectil_noche_v187", reloj_proyectil)
-		"dragon_pequeno":
-			var objetivo_y_dragon = jugador.global_position.y + 2.8
-			enemigo.velocity.y = clampf((objetivo_y_dragon - enemigo.global_position.y) * 1.9, -3.5, 3.5)
-			if distancia > 2.35:
-				enemigo.velocity.x = direccion_plana.x * 3.65
-				enemigo.velocity.z = direccion_plana.z * 3.65
-			else:
-				enemigo.velocity.x = 0.0
-				enemigo.velocity.z = 0.0
-				if cooldown <= 0.0 and tiempo_proteccion_reaparicion <= 0.0:
-					vida = maxf(0.0, vida - 15.0)
-					mostrar_flash_danio(15.0)
-					mostrar_aviso("¡El mini dragón te atacó!")
-					cooldown = 1.05
-			var reloj_fuego_dragon = maxf(0.0, float(enemigo.get_meta("reloj_proyectil_noche_v187", 3.0)) - delta)
-			if distancia < 22.0 and reloj_fuego_dragon <= 0.0:
-				_crear_proyectil_enemigo_noche_v187(enemigo, 10.0 + noches * 0.7, Color("#ff733d"), "Mini dragón")
-				reloj_fuego_dragon = 3.8
-			enemigo.set_meta("reloj_proyectil_noche_v187", reloj_fuego_dragon)
 
 	if tipo in ["espada", "garras"]:
 		if not enemigo.is_on_floor():
@@ -12137,7 +12120,6 @@ func _actualizar_enemigo_noche_v187(enemigo: CharacterBody3D, delta: float, dire
 	if vida <= 0.0:
 		iniciar_muerte()
 
-
 func crear_monstruo():
 	var enemigo = CharacterBody3D.new()
 	var angulo = randf_range(0, TAU)
@@ -12145,92 +12127,83 @@ func crear_monstruo():
 	enemigo.set_meta("enemigo", true)
 	enemigo.set_meta("enemigo_noche_v187", true)
 
-	# Rotación equilibrada de los cuatro enemigos planeados para las oleadas nocturnas.
-	var indice_tipo_v187 = contador_enemigos_noche_v187 % 4
+	# V188: solo tres arquetipos; se reparten de forma equilibrada en cada oleada.
+	var indice_tipo_v188 = contador_enemigos_noche_v187 % 3
 	contador_enemigos_noche_v187 += 1
-	var tipo_noche_v187 = "espada"
-	var nombre_noche_v187 = "Guerrero nocturno"
-	var ruta_modelo_v187 = "res://assets/models/Orc Enemy.glb"
-	var tamano_modelo_v187 = Vector3(2.0, 2.8, 2.0)
-	var color_respaldo_v187 = Color("#756a50")
-	var vida_base_v187 = 115
-	match indice_tipo_v187:
-		0:
-			tipo_noche_v187 = "espada"
-			nombre_noche_v187 = "Guerrero nocturno"
-			ruta_modelo_v187 = "res://assets/models/Orc Enemy.glb"
-			tamano_modelo_v187 = Vector3(2.0, 2.8, 2.0)
-			color_respaldo_v187 = Color("#756a50")
-			vida_base_v187 = 125
-		1:
-			tipo_noche_v187 = "garras"
-			nombre_noche_v187 = "Bestia de garras"
-			ruta_modelo_v187 = "res://assets/models/Blue Demon.glb"
-			tamano_modelo_v187 = Vector3(2.3, 2.8, 2.2)
-			color_respaldo_v187 = Color("#3f5677")
-			vida_base_v187 = 140
-		2:
-			tipo_noche_v187 = "volador_magico"
-			nombre_noche_v187 = "Hechicero volador"
-			ruta_modelo_v187 = "res://assets/models/Ghost.glb"
-			tamano_modelo_v187 = Vector3(2.1, 2.6, 2.1)
-			color_respaldo_v187 = Color("#766a9b")
-			vida_base_v187 = 100
-		3:
-			tipo_noche_v187 = "dragon_pequeno"
-			nombre_noche_v187 = "Mini dragón nocturno"
-			ruta_modelo_v187 = "res://assets/models/Dragon.glb"
-			tamano_modelo_v187 = Vector3(3.2, 2.2, 3.8)
-			color_respaldo_v187 = Color("#a84c37")
-			vida_base_v187 = 165
+	var tipo_noche_v188 = "espada"
+	var nombre_noche_v188 = "Guerrero nocturno"
+	var ruta_modelo_v188 = "res://assets/models/Orc Enemy.glb"
+	var tamano_modelo_v188 = Vector3(2.0, 2.8, 2.0)
+	var color_respaldo_v188 = Color("#756a50")
+	var vida_base_v188 = 125
 
-	enemigo.name = nombre_noche_v187.replace(" ", "_") + "_Noche_%d" % contador_enemigos_noche_v187
-	enemigo.set_meta("enemigo_noche_tipo_v187", tipo_noche_v187)
-	enemigo.set_meta("nombre_enemigo_noche_v187", nombre_noche_v187)
+	match indice_tipo_v188:
+		0:
+			tipo_noche_v188 = "espada"
+			nombre_noche_v188 = "Guerrero nocturno"
+			ruta_modelo_v188 = "res://assets/models/Orc Enemy.glb"
+			tamano_modelo_v188 = Vector3(2.0, 2.8, 2.0)
+			color_respaldo_v188 = Color("#756a50")
+			vida_base_v188 = 125
+		1:
+			tipo_noche_v188 = "garras"
+			nombre_noche_v188 = "Bestia de garras"
+			ruta_modelo_v188 = "res://assets/models/enemigos/low-poly-demon.glb" if ResourceLoader.exists("res://assets/models/enemigos/low-poly-demon.glb") else "res://assets/models/Blue Demon.glb"
+			tamano_modelo_v188 = Vector3(2.3, 2.8, 2.2)
+			color_respaldo_v188 = Color("#3f5677")
+			vida_base_v188 = 145
+		2:
+			tipo_noche_v188 = "volador_magico"
+			nombre_noche_v188 = "Hechicero volador"
+			ruta_modelo_v188 = "res://assets/models/Wizard.glb" if ResourceLoader.exists("res://assets/models/Wizard.glb") else "res://assets/models/Ghost.glb"
+			tamano_modelo_v188 = Vector3(2.1, 2.8, 2.1)
+			color_respaldo_v188 = Color("#766a9b")
+			vida_base_v188 = 110
+
+	enemigo.name = nombre_noche_v188.replace(" ", "_") + "_Noche_%d" % contador_enemigos_noche_v187
+	enemigo.set_meta("enemigo_noche_tipo_v187", tipo_noche_v188)
+	enemigo.set_meta("nombre_enemigo_noche_v187", nombre_noche_v188)
 	enemigo.set_meta("recompensa", 12 + noches * 3)
-	var vida_enemigo_v187 = mini(vida_base_v187 + noches * 14, 420)
-	enemigo.set_meta("vida", vida_enemigo_v187)
-	enemigo.set_meta("vida_max", vida_enemigo_v187)
+	# Vida y resistencia aumentan cada noche, con un máximo para mantener el combate jugable.
+	var vida_enemigo_v188 = mini(vida_base_v188 + maxf(0.0, float(noches - 1)) * 24.0, 600.0)
+	enemigo.set_meta("vida", vida_enemigo_v188)
+	enemigo.set_meta("vida_max", vida_enemigo_v188)
 	enemigo.set_meta("reloj_ataque_noche_v187", randf_range(0.25, 0.85))
 	enemigo.set_meta("reloj_proyectil_noche_v187", randf_range(0.8, 2.2))
 	add_child(enemigo)
 
-	var modelo_enemigo_v187: Node3D = null
-	if ResourceLoader.exists(ruta_modelo_v187):
-		modelo_enemigo_v187 = _poner_glb_visual_v144(
-			enemigo, ruta_modelo_v187, "Modelo_Guardian_GLb_V145",
-			Vector3.ZERO, tamano_modelo_v187, 0.0
+	var modelo_enemigo_v188: Node3D = null
+	if ResourceLoader.exists(ruta_modelo_v188):
+		modelo_enemigo_v188 = _poner_glb_visual_v144(
+			enemigo, ruta_modelo_v188, "Modelo_Guardian_GLb_V145",
+			Vector3.ZERO, tamano_modelo_v188, 0.0
 		)
-	if modelo_enemigo_v187 == null:
-		# Respaldo geométrico de cada arquetipo si el GLB falla al importar.
-		esfera(enemigo, Vector3(0, 0.9, 0), Vector3(0.8, 1.6, 0.7), color_respaldo_v187)
-		esfera(enemigo, Vector3(0, 1.7, 0), Vector3(0.65, 0.65, 0.65), color_respaldo_v187.lightened(0.15))
+	if modelo_enemigo_v188 == null:
+		# Respaldo geométrico de cada arquetipo si el GLB no está disponible.
+		esfera(enemigo, Vector3(0, 0.9, 0), Vector3(0.8, 1.6, 0.7), color_respaldo_v188)
+		esfera(enemigo, Vector3(0, 1.7, 0), Vector3(0.65, 0.65, 0.65), color_respaldo_v188.lightened(0.15))
 		for lado in [-1.0, 1.0]:
 			esfera(enemigo, Vector3(lado * 0.18, 1.8, -0.3), Vector3(0.12, 0.12, 0.12), Color("#ff4c4c"))
-		if tipo_noche_v187 == "espada":
+		if tipo_noche_v188 == "espada":
 			crear_rama_visual(enemigo, Vector3(0.58, 0.9, 0), Vector3(0.85, 1.95, -0.1), 0.07, Color("#c9ced3"))
-		elif tipo_noche_v187 == "garras":
+		elif tipo_noche_v188 == "garras":
 			for lado in [-1.0, 1.0]:
 				crear_rama_visual(enemigo, Vector3(lado * 0.6, 0.75, -0.15), Vector3(lado * 0.95, 0.35, -0.42), 0.06, Color("#d9dce1"))
-		elif tipo_noche_v187 == "dragon_pequeno":
-			for lado in [-1.0, 1.0]:
-				var ala = caja(enemigo, Vector3(1.3, 0.08, 0.8), Vector3(lado * 0.8, 1.35, 0.25), Color("#6e302c"))
-				ala.rotation.z = lado * 0.35
 		else:
-			esfera(enemigo, Vector3(0, 1.45, 0.2), Vector3(0.75, 0.9, 0.18), color_respaldo_v187.lightened(0.25))
+			esfera(enemigo, Vector3(0, 1.45, 0.2), Vector3(0.75, 0.9, 0.18), color_respaldo_v188.lightened(0.25))
 
 	var col = CollisionShape3D.new()
-	col.name = "Colision_Enemigo_Noche_V187"
+	col.name = "Colision_Enemigo_Noche_V188"
 	var shape = CapsuleShape3D.new()
-	shape.radius = 0.62 if tipo_noche_v187 == "dragon_pequeno" else (0.48 if tipo_noche_v187 == "garras" else 0.40)
-	shape.height = 2.1 if tipo_noche_v187 == "dragon_pequeno" else 1.9
+	shape.radius = 0.48 if tipo_noche_v188 == "garras" else 0.40
+	shape.height = 1.9
 	col.shape = shape
 	col.position.y = shape.height * 0.5
 	enemigo.add_child(col)
 
-	if tipo_noche_v187 in ["volador_magico", "dragon_pequeno"]:
-		enemigo.global_position.y = jugador.global_position.y + (4.0 if tipo_noche_v187 == "volador_magico" else 2.8)
-	print("ECLIPSE V187: enemigo nocturno generado | tipo=", nombre_noche_v187, " | GLB=", ruta_modelo_v187 if modelo_enemigo_v187 != null else "respaldo")
+	if tipo_noche_v188 == "volador_magico":
+		enemigo.global_position.y = jugador.global_position.y + 4.0
+	print("ECLIPSE V188: enemigo nocturno | tipo=", nombre_noche_v188, " | vida=", int(vida_enemigo_v188), " | GLB=", ruta_modelo_v188 if modelo_enemigo_v188 != null else "respaldo")
 	enemigos.append(enemigo)
 
 func iniciar_muerte():
@@ -12933,7 +12906,7 @@ func _physics_process(delta):
 		if noche and not era_noche:
 			noches += 1
 			mostrar_aviso("¡Llegó la noche " + str(noches) + "!")
-			# Cada noche suma dos enemigos; el máximo evita saturar equipos modestos.
+			# V188: cada noche suma dos enemigos; el máximo evita saturar equipos modestos.
 			var cantidad_enemigos_noche_v160 = mini(2 + noches * 2, 18)
 			for i in range(cantidad_enemigos_noche_v160):
 				crear_monstruo()
