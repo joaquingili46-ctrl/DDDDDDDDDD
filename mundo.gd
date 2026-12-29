@@ -329,6 +329,22 @@ var inventario = {
 }
 
 var herramientas = ["Manos"]
+var armadura_equipo_v203: Dictionary = {"Casco": "", "Pechera": "", "Pantalones": "", "Botas": ""}
+var defensa_armadura_v203: int = 0
+var datos_armadura_v203: Dictionary = {
+	"Casco de hierro": {"slot": "Casco", "defensa": 2},
+	"Pechera de hierro": {"slot": "Pechera", "defensa": 4},
+	"Pantalones de hierro": {"slot": "Pantalones", "defensa": 3},
+	"Botas de hierro": {"slot": "Botas", "defensa": 1},
+	"Casco de oro": {"slot": "Casco", "defensa": 1},
+	"Pechera de oro": {"slot": "Pechera", "defensa": 3},
+	"Pantalones de oro": {"slot": "Pantalones", "defensa": 2},
+	"Botas de oro": {"slot": "Botas", "defensa": 1},
+	"Casco de obsidiana": {"slot": "Casco", "defensa": 3},
+	"Pechera de obsidiana": {"slot": "Pechera", "defensa": 7},
+	"Pantalones de obsidiana": {"slot": "Pantalones", "defensa": 4},
+	"Botas de obsidiana": {"slot": "Botas", "defensa": 2}
+}
 var ultimo_golpe = -1000
 
 var recetas = {
@@ -354,6 +370,18 @@ var recetas = {
 	"Aletas": {"Fibra": 8, "Cuero": 3},
 	"Báculo arcano": {"Madera": 12, "Cristal dracónico": 2, "Esencia arcana": 4},
 	"Amuleto de protección": {"Cuero": 5, "Cristal lunar": 2, "Esencia arcana": 3},
+	"Casco de hierro": {"Hierro": 5, "Cuero": 2},
+	"Pechera de hierro": {"Hierro": 10, "Cuero": 4},
+	"Pantalones de hierro": {"Hierro": 7, "Cuero": 3},
+	"Botas de hierro": {"Hierro": 4, "Cuero": 2},
+	"Casco de oro": {"Oro": 5, "Cuero": 2},
+	"Pechera de oro": {"Oro": 10, "Cuero": 4},
+	"Pantalones de oro": {"Oro": 7, "Cuero": 3},
+	"Botas de oro": {"Oro": 4, "Cuero": 2},
+	"Casco de obsidiana": {"Obsidiana": 5, "Cuero": 3},
+	"Pechera de obsidiana": {"Obsidiana": 10, "Cuero": 5},
+	"Pantalones de obsidiana": {"Obsidiana": 7, "Cuero": 4},
+	"Botas de obsidiana": {"Obsidiana": 4, "Cuero": 3},
 	"Poción curativa": {"Hierbas medicinales": 3, "Hongos": 2, "Agua": 1},
 	"Mesa de carpintería": {"Madera": 16, "Fibra": 4, "Piedra": 6},
 	"Yunque": {"Madera": 8, "Piedra": 18, "Hierro": 8},
@@ -9877,7 +9905,7 @@ func estacion_requerida(nombre: String) -> String:
 		return "Carpintería"
 	if nombre in ["Puerta", "Pared", "Suelo", "Fogata", "Cuerda x2", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
 		return "Construcción"
-	if nombre in ["Hacha piedra", "Hacha hierro", "Pico piedra", "Pico hierro", "Espada de piedra", "Espada de hierro", "Báculo arcano", "Amuleto de protección"]:
+	if nombre in ["Hacha piedra", "Hacha hierro", "Pico piedra", "Pico hierro", "Espada de piedra", "Espada de hierro", "Báculo arcano", "Amuleto de protección"] or datos_armadura_v203.has(nombre):
 		return "Yunque"
 	return ""
 
