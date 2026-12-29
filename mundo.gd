@@ -1,6 +1,6 @@
 extends Node3D
 
-# V205: Castle with keep GLB como fortaleza transitable, colisiones de malla y jefe que despierta al entrar.
+# V206: Ctrl agacharse, reja Castle with keep con E y colisiones perimetrales con paso central libre.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -17,6 +17,11 @@ var mezcla_carrera_v47: float = 0.0
 # ECLIPSE FRONTIER - VERSION 44 | BIOMAS Y PAISAJES DE MUNDO ABIERTO
 
 var jugador: CharacterBody3D
+var colision_jugador_v206: CollisionShape3D = null
+var forma_jugador_v206: CapsuleShape3D = null
+var jugador_agachado_v206: bool = false
+const ALTURA_JUGADOR_NORMAL_V206: float = 1.8
+const ALTURA_JUGADOR_AGACHADO_V206: float = 1.12
 var camara: Camera3D
 var luz: DirectionalLight3D
 var interfaz: CanvasLayer
@@ -931,7 +936,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 205,
+		"version_guardado": 206,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -8079,6 +8084,142 @@ func agregar_modelos_castillo_v128(castillo: Node3D, torre: StaticBody3D, visual
 	print("ECLIPSE V151: CASTILLO ACTUALIZADO | muros laterales visibles de piedra y almenas | camino conservado")
 	return true
 
+func _actualizar_agachado_v206() -> void:
+	if forma_jugador_v206 == null or colision_jugador_v206 == null or camara == null:
+		return
+	var pedido_agacharse = Input.is_key_pressed(KEY_CTRL) and not nadando and not barco_montado and not dragon_montado
+	if pedido_agacharse == jugador_agachado_v206:
+		return
+
+	jugador_agachado_v206 = pedido_agacharse
+	if jugador_agachado_v206:
+		var diferencia_altura = ALTURA_JUGADOR_NORMAL_V206 - ALTURA_JUGADOR_AGACHADO_V206
+		forma_jugador_v206.height = ALTURA_JUGADOR_AGACHADO_V206
+		colision_jugador_v206.position.y = -diferencia_altura * 0.5
+		camara.position.y = 0.22
+		if is_instance_valid(cuerpo_ref):
+			cuerpo_ref.scale.y = 0.78
+			cuerpo_ref.position.y = -0.12
+		print("ECLIPSE V206: jugador agachado con CTRL.")
+	else:
+		forma_jugador_v206.height = ALTURA_JUGADOR_NORMAL_V206
+		colision_jugador_v206.position.y = 0.0
+		camara.position.y = 0.65
+		if is_instance_valid(cuerpo_ref):
+			cuerpo_ref.scale.y = 1.0
+			cuerpo_ref.position.y = -0.02
+		print("ECLIPSE V206: jugador de pie.")
+
+
+func _crear_colisiones_perimetro_castle_keep_v206(padre: Node3D) -> void:
+	# El GLB completo no recibe colisión trimesh: eso tapaba también el arco de entrada.
+	# Se bloquean únicamente los cuatro lados del recinto, dejando el acceso central libre.
+	var altura_muralla = 8.2
+	var centro_altura = altura_muralla * 0.5
+	var semiancho = 13.2
+	var semilargo = 13.2
+	var grosor = 1.65
+	var ancho_paso = 5.2
+	var ancho_tramo_frontal = semiancho - ancho_paso * 0.5
+
+	_crear_colision_caja_castillo_v141(
+		padre, "Colision_Muralla_Izquierda_CastleKeep_V206",
+		Vector3(grosor, altura_muralla, semilargo * 2.0),
+		Vector3(-semiancho, centro_altura, 0.0)
+	)
+	_crear_colision_caja_castillo_v141(
+		padre, "Colision_Muralla_Derecha_CastleKeep_V206",
+		Vector3(grosor, altura_muralla, semilargo * 2.0),
+		Vector3(semiancho, centro_altura, 0.0)
+	)
+	_crear_colision_caja_castillo_v141(
+		padre, "Colision_Muralla_Trasera_CastleKeep_V206",
+		Vector3(semiancho * 2.0, altura_muralla, grosor),
+		Vector3(0.0, centro_altura, semilargo)
+	)
+	for lado in [-1.0, 1.0]:
+		_crear_colision_caja_castillo_v141(
+			padre, "Colision_Fachada_CastleKeep_V206_%s" % str(lado),
+			Vector3(ancho_tramo_frontal, altura_muralla, grosor),
+			Vector3(lado * (ancho_paso * 0.5 + ancho_tramo_frontal * 0.5), centro_altura, -semilargo)
+		)
+
+
+func _crear_reja_interactiva_castle_keep_v206(padre: Node3D) -> void:
+	# El StaticBody usa la capa 2: el jugador no choca con este sensor,
+	# pero el raycast de interacción sí puede seleccionarlo.
+	var objetivo_reja = StaticBody3D.new()
+	objetivo_reja.name = "Objetivo_Reja_CastleKeep_V206"
+	objetivo_reja.position = Vector3(0.0, 0.0, -13.2)
+	objetivo_reja.collision_layer = 2
+	objetivo_reja.collision_mask = 0
+	objetivo_reja.set_meta("castle_keep_gate_v206", true)
+	objetivo_reja.set_meta("abierta", false)
+	padre.add_child(objetivo_reja)
+
+	var sensor = CollisionShape3D.new()
+	var forma_sensor = BoxShape3D.new()
+	forma_sensor.size = Vector3(5.0, 4.8, 1.8)
+	sensor.shape = forma_sensor
+	sensor.position.y = 2.4
+	objetivo_reja.add_child(sensor)
+
+	# Rastrillo propio para garantizar que se pueda levantar aun si el GLB
+	# exportó la reja unida a una malla grande.
+	var visual_reja = Node3D.new()
+	visual_reja.name = "Reja_Visual_CastleKeep_V206"
+	visual_reja.position = Vector3(0.0, 0.0, -13.2)
+	padre.add_child(visual_reja)
+
+	var material_reja = StandardMaterial3D.new()
+	material_reja.albedo_color = Color("#424b55")
+	material_reja.metallic = 0.72
+	material_reja.roughness = 0.34
+	for barra in range(9):
+		var x_barra = -2.0 + float(barra) * 0.5
+		var pieza_vertical = caja(visual_reja, Vector3(0.095, 4.1, 0.12), Vector3(x_barra, 2.05, 0.0), Color("#424b55"))
+		pieza_vertical.material_override = material_reja
+	for altura in [0.32, 1.42, 2.56, 3.72]:
+		var pieza_horizontal = caja(visual_reja, Vector3(4.35, 0.12, 0.16), Vector3(0.0, altura, 0.0), Color("#424b55"))
+		pieza_horizontal.material_override = material_reja
+
+	objetivo_reja.set_meta("visual_reja_id_v206", visual_reja.get_instance_id())
+	objetivo_reja.set_meta("posicion_reja_cerrada_v206", visual_reja.position)
+	print("ECLIPSE V206: reja interactiva instalada en el arco; tecla E para levantarla.")
+
+
+func _ocultar_reja_integrada_castle_keep_v206(raiz: Node) -> void:
+	for hijo in raiz.get_children():
+		var nombre = hijo.name.to_lower().replace("-", "_").replace(" ", "_")
+		var es_reja = (
+			"portcullis" in nombre
+			or "rastrillo" in nombre
+			or "gate_leaf" in nombre
+			or "gateleaf" in nombre
+			or "oak_gate" in nombre
+			or "gate_door" in nombre
+		)
+		if es_reja and hijo is Node3D:
+			(hijo as Node3D).visible = false
+			print("ECLIPSE V206: reja estática del GLB oculta: ", hijo.name)
+		_ocultar_reja_integrada_castle_keep_v206(hijo)
+
+
+func _interactuar_reja_castle_keep_v206(obj: Node3D) -> void:
+	var abierta = bool(obj.get_meta("abierta", false))
+	var abrir = not abierta
+	obj.set_meta("abierta", abrir)
+	var visual_id = int(obj.get_meta("visual_reja_id_v206", 0))
+	var visual = instance_from_id(visual_id) as Node3D if visual_id != 0 else null
+	if is_instance_valid(visual):
+		var posicion_cerrada: Vector3 = obj.get_meta("posicion_reja_cerrada_v206", Vector3(0.0, 0.0, -13.2))
+		var posicion_abierta = posicion_cerrada + Vector3(0.0, 4.9, 0.0)
+		var tween_reja = create_tween()
+		tween_reja.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween_reja.tween_property(visual, "position", posicion_abierta if abrir else posicion_cerrada, 1.0)
+	mostrar_aviso("Reja levantada. Entrá al castillo." if abrir else "Reja bajada.")
+
+
 func _crear_trono_respaldo_v205(padre: Node3D, posicion: Vector3, giro: float) -> Node3D:
 	var trono = Node3D.new()
 	trono.name = "Trono_Respaldo_CastleWithKeep_V205"
@@ -8126,10 +8267,12 @@ func _montar_castle_with_keep_v205(castillo: Node3D, indice: int) -> bool:
 	# También se escala el desplazamiento usado para centrarlo y apoyarlo en el suelo.
 	modelo.scale = Vector3.ONE * 0.60
 	modelo.position *= 0.60
-	_crear_colisiones_malla_castillo_v141(modelo)
+	_ocultar_reja_integrada_castle_keep_v206(modelo)
+	_crear_colisiones_perimetro_castle_keep_v206(arquitectura)
+	_crear_reja_interactiva_castle_keep_v206(arquitectura)
 
 	# Trono al costado del torreón, en el patio interior y orientado hacia la entrada.
-	var posicion_jefe_local = Vector3(8.4, 0.0, 0.0)
+	var posicion_jefe_local = Vector3(-8.5, 0.0, 0.0)
 	var giro_jefe_local = -PI * 0.5
 	var ruta_trono = buscar_modelo_castillo_v128("res://assets/models/trono/oak-throne.glb")
 	var trono: Node3D = null
@@ -8170,7 +8313,7 @@ func crear_castillo(pos: Vector3, giro: float, indice: int):
 	var castle_keep_cargado_v205 = _montar_castle_with_keep_v205(castillo, indice)
 	var posicion_jefe_local_v205 = Vector3(0, 0.0, -7.1)
 	if castle_keep_cargado_v205:
-		posicion_jefe_local_v205 = castillo.get_meta("posicion_jefe_local_v205", Vector3(8.4, 0.0, 0.0))
+		posicion_jefe_local_v205 = castillo.get_meta("posicion_jefe_local_v205", Vector3(-8.5, 0.0, 0.0))
 	else:
 		var torre_antigua: StaticBody3D = null
 		var visuales_porton_v145: Array[MeshInstance3D] = []
@@ -9536,12 +9679,12 @@ func crear_jugador():
 	if MODO_PRUEBA_ISLA_FUEGO_V171:
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", jugador, 1.0)
 
-	var col = CollisionShape3D.new()
-	var forma = CapsuleShape3D.new()
-	forma.radius = 0.35
-	forma.height = 1.8
-	col.shape = forma
-	jugador.add_child(col)
+	colision_jugador_v206 = CollisionShape3D.new()
+	forma_jugador_v206 = CapsuleShape3D.new()
+	forma_jugador_v206.radius = 0.35
+	forma_jugador_v206.height = ALTURA_JUGADOR_NORMAL_V206
+	colision_jugador_v206.shape = forma_jugador_v206
+	jugador.add_child(colision_jugador_v206)
 
 	camara = Camera3D.new()
 	camara.position = Vector3(0, 0.65, 0)
@@ -10179,6 +10322,7 @@ func objetivo():
 	var alcance = 28.0 if equipado == "Arco" else (6.0 if equipado == "Pala" else 4.5)
 	var fin = inicio - camara.global_transform.basis.z * alcance
 	var consulta = PhysicsRayQueryParameters3D.create(inicio, fin)
+	consulta.collision_mask = 3
 	consulta.exclude = [jugador.get_rid()]
 	var resultado = get_world_3d().direct_space_state.intersect_ray(consulta)
 	if resultado.is_empty():
@@ -10605,6 +10749,8 @@ func interactuar():
 	elif obj.has_meta("dragon"):
 		domesticar_o_montar_dragon(obj)
 
+	elif obj.has_meta("castle_keep_gate_v206"):
+		_interactuar_reja_castle_keep_v206(obj)
 	elif obj.has_meta("puerta_porton_v141"):
 		var porton_abierto = bool(obj.get_meta("abierta", false))
 		obj.set_meta("abierta", not porton_abierto)
@@ -13915,6 +14061,7 @@ func _physics_process(delta):
 		var mov = jugador.global_transform.basis * Vector3(
 			entrada.x, 0, entrada.y)
 		actualizar_estado_nado()
+		_actualizar_agachado_v206()
 
 		var rapidez = velocidad * (1.75 if dragon_montado else (1.35 if barco_montado else 1.0))
 		if nadando:
@@ -13932,6 +14079,8 @@ func _physics_process(delta):
 		else:
 			energia = minf(energia_max, energia + delta * 20.0)
 
+		if jugador_agachado_v206:
+			rapidez *= 0.55
 		jugador.velocity.x = mov.x * rapidez
 		jugador.velocity.z = mov.z * rapidez
 
