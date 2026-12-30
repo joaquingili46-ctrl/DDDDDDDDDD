@@ -1,6 +1,6 @@
 extends Node3D
 
-# V217: recupera escala intermedia del Villager y reproduce Wave al recolectar recursos, no en acciones de combate.
+# V218: recupera el gesto animado original del brazo derecho en primera persona, visible solo durante el clic; conserva escala Villager.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -955,7 +955,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 217,
+		"version_guardado": 218,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -10055,11 +10055,8 @@ func _actualizar_animacion_personaje_principal_v199(moviendo: bool, corriendo: b
 	if animador_jugador_v199 == null or not is_instance_valid(animador_jugador_v199):
 		return
 
-	if gesto_recoleccion_activo_v217 and tiempo_golpe >= 0.0 and not animacion_interaccion_jugador_v217.is_empty():
-		if animador_jugador_v199.current_animation != animacion_interaccion_jugador_v217:
-			_iniciar_gesto_recoleccion_v217()
-		return
-
+	# V218: la acción de recolección se representa con el brazo de primera persona;
+	# el esqueleto Villager mantiene únicamente sus animaciones de locomoción.
 	var elegido = animacion_idle_jugador_v199
 	if moviendo and corriendo and not animacion_correr_jugador_v199.is_empty():
 		elegido = animacion_correr_jugador_v199
@@ -10775,8 +10772,6 @@ func recolectar():
 
 	# V217: gesto visual de interacción solamente al recolectar recursos del entorno.
 	if tipo in ["arbol", "roca", "mina", "arbusto"]:
-		gesto_recoleccion_activo_v217 = true
-		_iniciar_gesto_recoleccion_v217()
 
 	# Guardamos el punto del efecto visual del recurso.
 	posicion_impacto_pendiente = obj.global_position + Vector3(0, 0.65, 0)
@@ -14522,11 +14517,16 @@ func _physics_process(delta):
 		# V65: manos fuera de pantalla en reposo; el puño sube al golpear.
 		if brazo_izq_ref != null and brazo_der_ref != null:
 			var solo_manos = equipado == "Manos"
-			var cuerpo_glb_activo_v213 = is_instance_valid(modelo_jugador_v199)
-			# Con Villager visible usamos sus brazos; nunca reactivamos los brazos falsos de cámara.
-			brazo_izq_ref.visible = false if cuerpo_glb_activo_v213 else not solo_manos
-			brazo_der_ref.visible = false if cuerpo_glb_activo_v213 else (not solo_manos or tiempo_golpe >= 0.0)
-			if solo_manos and not cuerpo_glb_activo_v213:
+			var cuerpo_glb_activo_v218 = is_instance_valid(modelo_jugador_v199)
+			if cuerpo_glb_activo_v218:
+				# El cuerpo Villager queda limpio en reposo. Al hacer clic aparece
+				# solo la mano/brazo derecho animado, como en la versión anterior.
+				brazo_izq_ref.visible = false
+				brazo_der_ref.visible = solo_manos and tiempo_golpe >= 0.0
+			else:
+				brazo_izq_ref.visible = not solo_manos
+				brazo_der_ref.visible = not solo_manos or tiempo_golpe >= 0.0
+			if solo_manos:
 				brazo_der_ref.position.y -= 0.95 * (1.0 - balanceo_golpe)
 				brazo_der_ref.position.x += 0.12 * (1.0 - balanceo_golpe)
 
