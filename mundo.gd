@@ -1,6 +1,6 @@
 extends Node3D
 
-# V224: añade decoración GLB de galerías mineras, etiquetas visibles para cada mineral y corrige tintes de cristales.
+# V225: permite usar un GLB Mage genérico descargado en la carpeta magos como modelo compartido para Sombras y Archimago.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -970,7 +970,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 224,
+		"version_guardado": 225,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -5003,7 +5003,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	# V223: Mago de Sombras y Archimago usan un GLB humanoide real en vez de solo cajas.
 	# Se prioriza un modelo específico si se incorpora después; Wizard.glb ya existe en el proyecto como respaldo.
 	if modelo_glb_mago == null and (es_mago_sombra_v223 or es_archimago_v223):
-		var alias_mago_v223: Array = ["archmage", "grand-wizard", "high-wizard", "arcane-wizard"] if es_archimago_v223 else ["shadow-mage", "shadow-wizard", "dark-wizard", "necromancer"]
+		var alias_mago_v223: Array = ["archmage", "grand-wizard", "high-wizard", "arcane-wizard", "mage-19", "mage"] if es_archimago_v223 else ["shadow-mage", "shadow-wizard", "dark-wizard", "necromancer", "mage-19", "mage"]
 		var ruta_mago_especial_v223 = _buscar_glb_por_alias_v196(alias_mago_v223, "magos")
 		if ruta_mago_especial_v223.is_empty() and ResourceLoader.exists("res://assets/models/Wizard.glb"):
 			ruta_mago_especial_v223 = "res://assets/models/Wizard.glb"
