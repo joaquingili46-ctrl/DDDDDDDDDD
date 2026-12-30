@@ -9978,7 +9978,7 @@ func _instalar_modelo_personaje_principal_v199() -> void:
 	modelo_jugador_v199.visible = true
 
 	_preparar_animaciones_personaje_principal_v199(modelo_jugador_v199)
-	print("ECLIPSE V212: protagonista GLB cargado | ", ruta, " | brazos procedurales ocultos")
+	print("ECLIPSE V213: protagonista GLB cargado | ", ruta, " | brazos procedurales ocultos")
 
 
 func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
