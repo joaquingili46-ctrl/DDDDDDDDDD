@@ -1,6 +1,6 @@
 extends Node3D
 
-# V212: al cargar Villager oculta tambien los brazos procedurales de primera persona; evita ver piezas provisionales al mirar abajo.
+# V213: mantiene ocultos los brazos procedurales en la rutina de movimiento cuando el cuerpo GLB Villager está activo.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -953,7 +953,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 212,
+		"version_guardado": 213,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -14459,9 +14459,11 @@ func _physics_process(delta):
 		# V65: manos fuera de pantalla en reposo; el puño sube al golpear.
 		if brazo_izq_ref != null and brazo_der_ref != null:
 			var solo_manos = equipado == "Manos"
-			brazo_izq_ref.visible = not solo_manos
-			brazo_der_ref.visible = not solo_manos or tiempo_golpe >= 0.0
-			if solo_manos:
+			var cuerpo_glb_activo_v213 = is_instance_valid(modelo_jugador_v199)
+			# Con Villager visible usamos sus brazos; nunca reactivamos los brazos falsos de cámara.
+			brazo_izq_ref.visible = false if cuerpo_glb_activo_v213 else not solo_manos
+			brazo_der_ref.visible = false if cuerpo_glb_activo_v213 else (not solo_manos or tiempo_golpe >= 0.0)
+			if solo_manos and not cuerpo_glb_activo_v213:
 				brazo_der_ref.position.y -= 0.95 * (1.0 - balanceo_golpe)
 				brazo_der_ref.position.x += 0.12 * (1.0 - balanceo_golpe)
 
