@@ -1,6 +1,6 @@
 extends Node3D
 
-# V213: mantiene ocultos los brazos procedurales en la rutina de movimiento cuando el cuerpo GLB Villager está activo.
+# V214: al golpear reproduce una animación del esqueleto Villager (Punch/Jab/Attack/Chop) y vuelve a locomoción.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -46,6 +46,7 @@ var animador_jugador_v199: AnimationPlayer = null
 var animacion_idle_jugador_v199: String = ""
 var animacion_caminar_jugador_v199: String = ""
 var animacion_correr_jugador_v199: String = ""
+var animacion_golpe_jugador_v214: String = ""
 var pierna_izq_ref: Node3D
 var pierna_der_ref: Node3D
 var reloj_animacion = 0.0
@@ -953,7 +954,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 213,
+		"version_guardado": 214,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -9986,13 +9987,15 @@ func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
 	animacion_idle_jugador_v199 = ""
 	animacion_caminar_jugador_v199 = ""
 	animacion_correr_jugador_v199 = ""
+	animacion_golpe_jugador_v214 = ""
 	var reproductores: Array[AnimationPlayer] = []
 	recopilar_animadores_fauna_v123(raiz, reproductores)
 	if reproductores.is_empty():
 		push_warning("ECLIPSE V199: el GLB del protagonista no contiene AnimationPlayer; se verá estático.")
 		return
 	animador_jugador_v199 = reproductores[0]
-	for clip in animador_jugador_v199.get_animation_list():
+	var clips_disponibles_v214 = animador_jugador_v199.get_animation_list()
+	for clip in clips_disponibles_v214:
 		var nombre = str(clip).to_lower()
 		if animacion_idle_jugador_v199.is_empty() and ("idle" in nombre or "rest" in nombre):
 			animacion_idle_jugador_v199 = str(clip)
@@ -10000,6 +10003,23 @@ func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
 			animacion_correr_jugador_v199 = str(clip)
 		elif animacion_caminar_jugador_v199.is_empty() and ("walk" in nombre or "move" in nombre):
 			animacion_caminar_jugador_v199 = str(clip)
+
+	# V214: preferimos un puñetazo si el pack lo incluye; Chop es el respaldo
+	# disponible en la animación base del Villager.
+	var prioridades_golpe_v214 = ["punch", "jab", "attack", "hit", "chop"]
+	for patron_golpe_v214 in prioridades_golpe_v214:
+		for clip in clips_disponibles_v214:
+			var nombre_clip_v214 = str(clip).to_lower()
+			if patron_golpe_v214 in nombre_clip_v214:
+				animacion_golpe_jugador_v214 = str(clip)
+				break
+		if not animacion_golpe_jugador_v214.is_empty():
+			break
+
+	if animacion_golpe_jugador_v214.is_empty():
+		push_warning("ECLIPSE V214: no se encontró animación Punch/Jab/Attack/Chop en el GLB del protagonista.")
+	else:
+		print("ECLIPSE V214: animación de golpe seleccionada | ", animacion_golpe_jugador_v214)
 	if not animacion_idle_jugador_v199.is_empty():
 		animador_jugador_v199.play(animacion_idle_jugador_v199)
 
@@ -10007,6 +10027,19 @@ func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
 func _actualizar_animacion_personaje_principal_v199(moviendo: bool, corriendo: bool) -> void:
 	if animador_jugador_v199 == null or not is_instance_valid(animador_jugador_v199):
 		return
+
+	# Mientras dura el golpe, priorizamos esa animación y evitamos que Idle/Walk la reinicie.
+	if tiempo_golpe >= 0.0 and not animacion_golpe_jugador_v214.is_empty():
+		if animador_jugador_v199.current_animation != animacion_golpe_jugador_v214:
+			var animacion_golpe_v214 = animador_jugador_v199.get_animation(animacion_golpe_jugador_v214)
+			if animacion_golpe_v214 != null:
+				animacion_golpe_v214.loop_mode = Animation.LOOP_NONE
+				animador_jugador_v199.speed_scale = clampf(
+					animacion_golpe_v214.length / maxf(duracion_golpe, 0.1), 0.65, 2.5
+				)
+				animador_jugador_v199.play(animacion_golpe_jugador_v214, 0.08)
+		return
+
 	var elegido = animacion_idle_jugador_v199
 	if moviendo and corriendo and not animacion_correr_jugador_v199.is_empty():
 		elegido = animacion_correr_jugador_v199
@@ -14445,6 +14478,8 @@ func _physics_process(delta):
 			if tiempo_golpe >= duracion_golpe:
 				tiempo_golpe = -1.0
 				balanceo_golpe = 0.0
+				if animador_jugador_v199 != null and is_instance_valid(animador_jugador_v199):
+					animador_jugador_v199.speed_scale = 1.0
 		else:
 			balanceo_golpe = 0.0
 
