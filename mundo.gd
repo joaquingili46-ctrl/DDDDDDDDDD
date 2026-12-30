@@ -1,6 +1,6 @@
 extends Node3D
 
-# V222: refuerza diagnóstico del rig y confirma en salida la pose y el instante de impacto; conserva sincronización V221.
+# V223: mejora mochila con filtros; GLB Wizard para Mago de Sombras/Archimago; etiquetas y búsqueda ampliada de vetas minerales.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -62,6 +62,7 @@ var animacion_caminar_jugador_v199: String = ""
 var animacion_correr_jugador_v199: String = ""
 var animacion_interaccion_jugador_v217: String = ""
 var gesto_recoleccion_activo_v217: bool = false
+var filtro_inventario_categoria_v223: String = "TODO"
 var pierna_izq_ref: Node3D
 var pierna_der_ref: Node3D
 var reloj_animacion = 0.0
@@ -969,7 +970,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 222,
+		"version_guardado": 223,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -4872,6 +4873,36 @@ func crear_torre_arcana(pos: Vector3, color: Color):
 	objetos_mapa.append(pos)
 
 
+func _aplicar_tinte_modelo_v223(raiz: Node3D, tinte: Color) -> int:
+	if raiz == null or not is_instance_valid(raiz):
+		return 0
+	var mallas_v223: Array[MeshInstance3D] = []
+	if raiz is MeshInstance3D:
+		mallas_v223.append(raiz as MeshInstance3D)
+	for nodo_v223 in raiz.find_children("*", "MeshInstance3D", true, false):
+		var malla_v223 = nodo_v223 as MeshInstance3D
+		if malla_v223 != null and not mallas_v223.has(malla_v223):
+			mallas_v223.append(malla_v223)
+	var superficies_tenidas_v223 = 0
+	for malla_v223 in mallas_v223:
+		if malla_v223.mesh == null:
+			continue
+		for superficie_v223 in range(malla_v223.mesh.get_surface_count()):
+			var material_v223 = malla_v223.get_active_material(superficie_v223)
+			if material_v223 is StandardMaterial3D:
+				var copia_material_v223 = (material_v223 as StandardMaterial3D).duplicate() as StandardMaterial3D
+				var base_color_v223 = copia_material_v223.albedo_color
+				copia_material_v223.albedo_color = Color(
+					base_color_v223.r * tinte.r,
+					base_color_v223.g * tinte.g,
+					base_color_v223.b * tinte.b,
+					base_color_v223.a
+				)
+				malla_v223.set_surface_override_material(superficie_v223, copia_material_v223)
+				superficies_tenidas_v223 += 1
+	return superficies_tenidas_v223
+
+
 func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	# V168: el guardián debe ser un cuerpo móvil para que la persecución se aplique físicamente.
 	var mago = CharacterBody3D.new()
@@ -4888,16 +4919,19 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.set_meta("indice_mago_v202", indice)
 	var es_mago_hielo_v163 = nombre == "Mago de hielo"
 	var es_mago_fuego_v170 = nombre == "Mago de fuego"
+	var es_mago_sombra_v223 = nombre == "Mago de sombras"
+	var es_archimago_v223 = nombre == "Archimago"
 	# V170: fuego comparte el controlador, el rig y el movimiento del guardián de hielo.
 	# V163: guardianes resistentes; el Mago de Hielo gana más vida para el combate de prueba.
-	var vidas_magicas_v163: Array[int] = [900, 1050, 1650, 1900]
+	var vidas_magicas_v163: Array[int] = [900, 1050, 1650, 2450]
 	var vida_guardian_v163 = vidas_magicas_v163[clampi(indice, 0, vidas_magicas_v163.size() - 1)]
 	mago.set_meta("vida", vida_guardian_v163)
 	mago.set_meta("vida_max", vida_guardian_v163)
 	mago.set_meta("recompensa", 55 + indice * 20)
-	mago.set_meta("reloj_lanzamiento", randf_range(0.35, 0.8) if es_mago_hielo_v163 else (randf_range(0.55, 1.15) if es_mago_fuego_v170 else randf_range(1.0, 2.5)))
-	mago.set_meta("danio_magico", 18 if es_mago_hielo_v163 else (15 if es_mago_fuego_v170 else 9 + indice * 2))
+	mago.set_meta("reloj_lanzamiento", randf_range(0.75, 1.05) if es_archimago_v223 else (randf_range(0.35, 0.8) if es_mago_hielo_v163 else (randf_range(0.55, 1.15) if es_mago_fuego_v170 else randf_range(1.0, 2.5))))
+	mago.set_meta("danio_magico", 26 if es_archimago_v223 else (18 if es_mago_hielo_v163 else (15 if es_mago_fuego_v170 else 9 + indice * 2)))
 	mago.set_meta("elemento_magico_v159", "hielo" if es_mago_hielo_v163 else ("fuego" if nombre == "Mago de fuego" else ("sombras" if nombre == "Mago de sombras" else "arcano")))
+	mago.set_meta("rango_mago_v223", "archimago" if es_archimago_v223 else ("sombras" if es_mago_sombra_v223 else "elemental"))
 	mago.set_meta("lado_orbita_mago_hielo_v163", -1.0 if randf() < 0.5 else 1.0)
 	mago.set_meta("estado_movimiento_mago_hielo_v163", false)
 	add_child(mago)
@@ -4965,6 +4999,32 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 
 	if modelo_glb_mago == null and es_mago_fuego_v170:
 		push_warning("ECLIPSE V172: el Mago de Fuego quedaría sin GLB. Revisá que el archivo esté en assets/models/magos y tenga un nombre con fuego o fire.")
+
+	# V223: Mago de Sombras y Archimago usan un GLB humanoide real en vez de solo cajas.
+	# Se prioriza un modelo específico si se incorpora después; Wizard.glb ya existe en el proyecto como respaldo.
+	if modelo_glb_mago == null and (es_mago_sombra_v223 or es_archimago_v223):
+		var alias_mago_v223: Array = ["archmage", "grand-wizard", "high-wizard", "arcane-wizard"] if es_archimago_v223 else ["shadow-mage", "shadow-wizard", "dark-wizard", "necromancer"]
+		var ruta_mago_especial_v223 = _buscar_glb_por_alias_v196(alias_mago_v223, "magos")
+		if ruta_mago_especial_v223.is_empty() and ResourceLoader.exists("res://assets/models/Wizard.glb"):
+			ruta_mago_especial_v223 = "res://assets/models/Wizard.glb"
+		if not ruta_mago_especial_v223.is_empty():
+			var escala_mago_especial_v223 = Vector3(1.78, 3.10, 1.78) if es_archimago_v223 else Vector3(1.62, 2.80, 1.62)
+			modelo_glb_mago = _poner_glb_visual_v144(
+				mago, ruta_mago_especial_v223,
+				"Modelo_Archimago_GLb_V223" if es_archimago_v223 else "Modelo_Mago_Sombras_GLb_V223",
+				Vector3.ZERO, escala_mago_especial_v223, 0.0
+			)
+			if modelo_glb_mago != null:
+				var tinte_mago_v223 = Color(0.70, 0.48, 0.90, 1.0) if es_mago_sombra_v223 else Color(0.90, 0.80, 1.0, 1.0)
+				var superficies_tenidas_v223 = _aplicar_tinte_modelo_v223(modelo_glb_mago, tinte_mago_v223)
+				mago.set_meta("modelo_visual_mago_elemental_v170", modelo_glb_mago)
+				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
+				mago.set_meta("modelo_visual_mago_hielo_v163", modelo_glb_mago)
+				mago.set_meta("posicion_base_modelo_hielo_v163", modelo_glb_mago.position)
+				var animacion_mago_especial_v223 = _cambiar_animacion_mago_hielo_v163(mago, false)
+				print("ECLIPSE V223: GLB de ", nombre, " | ", ruta_mago_especial_v223, " | superficies teñidas=", superficies_tenidas_v223, " | animación idle=", animacion_mago_especial_v223)
+		else:
+			push_warning("ECLIPSE V223: no se encontró GLB compatible para " + nombre + ".")
 
 	if modelo_glb_mago == null:
 		# Respaldo procedural para los otros guardianes y si el GLB de hielo no carga.
@@ -6023,13 +6083,13 @@ func _buscar_modelo_mineral_v196(recurso: String) -> String:
 		"Carbón", "Carbon":
 			alias = ["coal-seam-rock", "coal-ore", "ore-coal", "coal-vein", "coal"]
 		"Obsidiana":
-			alias = ["obsidian-ore", "obsidian-vein", "obsidian"]
+			alias = ["obsidian-ore", "obsidian-fang-rock", "obsidian-vein", "obsidian-rock", "obsidian", "black-crystal"]
 		"Cristal dracónico":
-			alias = ["dragon-crystal-ore", "dragon-crystal", "draconic-crystal", "crystal-ore"]
+			alias = ["dragon-crystal-ore", "dragon-crystal", "draconic-crystal", "amethyst-cluster", "amethyst", "crystal-cluster", "crystal-ore"]
 		"Cristal lunar":
-			alias = ["moon-crystal-ore", "moon-crystal", "lunar-crystal", "crystal-ore"]
+			alias = ["moon-crystal-ore", "moon-crystal", "lunar-crystal", "amethyst-cluster", "crystal-cluster", "crystal-ore"]
 		"Esencia arcana":
-			alias = ["arcane-crystal-ore", "arcane-crystal", "arcane-ore", "crystal-ore"]
+			alias = ["arcane-crystal-ore", "arcane-crystal", "arcane-ore", "amethyst-cluster", "crystal-cluster", "crystal-ore"]
 	return _buscar_glb_por_alias_v196(alias, "minerales")
 
 
@@ -6482,7 +6542,7 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 					posicion_soporte_v198, Vector3(6.0, 7.0, 6.1), 0.0
 				)
 			if soporte_glb_v198 == null:
-				push_warning("V198: no se pudo instanciar Timber Support Frame.glb; revisá la ruta del GLB.")
+				push_warning("ECLIPSE V223: falta Timber Support Frame.glb en assets/models/minas/.")
 			# Los dos postes son sólidos; el espacio central de paso queda libre.
 			for z_poste_v198 in [-3.0, 3.0]:
 				_agregar_colision_caja_mina_v198(
@@ -6500,7 +6560,7 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 					Vector3(x_riel_v197, 0.24, 0.0), Vector3(4.8, 0.24, 1.6), 0.0
 				)
 		else:
-			push_warning("V197: falta Straight Mine Rail.glb; las galerías quedan sin vías GLB.")
+			push_warning("ECLIPSE V223: falta Straight Mine Rail.glb en assets/models/minas/.")
 
 		# Estalactitas y estalagmitas para evitar que las salas parezcan cajas vacías.
 		for punto_roca in [Vector2(-7.0, -7.0), Vector2(6.0, -6.0), Vector2(-6.0, 7.0), Vector2(7.0, 6.0)]:
@@ -6527,7 +6587,7 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 				Vector3(x_sala, 0.0, 7.6), Vector3(1.9, 1.55, 1.65), 0.0
 			)
 		if carro_glb_v196 == null:
-			push_warning("V198: no se pudo cargar Minecart.glb; verificá que el GLB fuente esté importado.")
+			push_warning("ECLIPSE V223: falta Minecart.glb en assets/models/minas/.")
 		else:
 			_agregar_colision_caja_mina_v198(
 				estructura, "Colision_Vagoneta_V198",
@@ -6716,6 +6776,7 @@ func crear_guardian_mina(pos: Vector3):
 
 func crear_mina(pos: Vector3, recurso: String, color: Color):
 	var nodo = StaticBody3D.new()
+	nodo.name = "Veta_" + recurso.replace(" ", "_")
 	nodo.position = pos
 	nodo.set_meta("vida", 18)
 	nodo.set_meta("vida_max", 18)
@@ -6737,23 +6798,33 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 		"Carbón", "Carbon":
 			candidatos_mena_v153 = ["coal-seam-rock.glb", "coal-ore.glb", "ore-coal.glb", "coal.glb"]
 		"Obsidiana":
-			candidatos_mena_v153 = ["obsidian-ore.glb", "obsidian.glb"]
+			candidatos_mena_v153 = ["obsidian-ore.glb", "obsidian-fang-rock.glb", "obsidian-rock.glb", "obsidian.glb"]
 		"Cristal dracónico":
-			candidatos_mena_v153 = ["dragon-crystal-ore.glb", "dragon-crystal.glb", "crystal-ore.glb"]
+			candidatos_mena_v153 = ["dragon-crystal-ore.glb", "dragon-crystal.glb", "amethyst-cluster.glb", "crystal-cluster.glb", "crystal-ore.glb"]
 		"Cristal lunar":
-			candidatos_mena_v153 = ["moon-crystal-ore.glb", "moon-crystal.glb", "crystal-ore.glb"]
+			candidatos_mena_v153 = ["moon-crystal-ore.glb", "moon-crystal.glb", "amethyst-cluster.glb", "crystal-cluster.glb", "crystal-ore.glb"]
 		"Esencia arcana":
-			candidatos_mena_v153 = ["arcane-crystal-ore.glb", "arcane-crystal.glb", "crystal-ore.glb"]
+			candidatos_mena_v153 = ["arcane-crystal-ore.glb", "arcane-crystal.glb", "amethyst-cluster.glb", "crystal-cluster.glb", "crystal-ore.glb"]
 
 	var ruta_mena_v153 = _buscar_modelo_mineral_v196(recurso)
 	if ruta_mena_v153.is_empty():
 		ruta_mena_v153 = _resolver_glb_aldea_v153(candidatos_mena_v153)
 	var visual_mena_v153: Node3D = null
 	if not ruta_mena_v153.is_empty():
-		visual_mena_v153 = _poner_glb_visual_v144(nodo, ruta_mena_v153, "Mena_GLb_V153", Vector3(0, 0, 0), Vector3(2.3, 2.0, 2.1), 0.0)
+		visual_mena_v153 = _poner_glb_visual_v144(nodo, ruta_mena_v153, "Mena_GLb_V153_" + recurso.replace(" ", "_"), Vector3.ZERO, Vector3(2.3, 2.0, 2.1), 0.0)
+		if visual_mena_v153 != null:
+			nodo.set_meta("modelo_mineral_glb_v223", ruta_mena_v153)
+			if recurso in ["Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
+				var tinte_mineral_v223 = Color(0.62, 0.54, 0.78, 1.0)
+				match recurso:
+					"Cristal dracónico": tinte_mineral_v223 = Color(0.78, 0.56, 0.96, 1.0)
+					"Cristal lunar": tinte_mineral_v223 = Color(0.52, 0.75, 0.98, 1.0)
+					"Esencia arcana": tinte_mineral_v223 = Color(0.48, 0.90, 0.84, 1.0)
+				_aplicar_tinte_modelo_v223(visual_mena_v153, tinte_mineral_v223)
+			print("ECLIPSE V223: veta GLB | mineral=", recurso, " | modelo=", ruta_mena_v153)
 
 	if visual_mena_v153 == null:
-		push_error("ECLIPSE V197: no se pudo instanciar la veta GLB de " + recurso + ". Verificá el GLB original dentro de assets/models/minerales.")
+		push_warning("ECLIPSE V223: falta o no se pudo cargar GLB de " + recurso + ". Se usa el visual provisional hasta importar su veta.")
 		esfera(nodo, Vector3(0, 0.5, 0), Vector3(1.5, 1.0, 1.25), Color("#55585a"))
 		esfera(nodo, Vector3(-0.38, 0.9, -0.12), Vector3(0.45, 0.75, 0.42), color)
 		esfera(nodo, Vector3(0.32, 0.88, 0.18), Vector3(0.4, 0.6, 0.4), color.lightened(0.15))
@@ -12334,6 +12405,16 @@ func comprar_mejora(tipo: String):
 	actualizar_hud()
 
 
+func _cambiar_filtro_inventario_v223(indice: int) -> void:
+	var categorias_v223: Array[String] = ["TODO", "MATERIALES", "MINERALES", "COMIDA Y BEBIDA", "CONSUMIBLES Y OBJETOS ESPECIALES", "ARMADURAS"]
+	if indice < 0 or indice >= categorias_v223.size():
+		return
+	filtro_inventario_categoria_v223 = categorias_v223[indice]
+	if menu == "Inventario":
+		menu = "__refrescando_inventario_v223"
+		abrir_menu("Inventario")
+
+
 func abrir_menu(nombre: String):
 	if menu == nombre:
 		cerrar_menu()
@@ -12417,7 +12498,7 @@ func abrir_menu(nombre: String):
 			columna_equipo.add_child(valor_slot)
 
 		var nota_equipo = Label.new()
-		nota_equipo.text = "Defensa total: %d. La obsidiana ofrece la mayor protección. Las mallas visuales aún deben adaptarse al esqueleto de Plate King S." % defensa_armadura_v203
+		nota_equipo.text = "Defensa total: %d. La obsidiana ofrece la mayor protección. Las mallas visuales aún deben adaptarse al esqueleto de Villager." % defensa_armadura_v203
 		nota_equipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nota_equipo.add_theme_font_size_override("font_size", 10)
 		nota_equipo.add_theme_color_override("font_color", Color("#9da69f"))
@@ -12429,6 +12510,29 @@ func abrir_menu(nombre: String):
 		titulo_mochila.add_theme_font_size_override("font_size", 15)
 		titulo_mochila.add_theme_color_override("font_color", Color("#d8c39a"))
 		lista.add_child(titulo_mochila)
+
+		# V223: resumen y filtro para encontrar recursos sin recorrer toda la mochila.
+		var total_unidades_mochila_v223 = 0
+		var tipos_con_stock_mochila_v223 = 0
+		for clave_mochila_v223 in inventario.keys():
+			var cantidad_mochila_v223 = int(inventario.get(clave_mochila_v223, 0))
+			if cantidad_mochila_v223 > 0:
+				tipos_con_stock_mochila_v223 += 1
+				total_unidades_mochila_v223 += cantidad_mochila_v223
+		var resumen_mochila_v223 = Label.new()
+		resumen_mochila_v223.text = "%d tipos de objeto  ·  %d unidades" % [tipos_con_stock_mochila_v223, total_unidades_mochila_v223]
+		resumen_mochila_v223.add_theme_font_size_override("font_size", 11)
+		resumen_mochila_v223.add_theme_color_override("font_color", Color("#b9c8bd"))
+		lista.add_child(resumen_mochila_v223)
+
+		var selector_categoria_mochila_v223 = OptionButton.new()
+		selector_categoria_mochila_v223.custom_minimum_size = Vector2(240, 34)
+		var categorias_mochila_v223: Array[String] = ["TODO", "MATERIALES", "MINERALES", "COMIDA Y BEBIDA", "CONSUMIBLES Y OBJETOS ESPECIALES", "ARMADURAS"]
+		for categoria_mochila_v223 in categorias_mochila_v223:
+			selector_categoria_mochila_v223.add_item(categoria_mochila_v223)
+		selector_categoria_mochila_v223.select(maxi(0, categorias_mochila_v223.find(filtro_inventario_categoria_v223)))
+		selector_categoria_mochila_v223.item_selected.connect(_cambiar_filtro_inventario_v223)
+		lista.add_child(selector_categoria_mochila_v223)
 
 		var detalle_objeto = Label.new()
 		detalle_objeto.text = "Seleccioná un objeto para ver sus detalles."
@@ -12447,6 +12551,10 @@ func abrir_menu(nombre: String):
 		var materiales_ya_mostrados_v200: Dictionary = {}
 		var hay_objetos_v200 = false
 		for grupo_mochila_v200 in grupos_mochila_v200:
+			for material_listado_v223 in grupo_mochila_v200[1]:
+				materiales_ya_mostrados_v200[str(material_listado_v223)] = true
+			if filtro_inventario_categoria_v223 != "TODO" and filtro_inventario_categoria_v223 != str(grupo_mochila_v200[0]):
+				continue
 			var grilla_grupo_v200 = GridContainer.new()
 			grilla_grupo_v200.columns = 4
 			grilla_grupo_v200.add_theme_constant_override("h_separation", 7)
@@ -12505,7 +12613,7 @@ func abrir_menu(nombre: String):
 				tarjeta_extra_v200.pressed.connect(mostrar_detalle_inventario_v139.bind(material, detalle_objeto))
 		if not hay_objetos_v200:
 			var vacio_mochila_v200 = Label.new()
-			vacio_mochila_v200.text = "Tu mochila está vacía. Explorá y recolectá recursos."
+			vacio_mochila_v200.text = "No hay objetos en esta categoría." if filtro_inventario_categoria_v223 != "TODO" else "Tu mochila está vacía. Explorá y recolectá recursos."
 			lista.add_child(vacio_mochila_v200)
 		var titulo_herramientas_v200 = Label.new()
 		titulo_herramientas_v200.text = "ARMAS Y HERRAMIENTAS EQUIPABLES"
