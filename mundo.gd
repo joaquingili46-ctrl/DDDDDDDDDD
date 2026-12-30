@@ -1,6 +1,6 @@
 extends Node3D
 
-# V219: corrige bloque vacío de recolección y conserva el gesto original del brazo derecho; mantiene escala Villager.
+# V220: anima el brazo derecho mediante huesos reales del Skeleton3D de Villager; conserva el tamaño V217 y oculta el brazo auxiliar.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -43,6 +43,15 @@ var pulgar_der_ref: Node3D
 var cuerpo_ref: Node3D
 var modelo_jugador_v199: Node3D = null
 var animador_jugador_v199: AnimationPlayer = null
+# V220: referencias y pose base del brazo derecho del esqueleto real de Villager.
+var skeleton_brazo_jugador_v220: Skeleton3D = null
+var hueso_brazo_superior_v220: int = -1
+var hueso_antebrazo_v220: int = -1
+var hueso_mano_v220: int = -1
+var pose_base_brazo_superior_v220: Quaternion = Quaternion.IDENTITY
+var pose_base_antebrazo_v220: Quaternion = Quaternion.IDENTITY
+var pose_base_mano_v220: Quaternion = Quaternion.IDENTITY
+var brazo_esqueleto_animado_v220: bool = false
 var animacion_idle_jugador_v199: String = ""
 var animacion_caminar_jugador_v199: String = ""
 var animacion_correr_jugador_v199: String = ""
@@ -955,7 +964,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 219,
+		"version_guardado": 220,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -10011,6 +10020,10 @@ func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
 			break
 
 	animador_jugador_v199 = reproductor_elegido_v217
+	# Procesa las animaciones del GLB en física antes de aplicar la pose adicional del brazo.
+	animador_jugador_v199.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+	animador_jugador_v199.process_priority = -10
+	_preparar_huesos_brazo_derecho_v220(raiz)
 	var clips_disponibles_v217 = animador_jugador_v199.get_animation_list()
 	for clip_v217 in clips_disponibles_v217:
 		var nombre_clip_v217 = str(clip_v217).to_lower()
@@ -10049,6 +10062,92 @@ func _iniciar_gesto_recoleccion_v217() -> void:
 	animador_jugador_v199.speed_scale = 1.0
 	animador_jugador_v199.play(animacion_interaccion_jugador_v217, 0.04)
 	print("ECLIPSE V217: ejecutando gesto de recolección | ", animacion_interaccion_jugador_v217)
+
+
+func _preparar_huesos_brazo_derecho_v220(raiz: Node) -> void:
+	skeleton_brazo_jugador_v220 = null
+	hueso_brazo_superior_v220 = -1
+	hueso_antebrazo_v220 = -1
+	hueso_mano_v220 = -1
+	var esqueletos_v220: Array[Node] = []
+	if raiz is Skeleton3D:
+		esqueletos_v220.append(raiz)
+	for nodo_v220 in raiz.find_children("*", "Skeleton3D", true, false):
+		esqueletos_v220.append(nodo_v220)
+
+	for candidato_v220 in esqueletos_v220:
+		var esqueleto_v220 = candidato_v220 as Skeleton3D
+		if esqueleto_v220 == null:
+			continue
+		var superior_v220 = -1
+		var antebrazo_v220 = -1
+		var mano_v220 = -1
+		for indice_hueso_v220 in range(esqueleto_v220.get_bone_count()):
+			var nombre_hueso_v220 = esqueleto_v220.get_bone_name(indice_hueso_v220).to_lower()
+			var normal_v220 = nombre_hueso_v220.replace("mixamorig:", "").replace("_", "").replace("-", "").replace(".", "").replace(" ", "")
+			var lado_derecho_v220 = ("right" in normal_v220) or normal_v220.begins_with("r") or normal_v220.ends_with("r")
+			if not lado_derecho_v220 or "armature" in normal_v220:
+				continue
+			if ("forearm" in normal_v220 or "lowerarm" in normal_v220 or "forearm" in normal_v220):
+				antebrazo_v220 = indice_hueso_v220
+			elif ("hand" in normal_v220 and not "finger" in normal_v220):
+				mano_v220 = indice_hueso_v220
+			elif "arm" in normal_v220 and not "fore" in normal_v220 and not "lower" in normal_v220:
+				superior_v220 = indice_hueso_v220
+		if superior_v220 >= 0 or antebrazo_v220 >= 0 or mano_v220 >= 0:
+			skeleton_brazo_jugador_v220 = esqueleto_v220
+			hueso_brazo_superior_v220 = superior_v220
+			hueso_antebrazo_v220 = antebrazo_v220
+			hueso_mano_v220 = mano_v220
+			break
+
+	if skeleton_brazo_jugador_v220 == null:
+		push_warning("ECLIPSE V220: no se encontró un Skeleton3D con huesos del brazo derecho en Villager.")
+		return
+
+	if hueso_brazo_superior_v220 >= 0:
+		pose_base_brazo_superior_v220 = skeleton_brazo_jugador_v220.get_bone_pose_rotation(hueso_brazo_superior_v220)
+	if hueso_antebrazo_v220 >= 0:
+		pose_base_antebrazo_v220 = skeleton_brazo_jugador_v220.get_bone_pose_rotation(hueso_antebrazo_v220)
+	if hueso_mano_v220 >= 0:
+		pose_base_mano_v220 = skeleton_brazo_jugador_v220.get_bone_pose_rotation(hueso_mano_v220)
+	print("ECLIPSE V220: huesos Villager encontrados | brazo=", hueso_brazo_superior_v220, " | antebrazo=", hueso_antebrazo_v220, " | mano=", hueso_mano_v220)
+
+
+func _actualizar_gesto_brazo_esqueleto_v220() -> void:
+	if skeleton_brazo_jugador_v220 == null or not is_instance_valid(skeleton_brazo_jugador_v220):
+		return
+
+	if tiempo_golpe < 0.0:
+		if brazo_esqueleto_animado_v220:
+			if hueso_brazo_superior_v220 >= 0:
+				skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_brazo_superior_v220, pose_base_brazo_superior_v220)
+			if hueso_antebrazo_v220 >= 0:
+				skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_antebrazo_v220, pose_base_antebrazo_v220)
+			if hueso_mano_v220 >= 0:
+				skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_mano_v220, pose_base_mano_v220)
+			brazo_esqueleto_animado_v220 = false
+		return
+
+	# Tres fases claras: llevar el brazo hacia atrás, extenderlo y recuperarlo.
+	var progreso_v220 = clampf(tiempo_golpe / duracion_golpe, 0.0, 1.0)
+	var preparacion_v220 = smoothstep(0.0, 0.24, progreso_v220) * (1.0 - smoothstep(0.24, 0.48, progreso_v220))
+	var extension_v220 = smoothstep(0.20, 0.43, progreso_v220) * (1.0 - smoothstep(0.46, 0.78, progreso_v220))
+	var recuperacion_v220 = smoothstep(0.62, 1.0, progreso_v220)
+	var angulo_hombro_v220 = deg_to_rad(-48.0) * preparacion_v220 + deg_to_rad(52.0) * extension_v220
+	var angulo_codo_v220 = deg_to_rad(18.0) * preparacion_v220 + deg_to_rad(62.0) * extension_v220
+	var angulo_muneca_v220 = deg_to_rad(-12.0) * extension_v220
+
+	if hueso_brazo_superior_v220 >= 0:
+		var delta_hombro_v220 = Quaternion(Vector3.RIGHT, angulo_hombro_v220 * (1.0 - recuperacion_v220))
+		skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_brazo_superior_v220, pose_base_brazo_superior_v220 * delta_hombro_v220)
+	if hueso_antebrazo_v220 >= 0:
+		var delta_codo_v220 = Quaternion(Vector3.RIGHT, angulo_codo_v220 * (1.0 - recuperacion_v220))
+		skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_antebrazo_v220, pose_base_antebrazo_v220 * delta_codo_v220)
+	if hueso_mano_v220 >= 0:
+		var delta_muneca_v220 = Quaternion(Vector3.RIGHT, angulo_muneca_v220 * (1.0 - recuperacion_v220))
+		skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_mano_v220, pose_base_mano_v220 * delta_muneca_v220)
+	brazo_esqueleto_animado_v220 = true
 
 
 func _actualizar_animacion_personaje_principal_v199(moviendo: bool, corriendo: bool) -> void:
@@ -14451,6 +14550,7 @@ func _physics_process(delta):
 		var moviendo = entrada.length() > 0.05 and (jugador.is_on_floor() or nadando or barco_montado)
 		var corriendo = Input.is_key_pressed(KEY_SHIFT) and energia > 0.0 and moviendo
 		_actualizar_animacion_personaje_principal_v199(moviendo, corriendo)
+		_actualizar_gesto_brazo_esqueleto_v220()
 		if moviendo and not nadando and not barco_montado:
 			reloj_sonido_pasos -= delta
 			if reloj_sonido_pasos <= 0.0:
@@ -14519,7 +14619,7 @@ func _physics_process(delta):
 				# El cuerpo Villager queda limpio en reposo. Al hacer clic aparece
 				# solo la mano/brazo derecho animado, como en la versión anterior.
 				brazo_izq_ref.visible = false
-				brazo_der_ref.visible = solo_manos and tiempo_golpe >= 0.0
+				brazo_der_ref.visible = false
 			else:
 				brazo_izq_ref.visible = not solo_manos
 				brazo_der_ref.visible = not solo_manos or tiempo_golpe >= 0.0
