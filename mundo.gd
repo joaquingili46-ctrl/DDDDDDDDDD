@@ -1,6 +1,6 @@
 extends Node3D
 
-# V216: alinea el cuerpo Villager con la cápsula del jugador, lo aleja de la cámara y usa gesto claro de interacción/recolección.
+# V217: recupera escala intermedia del Villager y reproduce Wave al recolectar recursos, no en acciones de combate.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -46,7 +46,8 @@ var animador_jugador_v199: AnimationPlayer = null
 var animacion_idle_jugador_v199: String = ""
 var animacion_caminar_jugador_v199: String = ""
 var animacion_correr_jugador_v199: String = ""
-var animacion_interaccion_jugador_v216: String = ""
+var animacion_interaccion_jugador_v217: String = ""
+var gesto_recoleccion_activo_v217: bool = false
 var pierna_izq_ref: Node3D
 var pierna_der_ref: Node3D
 var reloj_animacion = 0.0
@@ -954,7 +955,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 216,
+		"version_guardado": 217,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -9957,10 +9958,9 @@ func _instalar_modelo_personaje_principal_v199() -> void:
 			(hijo as Node3D).visible = false
 
 	modelo_jugador_v199 = _poner_glb_visual_v144(
-		cuerpo_ref, ruta, "Personaje_Principal_Villager_V216",
-		# El collider está centrado en el origen: bajamos el modelo para que
-		# sus pies queden cerca de la base de la cápsula y detrás de la cámara.
-		Vector3(0.0, -0.76, 0.38), Vector3(0.78, 1.50, 0.78), PI
+		cuerpo_ref, ruta, "Personaje_Principal_Villager_V217",
+		# Escala intermedia; el cuerpo queda cerca de su posición original.
+		Vector3(0.0, -0.12, 0.12), Vector3(0.86, 1.66, 0.86), PI
 	)
 
 	if modelo_jugador_v199 == null:
@@ -9989,59 +9989,75 @@ func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
 	animacion_idle_jugador_v199 = ""
 	animacion_caminar_jugador_v199 = ""
 	animacion_correr_jugador_v199 = ""
-	animacion_interaccion_jugador_v216 = ""
+	animacion_interaccion_jugador_v217 = ""
+	gesto_recoleccion_activo_v217 = false
 	var reproductores: Array[AnimationPlayer] = []
 	recopilar_animadores_fauna_v123(raiz, reproductores)
 	if reproductores.is_empty():
-		push_warning("ECLIPSE V199: el GLB del protagonista no contiene AnimationPlayer; se verá estático.")
+		push_warning("ECLIPSE V217: el GLB del protagonista no contiene AnimationPlayer.")
 		return
-	animador_jugador_v199 = reproductores[0]
-	var clips_disponibles_v216 = animador_jugador_v199.get_animation_list()
-	for clip in clips_disponibles_v216:
-		var nombre = str(clip).to_lower()
-		if animacion_idle_jugador_v199.is_empty() and ("idle" in nombre or "rest" in nombre):
-			animacion_idle_jugador_v199 = str(clip)
-		elif animacion_correr_jugador_v199.is_empty() and ("run" in nombre or "sprint" in nombre):
-			animacion_correr_jugador_v199 = str(clip)
-		elif animacion_caminar_jugador_v199.is_empty() and ("walk" in nombre or "move" in nombre):
-			animacion_caminar_jugador_v199 = str(clip)
 
-	# V216: evitamos Chop, que se confunde con una acción de herramienta.
-	# Usamos Interact/Pick Up y, si no vienen en este GLB, Wave como gesto visible.
-	var prioridades_interaccion_v216 = ["interact", "pick up", "pickup", "wave"]
-	for patron_interaccion_v216 in prioridades_interaccion_v216:
-		for clip in clips_disponibles_v216:
-			var nombre_clip_v216 = str(clip).to_lower().replace("_", " ").replace("-", " ")
-			if patron_interaccion_v216 in nombre_clip_v216:
-				animacion_interaccion_jugador_v216 = str(clip)
+	# Elegimos el reproductor que realmente contiene Wave, y usamos ese mismo
+	# reproductor para Idle/Walk/Run para evitar que dos animadores se pisen.
+	var reproductor_elegido_v217: AnimationPlayer = reproductores[0]
+	for reproductor_v217 in reproductores:
+		for clip_v217 in reproductor_v217.get_animation_list():
+			var nombre_v217 = str(clip_v217).to_lower().replace("_", " ").replace("-", " ")
+			if "wave" in nombre_v217:
+				reproductor_elegido_v217 = reproductor_v217
+				animacion_interaccion_jugador_v217 = str(clip_v217)
 				break
-		if not animacion_interaccion_jugador_v216.is_empty():
+		if not animacion_interaccion_jugador_v217.is_empty():
 			break
 
-	if animacion_interaccion_jugador_v216.is_empty():
-		push_warning("ECLIPSE V216: el GLB no contiene una animación Interact/Pick Up/Wave.")
+	animador_jugador_v199 = reproductor_elegido_v217
+	var clips_disponibles_v217 = animador_jugador_v199.get_animation_list()
+	for clip_v217 in clips_disponibles_v217:
+		var nombre_clip_v217 = str(clip_v217).to_lower()
+		if animacion_idle_jugador_v199.is_empty() and ("idle" in nombre_clip_v217 or "rest" in nombre_clip_v217):
+			animacion_idle_jugador_v199 = str(clip_v217)
+		elif animacion_correr_jugador_v199.is_empty() and ("run" in nombre_clip_v217 or "sprint" in nombre_clip_v217):
+			animacion_correr_jugador_v199 = str(clip_v217)
+		elif animacion_caminar_jugador_v199.is_empty() and ("walk" in nombre_clip_v217 or "move" in nombre_clip_v217):
+			animacion_caminar_jugador_v199 = str(clip_v217)
+
+	if animacion_interaccion_jugador_v217.is_empty():
+		push_warning("ECLIPSE V217: no se encontró Wave. Clips disponibles: " + str(clips_disponibles_v217))
 	else:
-		var clip_interaccion_v216 = animador_jugador_v199.get_animation(animacion_interaccion_jugador_v216)
-		if clip_interaccion_v216 != null:
-			clip_interaccion_v216.loop_mode = Animation.LOOP_NONE
-			duracion_golpe = clampf(clip_interaccion_v216.length / 1.45, 0.70, 1.35)
-		print("ECLIPSE V216: gesto de recolección seleccionado | ", animacion_interaccion_jugador_v216)
+		var gesto_v217 = animador_jugador_v199.get_animation(animacion_interaccion_jugador_v217)
+		if gesto_v217 != null:
+			gesto_v217.loop_mode = Animation.LOOP_NONE
+			duracion_golpe = maxf(0.9, gesto_v217.length + 0.08)
+		print("ECLIPSE V217: gesto Wave preparado | ", animacion_interaccion_jugador_v217)
+
 	if not animacion_idle_jugador_v199.is_empty():
 		animador_jugador_v199.play(animacion_idle_jugador_v199)
+
+
+func _iniciar_gesto_recoleccion_v217() -> void:
+	if animador_jugador_v199 == null or not is_instance_valid(animador_jugador_v199):
+		push_warning("ECLIPSE V217: no hay AnimationPlayer válido para el gesto.")
+		return
+	if animacion_interaccion_jugador_v217.is_empty():
+		push_warning("ECLIPSE V217: falta Wave; revisá los clips importados del GLB.")
+		return
+	var gesto_v217 = animador_jugador_v199.get_animation(animacion_interaccion_jugador_v217)
+	if gesto_v217 == null:
+		return
+	gesto_v217.loop_mode = Animation.LOOP_NONE
+	animador_jugador_v199.stop()
+	animador_jugador_v199.speed_scale = 1.0
+	animador_jugador_v199.play(animacion_interaccion_jugador_v217, 0.04)
+	print("ECLIPSE V217: ejecutando gesto de recolección | ", animacion_interaccion_jugador_v217)
 
 
 func _actualizar_animacion_personaje_principal_v199(moviendo: bool, corriendo: bool) -> void:
 	if animador_jugador_v199 == null or not is_instance_valid(animador_jugador_v199):
 		return
 
-	# Durante la recolección, el gesto tiene prioridad sobre Idle/Walk.
-	if tiempo_golpe >= 0.0 and not animacion_interaccion_jugador_v216.is_empty():
-		if animador_jugador_v199.current_animation != animacion_interaccion_jugador_v216:
-			var animacion_interaccion_v216 = animador_jugador_v199.get_animation(animacion_interaccion_jugador_v216)
-			if animacion_interaccion_v216 != null:
-				animacion_interaccion_v216.loop_mode = Animation.LOOP_NONE
-				animador_jugador_v199.speed_scale = 1.45
-				animador_jugador_v199.play(animacion_interaccion_jugador_v216, 0.06)
+	if gesto_recoleccion_activo_v217 and tiempo_golpe >= 0.0 and not animacion_interaccion_jugador_v217.is_empty():
+		if animador_jugador_v199.current_animation != animacion_interaccion_jugador_v217:
+			_iniciar_gesto_recoleccion_v217()
 		return
 
 	var elegido = animacion_idle_jugador_v199
@@ -10695,6 +10711,7 @@ func recolectar():
 	tiempo_golpe = 0.0
 	balanceo_golpe = 0.0
 	impacto_visual_pendiente = false
+	gesto_recoleccion_activo_v217 = false
 	var obj = objetivo()
 	if obj == null:
 		return
@@ -10756,7 +10773,12 @@ func recolectar():
 	elif tipo == "arbusto":
 		dano += 1
 
-	# Guardamos el punto del impacto para mostrar el efecto justo cuando llega la mano.
+	# V217: gesto visual de interacción solamente al recolectar recursos del entorno.
+	if tipo in ["arbol", "roca", "mina", "arbusto"]:
+		gesto_recoleccion_activo_v217 = true
+		_iniciar_gesto_recoleccion_v217()
+
+	# Guardamos el punto del efecto visual del recurso.
 	posicion_impacto_pendiente = obj.global_position + Vector3(0, 0.65, 0)
 	tipo_impacto_pendiente = tipo
 	impacto_visual_pendiente = true
@@ -14483,6 +14505,7 @@ func _physics_process(delta):
 			if tiempo_golpe >= duracion_golpe:
 				tiempo_golpe = -1.0
 				balanceo_golpe = 0.0
+				gesto_recoleccion_activo_v217 = false
 				if animador_jugador_v199 != null and is_instance_valid(animador_jugador_v199):
 					animador_jugador_v199.speed_scale = 1.0
 		else:
