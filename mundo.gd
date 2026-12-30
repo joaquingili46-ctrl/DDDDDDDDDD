@@ -1,6 +1,6 @@
 extends Node3D
 
-# V218: recupera el gesto animado original del brazo derecho en primera persona, visible solo durante el clic; conserva escala Villager.
+# V219: corrige bloque vacío de recolección y conserva el gesto original del brazo derecho; mantiene escala Villager.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -955,7 +955,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 218,
+		"version_guardado": 219,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -10769,9 +10769,6 @@ func recolectar():
 			dano += 8
 	elif tipo == "arbusto":
 		dano += 1
-
-	# V217: gesto visual de interacción solamente al recolectar recursos del entorno.
-	if tipo in ["arbol", "roca", "mina", "arbusto"]:
 
 	# Guardamos el punto del efecto visual del recurso.
 	posicion_impacto_pendiente = obj.global_position + Vector3(0, 0.65, 0)
