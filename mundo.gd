@@ -1,6 +1,6 @@
 extends Node3D
 
-# V223: mejora mochila con filtros; GLB Wizard para Mago de Sombras/Archimago; etiquetas y búsqueda ampliada de vetas minerales.
+# V224: añade decoración GLB de galerías mineras, etiquetas visibles para cada mineral y corrige tintes de cristales.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -970,7 +970,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 223,
+		"version_guardado": 224,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -6542,7 +6542,7 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 					posicion_soporte_v198, Vector3(6.0, 7.0, 6.1), 0.0
 				)
 			if soporte_glb_v198 == null:
-				push_warning("ECLIPSE V223: falta Timber Support Frame.glb en assets/models/minas/.")
+				push_warning("ECLIPSE V224: falta Timber Support Frame.glb; instalá el pack de minas en assets/models/minas/.")
 			# Los dos postes son sólidos; el espacio central de paso queda libre.
 			for z_poste_v198 in [-3.0, 3.0]:
 				_agregar_colision_caja_mina_v198(
@@ -6560,13 +6560,31 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 					Vector3(x_riel_v197, 0.24, 0.0), Vector3(4.8, 0.24, 1.6), 0.0
 				)
 		else:
-			push_warning("ECLIPSE V223: falta Straight Mine Rail.glb en assets/models/minas/.")
+			push_warning("ECLIPSE V224: falta Straight Mine Rail.glb; instalá el pack de minas en assets/models/minas/.")
 
 		# Estalactitas y estalagmitas para evitar que las salas parezcan cajas vacías.
 		for punto_roca in [Vector2(-7.0, -7.0), Vector2(6.0, -6.0), Vector2(-6.0, 7.0), Vector2(7.0, 6.0)]:
 			var estalactita = crear_cono_visual(estructura, Vector3(x_sala + punto_roca.x, 7.1, punto_roca.y), 0.52, 1.15, piedra_pared.lightened(0.12))
 			estalactita.rotation.x = PI
 			crear_cono_visual(estructura, Vector3(x_sala + punto_roca.x + 1.4, 0.55, punto_roca.y + 1.1), 0.42, 0.85, piedra_pared.darkened(0.08))
+
+		# V224: detalles GLB del pack de minas para dar variedad real a cada cámara.
+		var ruta_roca_grande_v224 = _buscar_glb_por_alias_v196(["large-cave-boulder", "large-boulder", "cave-boulder-large"], "minas")
+		if not ruta_roca_grande_v224.is_empty():
+			_poner_glb_visual_v144(estructura, ruta_roca_grande_v224, "Roca_Cueva_Grande_GLb_V224",
+				Vector3(x_sala - 7.2, 0.0, -7.5), Vector3(2.5, 1.8, 2.3), 0.25)
+		var ruta_roca_pequena_v224 = _buscar_glb_por_alias_v196(["small-cave-boulder", "small-boulder", "cave-boulder-small"], "minas")
+		if not ruta_roca_pequena_v224.is_empty():
+			_poner_glb_visual_v144(estructura, ruta_roca_pequena_v224, "Roca_Cueva_Pequena_GLb_V224",
+				Vector3(x_sala + 7.4, 0.0, -7.0), Vector3(1.7, 1.2, 1.5), -0.35)
+		var ruta_estalagmitas_v224 = _buscar_glb_por_alias_v196(["stalagmite-cluster", "stalagmite", "stalagmites"], "minas")
+		if not ruta_estalagmitas_v224.is_empty():
+			_poner_glb_visual_v144(estructura, ruta_estalagmitas_v224, "Estalagmitas_GLb_V224",
+				Vector3(x_sala - 7.0, 0.0, 7.0), Vector3(2.0, 2.4, 2.0), 0.15)
+		var ruta_columna_roca_v224 = _buscar_glb_por_alias_v196(["natural-rock-column", "rock-column", "cave-column"], "minas")
+		if not ruta_columna_roca_v224.is_empty():
+			_poner_glb_visual_v144(estructura, ruta_columna_roca_v224, "Columna_Roca_GLb_V224",
+				Vector3(x_sala + 7.8, 0.0, 7.2), Vector3(1.6, 3.6, 1.6), 0.0)
 
 		var luz_galeria = OmniLight3D.new()
 		luz_galeria.position = Vector3(lado * 46.0, 5.8, 0)
@@ -6587,7 +6605,7 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 				Vector3(x_sala, 0.0, 7.6), Vector3(1.9, 1.55, 1.65), 0.0
 			)
 		if carro_glb_v196 == null:
-			push_warning("ECLIPSE V223: falta Minecart.glb en assets/models/minas/.")
+			push_warning("ECLIPSE V224: falta Minecart.glb; instalá el pack de minas en assets/models/minas/.")
 		else:
 			_agregar_colision_caja_mina_v198(
 				estructura, "Colision_Vagoneta_V198",
@@ -6817,9 +6835,12 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 			if recurso in ["Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
 				var tinte_mineral_v223 = Color(0.62, 0.54, 0.78, 1.0)
 				match recurso:
-					"Cristal dracónico": tinte_mineral_v223 = Color(0.78, 0.56, 0.96, 1.0)
-					"Cristal lunar": tinte_mineral_v223 = Color(0.52, 0.75, 0.98, 1.0)
-					"Esencia arcana": tinte_mineral_v223 = Color(0.48, 0.90, 0.84, 1.0)
+					"Cristal dracónico":
+						tinte_mineral_v223 = Color(0.78, 0.56, 0.96, 1.0)
+					"Cristal lunar":
+						tinte_mineral_v223 = Color(0.52, 0.75, 0.98, 1.0)
+					"Esencia arcana":
+						tinte_mineral_v223 = Color(0.48, 0.90, 0.84, 1.0)
 				_aplicar_tinte_modelo_v223(visual_mena_v153, tinte_mineral_v223)
 			print("ECLIPSE V223: veta GLB | mineral=", recurso, " | modelo=", ruta_mena_v153)
 
@@ -6844,6 +6865,18 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 	col.shape = shape
 	col.position.y = 0.55
 	nodo.add_child(col)
+
+	# V224: etiqueta visible con el nombre exacto del mineral que representa esta veta.
+	var etiqueta_mineral_v224 = Label3D.new()
+	etiqueta_mineral_v224.name = "Etiqueta_Mineral_V224"
+	etiqueta_mineral_v224.text = recurso.to_upper()
+	etiqueta_mineral_v224.position = Vector3(0.0, 2.35, 0.0)
+	etiqueta_mineral_v224.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	etiqueta_mineral_v224.font_size = 20
+	etiqueta_mineral_v224.modulate = color.lightened(0.28)
+	etiqueta_mineral_v224.outline_size = 5
+	nodo.add_child(etiqueta_mineral_v224)
+	nodo.set_meta("nombre_mineral_visible_v224", recurso)
 
 
 func crear_excavacion(pos: Vector3, recurso: String, cantidad: int):
