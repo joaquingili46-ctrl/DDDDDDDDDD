@@ -1,6 +1,6 @@
 extends Node3D
 
-# V211: protagonista humano Villager como prioridad para equipar armaduras visibles; conserva respaldo Plate King S.
+# V212: al cargar Villager oculta tambien los brazos procedurales de primera persona; evita ver piezas provisionales al mirar abajo.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -953,7 +953,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 211,
+		"version_guardado": 212,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -9931,8 +9931,10 @@ func _instalar_modelo_personaje_principal_v199() -> void:
 	if ResourceLoader.exists(ruta_villager_v211):
 		ruta = ruta_villager_v211
 	else:
+		# Busca Villager por nombre en cualquier subcarpeta de assets/models,
+		# por si el pack quedó dentro de una carpeta propia al descomprimirlo.
 		ruta = _buscar_glb_por_alias_v196(
-			["villager", "villager-male", "human-villager", "casual-character"],
+			["villager-male", "human-villager", "villager"],
 			"player"
 		)
 
@@ -9966,8 +9968,17 @@ func _instalar_modelo_personaje_principal_v199() -> void:
 		push_error("ECLIPSE V211: no se pudo instanciar el GLB de Villager.")
 		return
 
+	# V212: al usar el cuerpo humano completo, ocultamos los brazos falsos
+	# que se dibujaban pegados a la cámara y se veían al mirar hacia abajo.
+	if is_instance_valid(brazo_izq_ref):
+		brazo_izq_ref.visible = false
+	if is_instance_valid(brazo_der_ref):
+		brazo_der_ref.visible = false
+	cuerpo_ref.visible = true
+	modelo_jugador_v199.visible = true
+
 	_preparar_animaciones_personaje_principal_v199(modelo_jugador_v199)
-	print("ECLIPSE V211: protagonista humano Villager cargado | ", ruta)
+	print("ECLIPSE V212: protagonista GLB cargado | ", ruta, " | brazos procedurales ocultos")
 
 
 func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
