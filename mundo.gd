@@ -1,6 +1,6 @@
 extends Node3D
 
-# V220: anima el brazo derecho mediante huesos reales del Skeleton3D de Villager; conserva el tamaño V217 y oculta el brazo auxiliar.
+# V221: sincroniza animación del esqueleto, daño, sonido y efecto en el mismo fotograma de impacto.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -52,6 +52,11 @@ var pose_base_brazo_superior_v220: Quaternion = Quaternion.IDENTITY
 var pose_base_antebrazo_v220: Quaternion = Quaternion.IDENTITY
 var pose_base_mano_v220: Quaternion = Quaternion.IDENTITY
 var brazo_esqueleto_animado_v220: bool = false
+var golpe_objetivo_pendiente_v221: Node3D = null
+var golpe_tipo_pendiente_v221: String = ""
+var golpe_dano_pendiente_v221: int = 0
+var golpe_resuelto_v221: bool = false
+const PROGRESO_IMPACTO_GOLPE_V221: float = 0.43
 var animacion_idle_jugador_v199: String = ""
 var animacion_caminar_jugador_v199: String = ""
 var animacion_correr_jugador_v199: String = ""
@@ -62,7 +67,7 @@ var pierna_der_ref: Node3D
 var reloj_animacion = 0.0
 var balanceo_golpe = 0.0
 var tiempo_golpe = -1.0
-var duracion_golpe = 0.90
+var duracion_golpe = 0.62
 var impulso_camara = 0.0
 var reloj_reposo = 0.0
 var impacto_visual_pendiente = false
@@ -964,7 +969,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 220,
+		"version_guardado": 221,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -10040,8 +10045,7 @@ func _preparar_animaciones_personaje_principal_v199(raiz: Node) -> void:
 		var gesto_v217 = animador_jugador_v199.get_animation(animacion_interaccion_jugador_v217)
 		if gesto_v217 != null:
 			gesto_v217.loop_mode = Animation.LOOP_NONE
-			duracion_golpe = maxf(0.9, gesto_v217.length + 0.08)
-		print("ECLIPSE V217: gesto Wave preparado | ", animacion_interaccion_jugador_v217)
+		print("ECLIPSE V217: gesto Wave disponible (no controla el tiempo del golpe).")
 
 	if not animacion_idle_jugador_v199.is_empty():
 		animador_jugador_v199.play(animacion_idle_jugador_v199)
@@ -10069,49 +10073,73 @@ func _preparar_huesos_brazo_derecho_v220(raiz: Node) -> void:
 	hueso_brazo_superior_v220 = -1
 	hueso_antebrazo_v220 = -1
 	hueso_mano_v220 = -1
-	var esqueletos_v220: Array[Node] = []
+	var esqueletos_v221: Array[Node] = []
 	if raiz is Skeleton3D:
-		esqueletos_v220.append(raiz)
-	for nodo_v220 in raiz.find_children("*", "Skeleton3D", true, false):
-		esqueletos_v220.append(nodo_v220)
+		esqueletos_v221.append(raiz)
+	for nodo_v221 in raiz.find_children("*", "Skeleton3D", true, false):
+		esqueletos_v221.append(nodo_v221)
 
-	for candidato_v220 in esqueletos_v220:
-		var esqueleto_v220 = candidato_v220 as Skeleton3D
-		if esqueleto_v220 == null:
+	var mejor_puntuacion_v221 = 0
+	for candidato_v221 in esqueletos_v221:
+		var esqueleto_v221 = candidato_v221 as Skeleton3D
+		if esqueleto_v221 == null:
 			continue
-		var superior_v220 = -1
-		var antebrazo_v220 = -1
-		var mano_v220 = -1
-		for indice_hueso_v220 in range(esqueleto_v220.get_bone_count()):
-			var nombre_hueso_v220 = esqueleto_v220.get_bone_name(indice_hueso_v220).to_lower()
-			var normal_v220 = nombre_hueso_v220.replace("mixamorig:", "").replace("_", "").replace("-", "").replace(".", "").replace(" ", "")
-			var lado_derecho_v220 = ("right" in normal_v220) or normal_v220.begins_with("r") or normal_v220.ends_with("r")
-			if not lado_derecho_v220 or "armature" in normal_v220:
+		var superior_v221 = -1
+		var antebrazo_v221 = -1
+		var mano_v221 = -1
+		for indice_v221 in range(esqueleto_v221.get_bone_count()):
+			var nombre_original_v221 = esqueleto_v221.get_bone_name(indice_v221).to_lower()
+			var nombre_v221 = nombre_original_v221
+			for prefijo_v221 in ["mixamorig:", "mixamorig", "armature|", "bip001 "]:
+				nombre_v221 = nombre_v221.replace(prefijo_v221, "")
+			var normal_v221 = nombre_v221.replace("_", "").replace("-", "").replace(".", "").replace(" ", "").replace(":", "")
+			var lado_derecho_v221 = "right" in normal_v221 or normal_v221.begins_with("r") or normal_v221.ends_with("r")
+			if not lado_derecho_v221:
 				continue
-			if ("forearm" in normal_v220 or "lowerarm" in normal_v220 or "forearm" in normal_v220):
-				antebrazo_v220 = indice_hueso_v220
-			elif ("hand" in normal_v220 and not "finger" in normal_v220):
-				mano_v220 = indice_hueso_v220
-			elif "arm" in normal_v220 and not "fore" in normal_v220 and not "lower" in normal_v220:
-				superior_v220 = indice_hueso_v220
-		if superior_v220 >= 0 or antebrazo_v220 >= 0 or mano_v220 >= 0:
-			skeleton_brazo_jugador_v220 = esqueleto_v220
-			hueso_brazo_superior_v220 = superior_v220
-			hueso_antebrazo_v220 = antebrazo_v220
-			hueso_mano_v220 = mano_v220
-			break
+			if "forearm" in normal_v221 or "lowerarm" in normal_v221:
+				antebrazo_v221 = indice_v221
+			elif "hand" in normal_v221 and not "finger" in normal_v221:
+				mano_v221 = indice_v221
+			elif ("upperarm" in normal_v221) or ("arm" in normal_v221 and not "fore" in normal_v221 and not "lower" in normal_v221):
+				superior_v221 = indice_v221
 
-	if skeleton_brazo_jugador_v220 == null:
-		push_warning("ECLIPSE V220: no se encontró un Skeleton3D con huesos del brazo derecho en Villager.")
+		var puntuacion_v221 = (2 if superior_v221 >= 0 else 0) + (2 if antebrazo_v221 >= 0 else 0) + (1 if mano_v221 >= 0 else 0)
+		if puntuacion_v221 > mejor_puntuacion_v221:
+			mejor_puntuacion_v221 = puntuacion_v221
+			skeleton_brazo_jugador_v220 = esqueleto_v221
+			hueso_brazo_superior_v220 = superior_v221
+			hueso_antebrazo_v220 = antebrazo_v221
+			hueso_mano_v220 = mano_v221
+
+	if skeleton_brazo_jugador_v220 == null or mejor_puntuacion_v221 < 2:
+		var diagnostico_esqueletos_v221: Array[String] = []
+		for candidato_v221 in esqueletos_v221:
+			var esqueleto_v221 = candidato_v221 as Skeleton3D
+			if esqueleto_v221 == null:
+				continue
+			var nombres_v221: Array[String] = []
+			for indice_v221 in range(esqueleto_v221.get_bone_count()):
+				nombres_v221.append(esqueleto_v221.get_bone_name(indice_v221))
+			diagnostico_esqueletos_v221.append(str(esqueleto_v221.name) + "=" + str(nombres_v221))
+		push_warning("ECLIPSE V221: no se pudo identificar el brazo derecho. Esqueletos/huesos: " + str(diagnostico_esqueletos_v221))
 		return
 
+	print("ECLIPSE V221: esqueleto=", skeleton_brazo_jugador_v220.name,
+		" | brazo=", skeleton_brazo_jugador_v220.get_bone_name(hueso_brazo_superior_v220) if hueso_brazo_superior_v220 >= 0 else "sin brazo",
+		" | antebrazo=", skeleton_brazo_jugador_v220.get_bone_name(hueso_antebrazo_v220) if hueso_antebrazo_v220 >= 0 else "sin antebrazo",
+		" | mano=", skeleton_brazo_jugador_v220.get_bone_name(hueso_mano_v220) if hueso_mano_v220 >= 0 else "sin mano")
+
+
+func _golpe_capturar_pose_base_v221() -> void:
+	if skeleton_brazo_jugador_v220 == null or not is_instance_valid(skeleton_brazo_jugador_v220):
+		return
 	if hueso_brazo_superior_v220 >= 0:
 		pose_base_brazo_superior_v220 = skeleton_brazo_jugador_v220.get_bone_pose_rotation(hueso_brazo_superior_v220)
 	if hueso_antebrazo_v220 >= 0:
 		pose_base_antebrazo_v220 = skeleton_brazo_jugador_v220.get_bone_pose_rotation(hueso_antebrazo_v220)
 	if hueso_mano_v220 >= 0:
 		pose_base_mano_v220 = skeleton_brazo_jugador_v220.get_bone_pose_rotation(hueso_mano_v220)
-	print("ECLIPSE V220: huesos Villager encontrados | brazo=", hueso_brazo_superior_v220, " | antebrazo=", hueso_antebrazo_v220, " | mano=", hueso_mano_v220)
+	brazo_esqueleto_animado_v220 = false
 
 
 func _actualizar_gesto_brazo_esqueleto_v220() -> void:
@@ -10129,24 +10157,31 @@ func _actualizar_gesto_brazo_esqueleto_v220() -> void:
 			brazo_esqueleto_animado_v220 = false
 		return
 
-	# Tres fases claras: llevar el brazo hacia atrás, extenderlo y recuperarlo.
-	var progreso_v220 = clampf(tiempo_golpe / duracion_golpe, 0.0, 1.0)
-	var preparacion_v220 = smoothstep(0.0, 0.24, progreso_v220) * (1.0 - smoothstep(0.24, 0.48, progreso_v220))
-	var extension_v220 = smoothstep(0.20, 0.43, progreso_v220) * (1.0 - smoothstep(0.46, 0.78, progreso_v220))
-	var recuperacion_v220 = smoothstep(0.62, 1.0, progreso_v220)
-	var angulo_hombro_v220 = deg_to_rad(-48.0) * preparacion_v220 + deg_to_rad(52.0) * extension_v220
-	var angulo_codo_v220 = deg_to_rad(18.0) * preparacion_v220 + deg_to_rad(62.0) * extension_v220
-	var angulo_muneca_v220 = deg_to_rad(-12.0) * extension_v220
+	# Arranque, extensión de la mano y regreso. La fase de máxima extensión
+	# coincide con PROGRESO_IMPACTO_GOLPE_V221.
+	var p_v221 = clampf(tiempo_golpe / duracion_golpe, 0.0, 1.0)
+	var preparar_v221 = smoothstep(0.0, 0.25, p_v221) * (1.0 - smoothstep(0.25, 0.43, p_v221))
+	var extender_v221 = smoothstep(0.25, 0.43, p_v221) * (1.0 - smoothstep(0.43, 0.74, p_v221))
+	var regresar_v221 = smoothstep(0.62, 1.0, p_v221)
+	var hombro_x_v221 = deg_to_rad(-32.0) * preparar_v221 + deg_to_rad(72.0) * extender_v221
+	var hombro_z_v221 = deg_to_rad(-18.0) * preparar_v221 + deg_to_rad(22.0) * extender_v221
+	var codo_x_v221 = deg_to_rad(24.0) * preparar_v221 + deg_to_rad(78.0) * extender_v221
+	var muneca_x_v221 = deg_to_rad(-18.0) * extender_v221
 
 	if hueso_brazo_superior_v220 >= 0:
-		var delta_hombro_v220 = Quaternion(Vector3.RIGHT, angulo_hombro_v220 * (1.0 - recuperacion_v220))
-		skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_brazo_superior_v220, pose_base_brazo_superior_v220 * delta_hombro_v220)
+		var giro_hombro_v221 = Quaternion(Vector3.RIGHT, hombro_x_v221 * (1.0 - regresar_v221)) * Quaternion(Vector3.FORWARD, hombro_z_v221 * (1.0 - regresar_v221))
+		skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_brazo_superior_v220, pose_base_brazo_superior_v220 * giro_hombro_v221)
 	if hueso_antebrazo_v220 >= 0:
-		var delta_codo_v220 = Quaternion(Vector3.RIGHT, angulo_codo_v220 * (1.0 - recuperacion_v220))
-		skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_antebrazo_v220, pose_base_antebrazo_v220 * delta_codo_v220)
+		var giro_codo_v221 = Quaternion(Vector3.RIGHT, codo_x_v221 * (1.0 - regresar_v221))
+		skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_antebrazo_v220, pose_base_antebrazo_v220 * giro_codo_v221)
 	if hueso_mano_v220 >= 0:
-		var delta_muneca_v220 = Quaternion(Vector3.RIGHT, angulo_muneca_v220 * (1.0 - recuperacion_v220))
-		skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_mano_v220, pose_base_mano_v220 * delta_muneca_v220)
+		var giro_muneca_v221 = Quaternion(Vector3.RIGHT, muneca_x_v221 * (1.0 - regresar_v221))
+		skeleton_brazo_jugador_v220.set_bone_pose_rotation(hueso_mano_v220, pose_base_mano_v220 * giro_muneca_v221)
+
+	if hueso_brazo_superior_v220 >= 0:
+		skeleton_brazo_jugador_v220.force_update_bone_child_transform(hueso_brazo_superior_v220)
+	elif hueso_antebrazo_v220 >= 0:
+		skeleton_brazo_jugador_v220.force_update_bone_child_transform(hueso_antebrazo_v220)
 	brazo_esqueleto_animado_v220 = true
 
 
@@ -10803,11 +10838,8 @@ func recolectar():
 	var ahora = Time.get_ticks_msec()
 	if tiempo_golpe >= 0.0 or ahora - ultimo_golpe < 350:
 		return
-	ultimo_golpe = ahora
-	tiempo_golpe = 0.0
-	balanceo_golpe = 0.0
-	impacto_visual_pendiente = false
-	gesto_recoleccion_activo_v217 = false
+
+	# Primero validamos el objetivo y la herramienta. Todavía no empieza el golpe.
 	var obj = objetivo()
 	if obj == null:
 		return
@@ -10820,6 +10852,7 @@ func recolectar():
 		return
 	if not obj.has_meta("vida"):
 		return
+
 	if equipado == "Arco":
 		if int(inventario.get("Flechas", 0)) <= 0:
 			mostrar_aviso("No tenés flechas. Fabricá más en el menú H.")
@@ -10828,19 +10861,11 @@ func recolectar():
 		actualizar_hud()
 
 	var tipo = str(obj.get_meta("tipo", ""))
-	if tipo == "arbol":
-		reproducir_sonido("sonido_madera", -8.0)
-	elif tipo in ["roca", "mina"]:
-		reproducir_sonido("sonido_piedra", -9.0)
-	elif tipo == "arbusto":
-		reproducir_sonido("sonido_arbusto", -13.0)
-	else:
-		reproducir_sonido("sonido_golpe", -12.0)
 	var dano = int(danos.get(equipado, 2)) + fuerza
 	if obj.has_meta("jefe"):
 		dano = maxi(1, dano)
 
-	# Las herramientas adecuadas hacen más daño al recurso correspondiente.
+	# Validación de herramientas: un intento inválido no consume animación.
 	if tipo == "arbol" and equipado.begins_with("Hacha"):
 		dano += 8
 	elif tipo == "tierra":
@@ -10869,10 +10894,48 @@ func recolectar():
 	elif tipo == "arbusto":
 		dano += 1
 
-	# Guardamos el punto del efecto visual del recurso.
-	posicion_impacto_pendiente = obj.global_position + Vector3(0, 0.65, 0)
+	if not obj is Node3D:
+		return
+
+	# V221: guarda el objetivo y el daño; ambos se aplican exactamente en el
+	# fotograma de contacto de la animación, no al empezar el clic.
+	_golpe_capturar_pose_base_v221()
+	golpe_objetivo_pendiente_v221 = obj as Node3D
+	golpe_tipo_pendiente_v221 = tipo
+	golpe_dano_pendiente_v221 = dano
+	golpe_resuelto_v221 = false
+	ultimo_golpe = ahora
+	tiempo_golpe = 0.0
+	balanceo_golpe = 0.0
+	posicion_impacto_pendiente = (obj as Node3D).global_position + Vector3(0.0, 0.65, 0.0)
 	tipo_impacto_pendiente = tipo
 	impacto_visual_pendiente = true
+	print("ECLIPSE V221: golpe iniciado | objetivo=", obj.name, " | daño pendiente=", dano)
+
+
+func _resolver_golpe_pendiente_v221() -> void:
+	if golpe_resuelto_v221:
+		return
+	golpe_resuelto_v221 = true
+	var obj = golpe_objetivo_pendiente_v221
+	var tipo = golpe_tipo_pendiente_v221
+	var dano = golpe_dano_pendiente_v221
+	golpe_objetivo_pendiente_v221 = null
+	if obj == null or not is_instance_valid(obj):
+		impacto_visual_pendiente = false
+		print("ECLIPSE V221: el objetivo ya no existe al llegar el impacto.")
+		return
+
+	# Sonido, daño, reacción y efecto se resuelven juntos en el fotograma de contacto.
+	if tipo == "arbol":
+		reproducir_sonido("sonido_madera", -8.0)
+	elif tipo in ["roca", "mina"]:
+		reproducir_sonido("sonido_piedra", -9.0)
+	elif tipo == "arbusto":
+		reproducir_sonido("sonido_arbusto", -13.0)
+	else:
+		reproducir_sonido("sonido_golpe", -12.0)
+
 	var hp = maxi(0, int(obj.get_meta("vida")) - dano)
 	obj.set_meta("vida", hp)
 	# Los animales tranquilos solo huyen cuando reciben un golpe, no cuando el jugador se acerca.
@@ -14550,7 +14613,6 @@ func _physics_process(delta):
 		var moviendo = entrada.length() > 0.05 and (jugador.is_on_floor() or nadando or barco_montado)
 		var corriendo = Input.is_key_pressed(KEY_SHIFT) and energia > 0.0 and moviendo
 		_actualizar_animacion_personaje_principal_v199(moviendo, corriendo)
-		_actualizar_gesto_brazo_esqueleto_v220()
 		if moviendo and not nadando and not barco_montado:
 			reloj_sonido_pasos -= delta
 			if reloj_sonido_pasos <= 0.0:
@@ -14590,18 +14652,29 @@ func _physics_process(delta):
 			rotacion_muneca = Vector3(0.08, 0.0, 0.04) * carga + Vector3(-0.12, 0.0, -0.08) * extension
 			avance_golpe = extension
 			balanceo_golpe = max(0.0, sin(p * PI))
-			if p >= 0.43 and impacto_visual_pendiente:
+			if p >= PROGRESO_IMPACTO_GOLPE_V221 and not golpe_resuelto_v221:
+				if golpe_objetivo_pendiente_v221 != null and is_instance_valid(golpe_objetivo_pendiente_v221):
+					posicion_impacto_pendiente = golpe_objetivo_pendiente_v221.global_position + Vector3(0.0, 0.65, 0.0)
+				_resolver_golpe_pendiente_v221()
+			if p >= PROGRESO_IMPACTO_GOLPE_V221 and impacto_visual_pendiente:
 				crear_efecto_impacto(posicion_impacto_pendiente, tipo_impacto_pendiente)
 				impulso_camara = 1.0
 				impacto_visual_pendiente = false
 			if tiempo_golpe >= duracion_golpe:
+				# Seguridad: nunca deja daño pendiente sin resolver al terminar el movimiento.
+				if not golpe_resuelto_v221:
+					_resolver_golpe_pendiente_v221()
 				tiempo_golpe = -1.0
 				balanceo_golpe = 0.0
-				gesto_recoleccion_activo_v217 = false
+				golpe_objetivo_pendiente_v221 = null
 				if animador_jugador_v199 != null and is_instance_valid(animador_jugador_v199):
 					animador_jugador_v199.speed_scale = 1.0
 		else:
 			balanceo_golpe = 0.0
+
+		# La pose del esqueleto se escribe después de avanzar el temporizador,
+		# usando el mismo progreso que disparó el daño y el efecto.
+		_actualizar_gesto_brazo_esqueleto_v220()
 
 		if brazo_izq_ref != null and brazo_der_ref != null:
 			brazo_izq_ref.position = Vector3(-0.28, -0.27 + movimiento_y, -0.58)
