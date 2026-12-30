@@ -1,6 +1,6 @@
 extends Node3D
 
-# V221: sincroniza animación del esqueleto, daño, sonido y efecto en el mismo fotograma de impacto.
+# V222: refuerza diagnóstico del rig y confirma en salida la pose y el instante de impacto; conserva sincronización V221.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -969,7 +969,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 221,
+		"version_guardado": 222,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -10140,6 +10140,8 @@ func _golpe_capturar_pose_base_v221() -> void:
 	if hueso_mano_v220 >= 0:
 		pose_base_mano_v220 = skeleton_brazo_jugador_v220.get_bone_pose_rotation(hueso_mano_v220)
 	brazo_esqueleto_animado_v220 = false
+	print("ECLIPSE V222: pose del brazo capturada antes del golpe | indices=",
+		hueso_brazo_superior_v220, "/", hueso_antebrazo_v220, "/", hueso_mano_v220)
 
 
 func _actualizar_gesto_brazo_esqueleto_v220() -> void:
@@ -10182,6 +10184,8 @@ func _actualizar_gesto_brazo_esqueleto_v220() -> void:
 		skeleton_brazo_jugador_v220.force_update_bone_child_transform(hueso_brazo_superior_v220)
 	elif hueso_antebrazo_v220 >= 0:
 		skeleton_brazo_jugador_v220.force_update_bone_child_transform(hueso_antebrazo_v220)
+	if not brazo_esqueleto_animado_v220:
+		print("ECLIPSE V222: movimiento del brazo aplicado al Skeleton3D | progreso=", snappedf(p_v221, 0.01))
 	brazo_esqueleto_animado_v220 = true
 
 
@@ -10894,7 +10898,7 @@ func recolectar():
 	elif tipo == "arbusto":
 		dano += 1
 
-	if not obj is Node3D:
+	if not (obj is Node3D):
 		return
 
 	# V221: guarda el objetivo y el daño; ambos se aplican exactamente en el
@@ -10936,6 +10940,7 @@ func _resolver_golpe_pendiente_v221() -> void:
 	else:
 		reproducir_sonido("sonido_golpe", -12.0)
 
+	print("ECLIPSE V222: IMPACTO aplicado | objetivo=", obj.name, " | daño=", dano)
 	var hp = maxi(0, int(obj.get_meta("vida")) - dano)
 	obj.set_meta("vida", hp)
 	# Los animales tranquilos solo huyen cuando reciben un golpe, no cuando el jugador se acerca.
