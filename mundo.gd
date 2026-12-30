@@ -1,6 +1,6 @@
 extends Node3D
 
-# V214: al golpear reproduce una animación del esqueleto Villager (Punch/Jab/Attack/Chop) y vuelve a locomoción.
+# V215: reduce ligeramente el tamaño del Villager para que su cuerpo no ocupe tanto espacio al mirar hacia abajo.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -954,7 +954,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 214,
+		"version_guardado": 215,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -9957,8 +9957,8 @@ func _instalar_modelo_personaje_principal_v199() -> void:
 			(hijo as Node3D).visible = false
 
 	modelo_jugador_v199 = _poner_glb_visual_v144(
-		cuerpo_ref, ruta, "Personaje_Principal_Villager_V211",
-		Vector3.ZERO, Vector3(0.92, 1.82, 0.92), PI
+		cuerpo_ref, ruta, "Personaje_Principal_Villager_V215",
+		Vector3.ZERO, Vector3(0.88, 1.70, 0.88), PI
 	)
 
 	if modelo_jugador_v199 == null:
