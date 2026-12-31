@@ -1,6 +1,6 @@
 extends Node3D
 
-# V233: minas corregidas: vetas visibles con base propia, vida mineral revisada, sin bloque secreto en nivel 3 y juntas de roca reforzadas.
+# V234: reparar bloque condicional vacío de nivel 3; conserva correcciones de minas V233.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6778,12 +6778,9 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 			if lado < 0.0:
 				crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Esencia arcana", Color("#6eb9c9"))
 
-	# Dos cámaras secretas, una intermedia y otra en el abismo profundo.
+	# V234: solo el nivel 2 tiene pared secreta. El nivel 3 queda despejado.
 	if nivel == 2:
 		crear_pared_secreta_mina(centro + Vector3(-60.0, 1.6, 0.0), -1, 2)
-	elif nivel == 3:
-		# V233: no colocar el bloque de pared secreta en el tercer nivel;
-		# quedaba delante de la antorcha y tapaba la esquina de la cámara.
 
 
 func crear_pared_secreta_mina(pos: Vector3, lado: int, profundidad: int):
