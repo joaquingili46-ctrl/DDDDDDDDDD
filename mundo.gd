@@ -1,6 +1,6 @@
 extends Node3D
 
-# V237: cerrar la pared interior de las galerías con una abertura del ancho del túnel y sincronizar la barra con HP real.
+# V238: minerales por profundidad, barra porcentual y vetas de mina restauradas a vida completa al cargar.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -1130,7 +1130,10 @@ func _recorrer_captura_recursos_v139(nodo: Node, salida: Array):
 	for hijo in nodo.get_children():
 		if hijo is Node3D and hijo.has_meta("vida") and hijo.has_meta("recurso"):
 			var recurso = hijo as Node3D
-			salida.append({"clave": _clave_recurso_v139(recurso), "vida": float(recurso.get_meta("vida"))})
+			var es_mineral_mina_v238 = str(recurso.get_meta("tipo", "")) == "mina" or bool(recurso.get_meta("mineral_hud_v235", false))
+			# V238: el daño de las vetas no se guarda; al cargar una partida se regeneran completas.
+			if not es_mineral_mina_v238:
+				salida.append({"clave": _clave_recurso_v139(recurso), "vida": float(recurso.get_meta("vida"))})
 		_recorrer_captura_recursos_v139(hijo, salida)
 
 
@@ -1146,11 +1149,16 @@ func _recorrer_restauracion_recursos_v139(nodo: Node, estados: Dictionary):
 	for hijo in nodo.get_children():
 		if hijo is Node3D and hijo.has_meta("vida") and hijo.has_meta("recurso"):
 			var recurso = hijo as Node3D
-			var clave = _clave_recurso_v139(recurso)
-			if estados.has(clave):
-				recurso.set_meta("vida", float(estados[clave]))
+			var es_mineral_mina_v238 = str(recurso.get_meta("tipo", "")) == "mina" or bool(recurso.get_meta("mineral_hud_v235", false))
+			if es_mineral_mina_v238:
+				# V238: una veta nunca carga HP viejo; siempre comienza al 100% de su resistencia.
+				recurso.set_meta("vida", float(recurso.get_meta("vida_max", recurso.get_meta("vida", 1.0))))
 			else:
-				recurso.queue_free()
+				var clave = _clave_recurso_v139(recurso)
+				if estados.has(clave):
+					recurso.set_meta("vida", float(estados[clave]))
+				else:
+					recurso.queue_free()
 		else:
 			_recorrer_restauracion_recursos_v139(hijo, estados)
 
@@ -6407,29 +6415,23 @@ func crear_interior_mina():
 	texto_salida.position = Vector3(0, 3.0, 1.2)
 	salida.add_child(texto_salida)
 
-	# Menas de hierro/cristal: requieren un pico para extraer el mineral.
-	crear_mina(centro + Vector3(-12, 1.0, -8), "Hierro", Color("#9aa4ad"))
-	crear_mina(centro + Vector3(12, 1.0, -10), "Hierro", Color("#9aa4ad"))
-	crear_mina(centro + Vector3(9, 1.0, 6), "Cristal dracónico", Color("#a77be8"))
-	crear_mina(centro + Vector3(-14, 1.0, 7), "Hierro", Color("#9aa4ad"))
-
-	# El oro es escaso: aparece en pocas vetas profundas y requiere un pico.
-	crear_mina(centro + Vector3(-4, 1.0, 2), "Oro", Color("#e8bd4b"))
-	crear_mina(centro + Vector3(15, 1.0, -2), "Oro", Color("#e8bd4b"))
+	# V238: primera capa: solo los cuatro minerales básicos.
+	crear_mina(centro + Vector3(-12, 1.0, -8), "Carbón", Color("#454a50"))
+	crear_mina(centro + Vector3(12, 1.0, -10), "Carbón", Color("#454a50"))
+	crear_mina(centro + Vector3(9, 1.0, 6), "Cobre", Color("#c77c48"))
+	crear_mina(centro + Vector3(-14, 1.0, 7), "Cobre", Color("#c77c48"))
+	crear_mina(centro + Vector3(-4, 1.0, 2), "Hierro", Color("#9aa4ad"))
+	crear_mina(centro + Vector3(15, 1.0, -2), "Hierro", Color("#9aa4ad"))
 	crear_mina(centro + Vector3(-16, 1.0, -15), "Oro", Color("#e8bd4b"))
 	crear_mina(centro + Vector3(-2, 1.0, 17), "Oro", Color("#e8bd4b"))
-	crear_mina(centro + Vector3(17, 1.0, 10), "Oro", Color("#e8bd4b"))
-	crear_mina(centro + Vector3(-18, 1.0, 14), "Oro", Color("#e8bd4b"))
-	crear_mina(centro + Vector3(0, 1.0, -18), "Oro", Color("#e8bd4b"))
-	crear_mina(centro + Vector3(18, 1.0, -16), "Oro", Color("#e8bd4b"))
 
-	# Montículos enterrados: se abren con la pala y esconden recursos.
+	# Montículos enterrados del nivel 1: tampoco esconden minerales de niveles profundos.
 	crear_excavacion(centro + Vector3(-5, 0.6, -13), "Hierro", 3)
-	crear_excavacion(centro + Vector3(5, 0.6, 11), "Cristal dracónico", 2)
+	crear_excavacion(centro + Vector3(5, 0.6, 11), "Cobre", 2)
 	crear_excavacion(centro + Vector3(14, 0.6, 2), "Hierro", 2)
 	crear_excavacion(centro + Vector3(16, 0.6, -14), "Oro", 1)
 	crear_excavacion(centro + Vector3(-17, 0.6, 16), "Oro", 1)
-	crear_escalera_mina(centro + Vector3(15, 0, -14), 2, "BAJAR AL NIVEL 2")
+	crear_escalera_mina(centro + Vector3(15, 0, -14), 2, "BAJAR AL NIVEL 2")	crear_escalera_mina(centro + Vector3(15, 0, -14), 2, "BAJAR AL NIVEL 2")
 
 	# Segundo y tercer nivel: cámaras separadas con mejores minerales y más riesgo.
 	crear_nivel_mina_extra(2, Vector3(760, -45, 700))
@@ -6483,23 +6485,23 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 	sala.add_child(titulo)
 
 	if nivel == 2:
-		crear_mina(centro + Vector3(-11, 1.0, -7), "Hierro", Color("#9aa4ad"))
-		crear_mina(centro + Vector3(10, 1.0, -8), "Hierro", Color("#9aa4ad"))
-		crear_mina(centro + Vector3(8, 1.0, 8), "Oro", Color("#e8bd4b"))
-		crear_mina(centro + Vector3(-12, 1.0, 9), "Oro", Color("#e8bd4b"))
-		crear_mina(centro + Vector3(0, 1.0, 0), "Obsidiana", Color("#51436f"))
-		crear_excavacion(centro + Vector3(13, 0.6, -1), "Oro", 2)
-		crear_excavacion(centro + Vector3(-4, 0.6, 13), "Hierro", 3)
+		# V238: nivel 2: solo cristal dracónico y cristal lunar.
+		crear_mina(centro + Vector3(-11, 1.0, -7), "Cristal dracónico", Color("#c78ff5"))
+		crear_mina(centro + Vector3(10, 1.0, -8), "Cristal lunar", Color("#83c0ef"))
+		crear_mina(centro + Vector3(8, 1.0, 8), "Cristal dracónico", Color("#c78ff5"))
+		crear_mina(centro + Vector3(-12, 1.0, 9), "Cristal lunar", Color("#83c0ef"))
+		crear_excavacion(centro + Vector3(13, 0.6, -1), "Cristal lunar", 2)
+		crear_excavacion(centro + Vector3(-4, 0.6, 13), "Cristal dracónico", 2)
 		crear_escalera_mina(centro + Vector3(14, 0, 13), 1, "SUBIR AL NIVEL 1")
 		crear_escalera_mina(centro + Vector3(-14, 0, -13), 3, "BAJAR AL NIVEL 3")
 	else:
-		crear_mina(centro + Vector3(-12, 1.0, -8), "Oro", Color("#e8bd4b"))
-		crear_mina(centro + Vector3(12, 1.0, -9), "Cristal lunar", Color("#9e83dc"))
+		# V238: nivel 3: solo esencia arcana y obsidiana.
+		crear_mina(centro + Vector3(-12, 1.0, -8), "Esencia arcana", Color("#6eb9c9"))
+		crear_mina(centro + Vector3(12, 1.0, -9), "Obsidiana", Color("#51436f"))
 		crear_mina(centro + Vector3(10, 1.0, 9), "Obsidiana", Color("#51436f"))
 		crear_mina(centro + Vector3(-12, 1.0, 10), "Esencia arcana", Color("#6eb9c9"))
-		crear_mina(centro + Vector3(0, 1.0, 0), "Oro", Color("#e8bd4b"))
-		crear_excavacion(centro + Vector3(14, 0.6, -13), "Cristal lunar", 1)
-		crear_excavacion(centro + Vector3(-14, 0.6, 13), "Oro", 2)
+		crear_excavacion(centro + Vector3(14, 0.6, -13), "Obsidiana", 1)
+		crear_excavacion(centro + Vector3(-14, 0.6, 13), "Esencia arcana", 2)
 		crear_escalera_mina(centro + Vector3(14, 0, 13), 2, "SUBIR AL NIVEL 2")
 		# V197: el tercer nivel queda sin guardián/enemigo de mina, tal como pidió el usuario.
 
@@ -6778,19 +6780,21 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 		_colocar_antorcha_mina_v197(estructura, Vector3(x_sala + 8.0, 2.25, -10.48), PI)
 		_colocar_antorcha_mina_v197(estructura, Vector3(x_sala - 8.0, 2.25, 10.48), 0.0)
 
-		# Los minerales se vuelven más raros en las cámaras profundas.
+		# V238: las cámaras laterales respetan exactamente el grupo mineral de cada piso.
 		if nivel == 1:
-			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Hierro", Color("#9aa4ad"))
 			if lado < 0.0:
-				crear_excavacion(centro + Vector3(lado * 57.0, 0.55, 6.2), "Hierro", 2)
+				crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Carbón", Color("#454a50"))
+				crear_excavacion(centro + Vector3(lado * 57.0, 0.55, 6.2), "Cobre", 2)
+			else:
+				crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Cobre", Color("#c77c48"))
+				crear_excavacion(centro + Vector3(lado * 57.0, 0.55, 6.2), "Carbón", 2)
 		elif nivel == 2:
-			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Oro", Color("#e8bd4b"))
-			if lado > 0.0:
-				crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Obsidiana", Color("#51436f"))
+			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Cristal dracónico", Color("#c78ff5"))
+			crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Cristal lunar", Color("#83c0ef"))
 		else:
-			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Cristal lunar", Color("#9e83dc"))
-			if lado < 0.0:
-				crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Esencia arcana", Color("#6eb9c9"))
+			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Esencia arcana", Color("#6eb9c9"))
+			crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Obsidiana", Color("#51436f") )
+
 
 	# V234: solo el nivel 2 tiene pared secreta. El nivel 3 queda despejado.
 	if nivel == 2:
@@ -6829,22 +6833,21 @@ func abrir_secreto_mina(pared: Node3D):
 	var profundidad = int(pared.get_meta("profundidad_secreta", 3))
 	pared.queue_free()
 	if profundidad == 2:
+		# V238: la cámara secreta del nivel 2 entrega solo minerales medianos.
 		crear_cofre_mina(punto + Vector3(lado * 2.8, -1.15, 0), {
-			"Oro": 3,
-			"Hierro": 5,
-			"Obsidiana": 1
+			"Cristal dracónico": 3,
+			"Cristal lunar": 2
 		})
-		crear_mina(punto + Vector3(lado * 2.7, -0.60, -6.0), "Oro", Color("#e8bd4b"))
+		crear_mina(punto + Vector3(lado * 2.7, -0.60, -6.0), "Cristal lunar", Color("#83c0ef"))
 		ganar_xp(22)
 		mostrar_aviso("¡Encontraste una cámara oculta de la Galería de Hierro!")
 	else:
+		# V238: la cámara secreta del nivel 3 entrega solo esencia arcana y obsidiana.
 		crear_cofre_mina(punto + Vector3(lado * 2.8, -1.15, 0), {
-			"Oro": 5,
-			"Cristal lunar": 1,
-			"Esencia arcana": 1,
-			"Obsidiana": 2
+			"Esencia arcana": 3,
+			"Obsidiana": 3
 		})
-		crear_mina(punto + Vector3(lado * 2.7, -0.60, -6.0), "Cristal lunar", Color("#9e83dc"))
+		crear_mina(punto + Vector3(lado * 2.7, -0.60, -6.0), "Obsidiana", Color("#51436f"))
 		crear_mina(punto + Vector3(lado * 2.7, -0.60, 6.0), "Esencia arcana", Color("#6eb9c9"))
 		ganar_xp(35)
 		mostrar_aviso("¡Descubriste la cámara secreta del Abismo Cristalino!")
@@ -10141,12 +10144,12 @@ func actualizar_objetivo_hud():
 			barra_objetivo.text = nombre_mineral_v235 + "  |  VIDA " + str(int(hp)) + " / " + str(int(hp_max))
 		else:
 			barra_objetivo.text = tipo + "  " + str(int(hp)) + " / " + str(int(hp_max))
-		# V237: el máximo de la barra coincide con el HP máximo real de ESTA veta.
-		# Evita que quede una escala anterior (por ejemplo 60/100) y parezca medio vacía.
+		# V238: escala fija de 0 a 100 para todos los recursos; el ancho expresa el porcentaje real.
+		var porcentaje_vida_v238 = clampf((hp / hp_max) * 100.0, 0.0, 100.0)
 		barra_recurso.min_value = 0.0
-		barra_recurso.max_value = hp_max
-		barra_recurso.step = 1.0
-		barra_recurso.value = clampf(hp, 0.0, hp_max)
+		barra_recurso.max_value = 100.0
+		barra_recurso.step = 0.1
+		barra_recurso.value = porcentaje_vida_v238
 		barra_objetivo.show()
 		barra_recurso.show()
 	else:
