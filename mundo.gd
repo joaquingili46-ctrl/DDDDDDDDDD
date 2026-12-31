@@ -1,6 +1,6 @@
 extends Node3D
 
-# V276: Mago de Sombras recupera movimiento y animaciones; solo la túnica usa el morado oscuro.
+# V277: Mago de Sombras detiene la carrera al frenar, túnica morada oscura selectiva y colisiones de piso reforzadas.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -4997,53 +4997,65 @@ func _aplicar_tinte_modelo_v223(raiz: Node3D, tinte: Color) -> int:
 	return superficies_tenidas_v223
 
 
-func _aplicar_morado_sombra_v275(raiz: Node3D) -> int:
-	# Solo colorea materiales/superficies de ropa. La cara, piel, pelo, capucha y bastón
-	# conservan sus materiales originales. Prioriza nombres de prendas y, como respaldo,
-	# superficies grandes con el azul frío típico de la túnica del mago de hielo.
+func _aplicar_morado_sombra_v277(raiz: Node3D) -> int:
+	# Solo cambia superficies que se identifiquen como ropa/túnica. No se recolorea
+	# el cuerpo completo por tener un material azul, para conservar cara, piel y accesorios.
 	if raiz == null or not is_instance_valid(raiz):
 		return 0
-	var cantidad_tunicas_v275 = 0
-	var mallas_v275: Array[MeshInstance3D] = []
+	var cantidad_tunicas_v277 = 0
+	var mallas_v277: Array[MeshInstance3D] = []
 	if raiz is MeshInstance3D:
-		mallas_v275.append(raiz as MeshInstance3D)
-	for nodo_v275 in raiz.find_children("*", "MeshInstance3D", true, false):
-		var malla_v275 = nodo_v275 as MeshInstance3D
-		if malla_v275 != null and not mallas_v275.has(malla_v275):
-			mallas_v275.append(malla_v275)
-	for malla_v275 in mallas_v275:
-		if malla_v275 == null or malla_v275.mesh == null:
+		mallas_v277.append(raiz as MeshInstance3D)
+	for nodo_v277 in raiz.find_children("*", "MeshInstance3D", true, false):
+		var malla_v277 = nodo_v277 as MeshInstance3D
+		if malla_v277 != null and not mallas_v277.has(malla_v277):
+			mallas_v277.append(malla_v277)
+	for malla_v277 in mallas_v277:
+		if malla_v277 == null or malla_v277.mesh == null:
 			continue
-		var nombre_malla_v275 = malla_v275.name.to_lower()
-		var limites_malla_v275 = malla_v275.get_aabb()
-		for superficie_v275 in range(malla_v275.mesh.get_surface_count()):
-			var original_v275 = malla_v275.get_active_material(superficie_v275)
-			if not (original_v275 is StandardMaterial3D):
+		var nombre_malla_v277 = malla_v277.name.to_lower()
+		var limites_malla_v277 = malla_v277.get_aabb()
+		for superficie_v277 in range(malla_v277.mesh.get_surface_count()):
+			var original_v277 = malla_v277.get_active_material(superficie_v277)
+			if not (original_v277 is StandardMaterial3D):
 				continue
-			var material_original_v275 = original_v275 as StandardMaterial3D
-			var nombre_material_v275 = (material_original_v275.resource_name + " " + material_original_v275.resource_path).to_lower()
-			var descriptor_v275 = nombre_malla_v275 + " " + nombre_material_v275
-			var es_prenda_por_nombre_v275 = false
-			for palabra_prenda_v275 in ["robe", "tunic", "tunica", "cloak", "mantle", "coat", "cloth", "fabric", "garment", "outfit", "dress", "jacket", "vest", "ropa", "manto"]:
-				if palabra_prenda_v275 in descriptor_v275:
-					es_prenda_por_nombre_v275 = true
+			var material_original_v277 = original_v277 as StandardMaterial3D
+			var nombre_material_v277 = (material_original_v277.resource_name + " " + material_original_v277.resource_path).to_lower()
+			var nombre_superficie_v277 = malla_v277.mesh.surface_get_name(superficie_v277).to_lower()
+			var descriptor_v277 = nombre_malla_v277 + " " + nombre_material_v277 + " " + nombre_superficie_v277
+			var es_parte_prohibida_v277 = false
+			for palabra_cuerpo_v277 in ["body", "skin", "face", "head", "hair", "hand", "arm", "leg", "boot", "shoe", "staff", "hood", "hat", "helmet", "eye", "beard", "buckle", "metal", "wood"]:
+				if palabra_cuerpo_v277 in descriptor_v277:
+					es_parte_prohibida_v277 = true
 					break
-			var color_original_v275 = material_original_v275.albedo_color
-			var es_tela_azul_v275 = (
-				limites_malla_v275.size.y >= 0.85
-				and color_original_v275.b > color_original_v275.r * 1.12
-				and color_original_v275.g > color_original_v275.r * 1.02
-				and color_original_v275.b > 0.18
-			)
-			if not es_prenda_por_nombre_v275 and not es_tela_azul_v275:
+			if es_parte_prohibida_v277:
 				continue
-			var material_tunica_v275 = material_original_v275.duplicate() as StandardMaterial3D
-			# Morado oscuro solo sobre la tela; se conservan textura y propiedades del material.
-			material_tunica_v275.albedo_color = Color("#4b205e")
-			material_tunica_v275.roughness = maxf(material_tunica_v275.roughness, 0.82)
-			malla_v275.set_surface_override_material(superficie_v275, material_tunica_v275)
-			cantidad_tunicas_v275 += 1
-	return cantidad_tunicas_v275
+			var es_tunica_por_nombre_v277 = false
+			for palabra_tunica_v277 in ["robe", "tunic", "tunica", "cloak", "mantle", "coat", "garment", "outfit", "dress", "jacket", "vest", "manto", "ropa"]:
+				if palabra_tunica_v277 in descriptor_v277:
+					es_tunica_por_nombre_v277 = true
+					break
+			# Respaldo limitado a una pieza azul del tamaño de una prenda, no al cuerpo entero.
+			var color_original_v277 = material_original_v277.albedo_color
+			var es_tela_azul_de_tunica_v277 = (
+				limites_malla_v277.size.y >= 0.95
+				and limites_malla_v277.size.y <= 2.25
+				and limites_malla_v277.size.x >= 0.45
+				and limites_malla_v277.size.x <= 1.85
+				and limites_malla_v277.size.z >= 0.30
+				and limites_malla_v277.size.z <= 1.45
+				and color_original_v277.b > color_original_v277.r * 1.18
+				and color_original_v277.g > color_original_v277.r * 1.05
+				and color_original_v277.b > 0.20
+			)
+			if not es_tunica_por_nombre_v277 and not es_tela_azul_de_tunica_v277:
+				continue
+			var material_tunica_v277 = material_original_v277.duplicate() as StandardMaterial3D
+			material_tunica_v277.albedo_color = Color("#2b0b3b")
+			material_tunica_v277.roughness = maxf(material_tunica_v277.roughness, 0.86)
+			malla_v277.set_surface_override_material(superficie_v277, material_tunica_v277)
+			cantidad_tunicas_v277 += 1
+	return cantidad_tunicas_v277
 
 func _resolver_modelo_mago_hielo_v259() -> String:
 	var rutas_directas_v259: Array[String] = [
@@ -5138,7 +5150,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				mago.set_meta("modelo_visual_mago_elemental_v170", modelo_glb_mago)
 				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
 				if es_mago_sombra_v223:
-					var superficies_mago_sombra_v253 = _aplicar_morado_sombra_v275(modelo_glb_mago)
+					var superficies_mago_sombra_v253 = _aplicar_morado_sombra_v277(modelo_glb_mago)
 					print("ECLIPSE V253: Mago de Sombras reutiliza mago-hielo.glb teñido de morado | superficies=", superficies_mago_sombra_v253)
 				var animacion_reposo_v163 = _cambiar_animacion_mago_hielo_v163(mago, false)
 				if es_mago_sombra_v223:
@@ -5269,27 +5281,38 @@ func _crear_mago_por_indice_v202(indice: int) -> void:
 
 
 func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
+	if mago == null or not is_instance_valid(mago):
+		return false
 	var modelo = mago.get_meta("modelo_visual_mago_elemental_v170", mago.get_meta("modelo_visual_mago_hielo_v163", null)) as Node3D
 	if modelo == null or not is_instance_valid(modelo):
 		return false
-	var patrones = ["walk", "walking", "run", "running", "locomotion", "move"] if en_movimiento else ["idle", "stand", "breath", "rest"]
+	var patrones = ["run", "running", "walk", "walking", "locomotion", "move"] if en_movimiento else ["idle", "stand", "breath", "rest", "reposo"]
 	var reproductores: Array[AnimationPlayer] = []
 	recopilar_animadores_fauna_v123(modelo, reproductores)
+	var encontro_clip = false
 	for reproductor in reproductores:
-		for clip in reproductor.get_animation_list():
-			var nombre_clip = str(clip).to_lower()
-			for patron in patrones:
-				if patron in nombre_clip:
-					var animacion = reproductor.get_animation(clip)
-					if animacion != null:
-						animacion.loop_mode = Animation.LOOP_LINEAR
-						if reproductor.current_animation != str(clip):
-							reproductor.play(str(clip), 0.14)
-						mago.set_meta("clip_animacion_mago_hielo_v163", str(clip))
-						return true
-	return false
-
-
+		var clip_elegido = ""
+		for patron in patrones:
+			for clip in reproductor.get_animation_list():
+				var nombre_clip = str(clip).to_lower()
+				if patron in nombre_clip and not ("hit" in nombre_clip or "death" in nombre_clip):
+					clip_elegido = str(clip)
+					break
+			if not clip_elegido.is_empty():
+				break
+		if not clip_elegido.is_empty():
+			var animacion = reproductor.get_animation(clip_elegido)
+			if animacion != null:
+				animacion.loop_mode = Animation.LOOP_LINEAR
+				if reproductor.current_animation != clip_elegido or not reproductor.is_playing():
+					reproductor.play(clip_elegido, 0.14)
+				encontro_clip = true
+		else:
+			# No deja un Run/Walk anterior reproduciéndose cuando el personaje se detiene.
+			reproductor.stop()
+	if encontro_clip:
+		mago.set_meta("clip_animacion_mago_hielo_v163", "movimiento" if en_movimiento else "reposo")
+	return encontro_clip
 
 func _activar_animaciones_mago_sombra_v275(mago: Node3D) -> void:
 	# Espera a que el GLB y sus AnimationPlayer estén completamente dentro del árbol.
@@ -5304,25 +5327,20 @@ func _activar_animaciones_mago_sombra_v275(mago: Node3D) -> void:
 	var clips_iniciados_v275 = 0
 	for reproductor_v275 in reproductores_v275:
 		var clip_idle_v275 = ""
-		var primer_clip_util_v275 = ""
 		for clip_v275 in reproductor_v275.get_animation_list():
 			var nombre_clip_v275 = str(clip_v275).to_lower()
-			if nombre_clip_v275 in ["reset", "rest_pose", "t-pose", "tpose"]:
-				continue
-			if primer_clip_util_v275.is_empty():
-				primer_clip_util_v275 = str(clip_v275)
 			if ("idle" in nombre_clip_v275 or "stand" in nombre_clip_v275 or "breath" in nombre_clip_v275 or "rest" in nombre_clip_v275 or "reposo" in nombre_clip_v275) and not ("hit" in nombre_clip_v275 or "death" in nombre_clip_v275):
 				clip_idle_v275 = str(clip_v275)
 				if nombre_clip_v275 == "idle" or nombre_clip_v275.ends_with("|idle"):
 					break
-		if clip_idle_v275.is_empty():
-			clip_idle_v275 = primer_clip_util_v275
 		if not clip_idle_v275.is_empty():
 			var animacion_v275 = reproductor_v275.get_animation(clip_idle_v275)
 			if animacion_v275 != null:
 				animacion_v275.loop_mode = Animation.LOOP_LINEAR
 				reproductor_v275.play(clip_idle_v275, 0.18)
 				clips_iniciados_v275 += 1
+		else:
+			reproductor_v275.stop()
 	for nodo_tree_v275 in modelo.find_children("*", "AnimationTree", true, false):
 		var arbol_v275 = nodo_tree_v275 as AnimationTree
 		if arbol_v275 != null:
@@ -5335,67 +5353,63 @@ func _activar_animaciones_mago_sombra_v275(mago: Node3D) -> void:
 
 
 func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distancia: float) -> void:
+	if mago == null or not is_instance_valid(mago) or jugador == null:
+		return
 	var hacia_jugador = jugador.global_position - mago.global_position
 	hacia_jugador.y = 0.0
-	if hacia_jugador.length_squared() < 0.001:
-		return
 	var distancia_horizontal = hacia_jugador.length()
-	var direccion_hacia = hacia_jugador.normalized()
+	var direccion_hacia = hacia_jugador.normalized() if distancia_horizontal > 0.001 else Vector3.ZERO
 	var direccion_lateral = Vector3(-direccion_hacia.z, 0.0, direccion_hacia.x)
 	var lado = float(mago.get_meta("lado_orbita_mago_hielo_v163", 1.0))
 	var direccion_movimiento = Vector3.ZERO
 	var velocidad = 0.0
 
-	# V167: persigue directamente hasta quedar cerca del jugador.
-	# El movimiento lateral se reserva para distancias cortas, evitando que orbite
-	# a media distancia sin llegar a acercarse.
+	# A más de 6m persigue; entre 4.5 y 6m se mueve lateralmente.
+	# Al acercarse a 4.5m se detiene para atacar, no corre en el mismo lugar ni retrocede.
 	if distancia_horizontal > 6.0:
 		direccion_movimiento = direccion_hacia
 		velocidad = 4.4
-	elif distancia_horizontal < 4.0:
-		direccion_movimiento = -direccion_hacia
-		velocidad = 2.1
-	else:
-		# A distancia de combate mantiene presión con un desplazamiento lateral suave
-		# y un pequeño componente hacia el jugador para no quedarse dando vueltas.
-		direccion_movimiento = (direccion_hacia * 0.35 + direccion_lateral * lado * 0.65).normalized()
-		velocidad = 1.8
+	elif distancia_horizontal > 4.5:
+		direccion_movimiento = (direccion_hacia * 0.25 + direccion_lateral * lado * 0.75).normalized()
+		velocidad = 1.6
 
-	if direccion_movimiento.length_squared() > 0.001:
-		direccion_movimiento = direccion_movimiento.normalized()
-		# V168: movimiento físico real. StaticBody3D no es adecuado para perseguir
-		# al jugador; CharacterBody3D desplaza el mago y resuelve sus colisiones.
-		var cuerpo_mago_v168 = mago as CharacterBody3D
-		if cuerpo_mago_v168 != null:
-			cuerpo_mago_v168.velocity = direccion_movimiento * velocidad
-			cuerpo_mago_v168.velocity.y = 0.0
-			cuerpo_mago_v168.move_and_slide()
-		# El cuerpo físico queda sin giro; el pivote GLB orienta la apariencia.
+	var cuerpo_mago_v277 = mago as CharacterBody3D
+	var velocidad_real_v277 = Vector3.ZERO
+	if cuerpo_mago_v277 != null:
+		cuerpo_mago_v277.velocity = direccion_movimiento * velocidad
+		cuerpo_mago_v277.velocity.y = 0.0
+		# move_and_slide se ejecuta también al detenerse para limpiar la velocidad anterior.
+		cuerpo_mago_v277.move_and_slide()
+		velocidad_real_v277 = cuerpo_mago_v277.get_real_velocity()
+		velocidad_real_v277.y = 0.0
 		mago.rotation.y = 0.0
 
 	var modelo = mago.get_meta("modelo_visual_mago_elemental_v170", mago.get_meta("modelo_visual_mago_hielo_v163", null)) as Node3D
-	if modelo != null and is_instance_valid(modelo):
-		# El Human Mage importado mira en el eje opuesto al frente -Z de Godot.
-		# Aplicamos la corrección al pivote del GLB, no al StaticBody3D.
+	if modelo != null and is_instance_valid(modelo) and direccion_hacia.length_squared() > 0.001:
 		var yaw_visual_objetivo = atan2(-direccion_hacia.x, -direccion_hacia.z) + PI
 		modelo.global_rotation.y = lerp_angle(modelo.global_rotation.y, yaw_visual_objetivo, clampf(delta * 7.0, 0.0, 1.0))
-	var estado_movimiento = direccion_movimiento.length_squared() > 0.001
+
+	# La animación se decide por el desplazamiento físico real, no por la intención de moverse.
+	var estado_movimiento = velocidad_real_v277.length() > 0.35
 	var estado_anterior = bool(mago.get_meta("estado_movimiento_mago_hielo_v163", false))
 	if estado_movimiento != estado_anterior:
 		var tiene_clip = _cambiar_animacion_mago_hielo_v163(mago, estado_movimiento)
 		mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", tiene_clip)
 		mago.set_meta("estado_movimiento_mago_hielo_v163", estado_movimiento)
+	elif not estado_movimiento and estado_anterior:
+		_cambiar_animacion_mago_hielo_v163(mago, false)
+		mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", false)
+		mago.set_meta("estado_movimiento_mago_hielo_v163", false)
+
 	if modelo != null and is_instance_valid(modelo) and not bool(mago.get_meta("tiene_animacion_movimiento_mago_hielo_v163", false)):
 		var base: Vector3 = mago.get_meta("posicion_base_modelo_elemental_v170", mago.get_meta("posicion_base_modelo_hielo_v163", modelo.position))
 		var fase = float(Time.get_ticks_msec()) * 0.012
 		if estado_movimiento:
-			modelo.position = base + Vector3(0.0, absf(sin(fase)) * 0.085, 0.0)
-			modelo.rotation.z = sin(fase * 0.5) * 0.035
+			modelo.position = base + Vector3(0.0, absf(sin(fase)) * 0.065, 0.0)
+			modelo.rotation.z = sin(fase * 0.5) * 0.025
 		else:
-			# Respaldo sutil de respiración si el GLB no ofrece un clip Idle.
 			modelo.position = base + Vector3(0.0, sin(fase * 0.42) * 0.025, 0.0)
 			modelo.rotation.z = sin(fase * 0.32) * 0.012
-
 
 func crear_proyectil_magico(mago: Node3D):
 	reproducir_sonido("sonido_magia", -9.0)
@@ -5460,7 +5474,7 @@ func actualizar_magia(delta: float):
 		var es_sombra_v275 = elemento_magico_v170 == "sombras"
 		var distancia = mago.global_position.distance_to(jugador.global_position)
 		# Hielo, fuego y Sombras comparten persecución física; antes Sombras estaba excluido.
-		if (es_hielo_v163 or es_fuego_v170 or es_sombra_v275) and distancia < 58.0 and distancia > 3.0:
+		if (es_hielo_v163 or es_fuego_v170 or es_sombra_v275) and distancia < 58.0:
 			_actualizar_movimiento_mago_hielo_v163(mago, delta, distancia)
 		var reloj = maxf(0.0, float(mago.get_meta("reloj_lanzamiento", 0.0)) - delta)
 		var alcance = 48.0 if (es_hielo_v163 or es_fuego_v170) else 30.0
@@ -6314,7 +6328,6 @@ func _crear_colisiones_terreno_isla_sombra_v253(raiz_glb: Node3D) -> int:
 		return 0
 	var cuerpo_terreno_sombra_v253 = StaticBody3D.new()
 	cuerpo_terreno_sombra_v253.name = "Colisiones_Terreno_Crystal_Palace_V253"
-	# Capa 3 exclusiva del GLB: el jugador ya incluye esta capa en su máscara física.
 	cuerpo_terreno_sombra_v253.collision_layer = 4
 	cuerpo_terreno_sombra_v253.collision_mask = 1
 	cuerpo_terreno_sombra_v253.set_meta("terreno_glb_sombras_v270", true)
@@ -6331,14 +6344,30 @@ func _crear_colisiones_terreno_isla_sombra_v253(raiz_glb: Node3D) -> int:
 
 	var inversa_raiz_sombra_v253: Transform3D = raiz_glb.global_transform.affine_inverse()
 	var creadas_sombra_v253 = 0
+	var parches_piso_incluidos_v277 = 0
 	for malla_sombra_v253 in mallas_sombra_v253:
 		if malla_sombra_v253.mesh == null:
 			continue
 		malla_sombra_v253.force_update_transform()
 		var transformacion_sombra_v253: Transform3D = inversa_raiz_sombra_v253 * malla_sombra_v253.global_transform
 		var caja_sombra_v253: AABB = transformacion_sombra_v253 * malla_sombra_v253.get_aabb()
-		# Conserva suelo, acantilados, caminos y construcciones; omite adornos diminutos.
-		if caja_sombra_v253.size.x < 1.5 or caja_sombra_v253.size.z < 1.5 or caja_sombra_v253.size.x * caja_sombra_v253.size.z < 8.0:
+		var nombre_malla_suelo_v277 = malla_sombra_v253.name.to_lower()
+		var es_nombre_suelo_v277 = false
+		for palabra_suelo_v277 in ["floor", "ground", "terrain", "island", "platform", "bridge", "road", "path", "walkway", "tile", "shore", "coast", "base", "piso", "suelo", "camino"]:
+			if palabra_suelo_v277 in nombre_malla_suelo_v277:
+				es_nombre_suelo_v277 = true
+				break
+		var area_horizontal_v277 = caja_sombra_v253.size.x * caja_sombra_v253.size.z
+		var malla_grande_v277 = caja_sombra_v253.size.x >= 1.5 and caja_sombra_v253.size.z >= 1.5 and area_horizontal_v277 >= 8.0
+		# Incluye paneles de piso y piezas finas que antes se descartaban por medir menos de 1.5m.
+		var parche_piso_fino_v277 = (
+			caja_sombra_v253.size.x >= 0.28
+			and caja_sombra_v253.size.z >= 0.28
+			and area_horizontal_v277 >= 0.18
+			and caja_sombra_v253.size.y <= 1.45
+		)
+		var suelo_nominal_v277 = es_nombre_suelo_v277 and caja_sombra_v253.size.x >= 0.15 and caja_sombra_v253.size.z >= 0.15
+		if not malla_grande_v277 and not parche_piso_fino_v277 and not suelo_nominal_v277:
 			continue
 		var caras_sombra_v253 = malla_sombra_v253.mesh.get_faces()
 		if caras_sombra_v253.size() < 3:
@@ -6354,12 +6383,15 @@ func _crear_colisiones_terreno_isla_sombra_v253(raiz_glb: Node3D) -> int:
 		colision_sombra_v253.shape = forma_sombra_v253
 		cuerpo_terreno_sombra_v253.add_child(colision_sombra_v253)
 		creadas_sombra_v253 += 1
+		if parche_piso_fino_v277 or suelo_nominal_v277:
+			parches_piso_incluidos_v277 += 1
 
 	if creadas_sombra_v253 == 0:
 		cuerpo_terreno_sombra_v253.queue_free()
-		push_warning("V253: el GLB no ofreció caras trianguladas grandes; queda activo el soporte físico invisible interior.")
+		push_warning("V277: el GLB no ofreció caras trianguladas; queda activo el soporte físico inferior.")
+	else:
+		print("ECLIPSE V277: colisiones de terreno generadas=", creadas_sombra_v253, " | piezas finas de piso incluidas=", parches_piso_incluidos_v277)
 	return creadas_sombra_v253
-
 
 func _alinear_isla_sombra_al_mar_v253(isla_glb: Node3D, pos_isla: Vector3) -> void:
 	if not is_instance_valid(isla_glb):
