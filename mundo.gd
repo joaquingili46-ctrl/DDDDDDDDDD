@@ -1,6 +1,6 @@
 extends Node3D
 
-# V270: Crystal Palace de Sombras unido a su base y con escalera física desde el mar hasta el terreno real del GLB. El Archimago sigue pospuesto.
+# V271: escalera y rampa continua desde el mar hasta el terreno real del Crystal Palace GLB; isla incrustada en su base.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6470,7 +6470,7 @@ func _crear_escalera_costa_sombra_v270(pos_isla: Vector3) -> void:
 		radio_final_v270 = float(superficie_glb_v270["radius"])
 		print("ECLIPSE V270: superficie real del GLB encontrada | altura=", punto_final_v270.y, " | radio=", radio_final_v270)
 	punto_final_v270.y += 0.08
-	var radio_inicio_v270 = maxf(62.0, radio_final_v270 + 38.0)
+	var radio_inicio_v270 = maxf(62.0, radio_final_v270 + maxf(38.0, altura_subida_v270 * 1.25))
 	var punto_inicio_v270 = pos_isla + direccion_exterior_v270 * radio_inicio_v270 + Vector3.UP * 0.16
 	var delta_horizontal_v270 = Vector2(
 		punto_final_v270.x - punto_inicio_v270.x,
@@ -6490,6 +6490,32 @@ func _crear_escalera_costa_sombra_v270(pos_isla: Vector3) -> void:
 	raiz_v270.name = "Escalera_Costa_Isla_Sombras_V270"
 	raiz_v270.position = pos_isla
 	add_child(raiz_v270)
+	# Rampa continua invisible bajo los peldaños: permite subir aunque el controlador no pueda trepar escalones altos.
+	var cuerpo_rampa_v270 = StaticBody3D.new()
+	cuerpo_rampa_v270.name = "Rampa_Continua_Colision_Sombras_V270"
+	cuerpo_rampa_v270.collision_layer = 1
+	cuerpo_rampa_v270.collision_mask = 1
+	cuerpo_rampa_v270.set_meta("ef_no_desactivar_colision", true)
+	raiz_v270.add_child(cuerpo_rampa_v270)
+	var lateral_rampa_v270 = Vector3(-direccion_camino_v270.z, 0.0, direccion_camino_v270.x) * 4.05
+	var inicio_local_rampa_v270 = punto_inicio_v270 - pos_isla
+	var fin_local_rampa_v270 = punto_final_v270 - pos_isla
+	var grosor_rampa_v270 = Vector3.UP * -0.48
+	var forma_rampa_v270 = ConvexPolygonShape3D.new()
+	forma_rampa_v270.points = PackedVector3Array([
+		inicio_local_rampa_v270 - lateral_rampa_v270,
+		inicio_local_rampa_v270 + lateral_rampa_v270,
+		fin_local_rampa_v270 - lateral_rampa_v270,
+		fin_local_rampa_v270 + lateral_rampa_v270,
+		inicio_local_rampa_v270 - lateral_rampa_v270 + grosor_rampa_v270,
+		inicio_local_rampa_v270 + lateral_rampa_v270 + grosor_rampa_v270,
+		fin_local_rampa_v270 - lateral_rampa_v270 + grosor_rampa_v270,
+		fin_local_rampa_v270 + lateral_rampa_v270 + grosor_rampa_v270
+	])
+	var colision_rampa_v270 = CollisionShape3D.new()
+	colision_rampa_v270.name = "Colision_Rampa_Continua_Sombras_V270"
+	colision_rampa_v270.shape = forma_rampa_v270
+	cuerpo_rampa_v270.add_child(colision_rampa_v270)
 	for indice_peldano_v270 in range(cantidad_peldanos_v270):
 		var t_v270 = float(indice_peldano_v270 + 1) / float(cantidad_peldanos_v270)
 		var punto_peldano_v270 = punto_inicio_v270.lerp(punto_final_v270, t_v270)
