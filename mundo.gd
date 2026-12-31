@@ -6120,8 +6120,10 @@ func _ajustar_plataforma_inicio_isla_sombra_v243(plataforma: StaticBody3D) -> vo
 	var resultado_v243 = get_world_3d().direct_space_state.intersect_ray(consulta_v243)
 	if not resultado_v243.is_empty() and resultado_v243.has("position"):
 		var superficie_plataforma_v243: Vector3 = resultado_v243["position"]
-		plataforma.global_position.y = superficie_plataforma_v243.y
-		print("ECLIPSE V243: plataforma de llegada alineada con el terreno de la isla.")
+		# No bajes la plataforma al soporte inferior de emergencia: se queda a nivel 0 si no hay terreno arriba.
+		if superficie_plataforma_v243.y > -2.0:
+			plataforma.global_position.y = superficie_plataforma_v243.y
+			print("ECLIPSE V244: plataforma de llegada alineada con la superficie de la isla.")
 
 
 func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
@@ -6148,7 +6150,9 @@ func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
 		push_warning("V243: no se encontró suelo bajo el punto de inicio de la Isla de las Sombras.")
 		return
 	var superficie_v243: Vector3 = resultado_v243["position"]
-	nodo.global_position.y = superficie_v243.y + 2.2
+	# Si el único impacto es el soporte de emergencia inferior, conserva el spawn sobre la plataforma de llegada.
+	if superficie_v243.y > -2.0:
+		nodo.global_position.y = superficie_v243.y + 2.2
 	if nodo is CharacterBody3D:
 		(nodo as CharacterBody3D).velocity = Vector3.ZERO
 	print("ECLIPSE V243: jugador ubicado sobre la superficie de la Isla de las Sombras: ", nodo.global_position)
