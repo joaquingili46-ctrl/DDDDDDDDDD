@@ -1,6 +1,6 @@
 extends Node3D
 
-# V250: la Isla de Sombras queda en el mar y el Mago se fuerza visible correctamente.
+# V251: la Isla de Sombras queda en el mar y el Mago se fuerza visible correctamente.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6093,13 +6093,13 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		push_warning("V243: se encontró crystal-palace-island.glb, pero no se pudo instanciar. Se usará la isla provisional.")
 		return false
 
-	# V250: no se crea una segunda base debajo del GLB. La propia isla se hunde apenas
-	# en el plano del océano (y=-0.34), para que emerja del agua y no quede suspendida.
-	visual_isla_sombra_v243.position.y = -0.70
+	# V251: no se crea una segunda base debajo del GLB. La propia isla atraviesa
+	# la superficie del océano (y=-0.34) apenas 2 cm, sin quedar suspendida.
+	visual_isla_sombra_v243.position.y -= 0.36
 	var superficies_tenidas_sombra_v245 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v243)
-	print("ECLIPSE V250: tinte oscuro aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
+	print("ECLIPSE V251: tinte oscuro aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
 	var colisiones_terreno_sombra_v244 = _crear_colisiones_terreno_isla_sombra_v244(visual_isla_sombra_v243)
-	print("ECLIPSE V250: Crystal Palace colocada directamente en el mar | sin cilindro ni plataforma rocosa añadida | colisiones GLB=", colisiones_terreno_sombra_v244, ".")
+	print("ECLIPSE V251: Crystal Palace colocada directamente en el mar | sin cilindro ni plataforma rocosa añadida | colisiones GLB=", colisiones_terreno_sombra_v244, ".")
 
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
@@ -6426,7 +6426,7 @@ func _forzar_visibilidad_mago_sombra_v250(mago: CharacterBody3D) -> void:
 func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
 	if mago == null or not is_instance_valid(mago):
 		return
-	# V250: espera a que las colisiones del GLB estén registradas en el espacio físico.
+	# V251: espera a que las colisiones del GLB estén registradas en el espacio físico.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -6435,48 +6435,48 @@ func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
 
 	# Busca suelo caminable en el punto y alrededor del mago. El rayo alto cubre
 	# toda la altura del GLB, incluso si el terreno está bastante por encima del mar.
-	var radios_busqueda_v249: Array[float] = [0.0, 4.0, 8.0, 12.0]
-	var mejor_punto_suelo_v249 = Vector3.ZERO
-	var mejor_distancia_suelo_v249 = INF
-	var encontro_suelo_v249 = false
-	for radio_busqueda_v249 in radios_busqueda_v249:
-		for paso_busqueda_v249 in range(8 if radio_busqueda_v249 > 0.0 else 1):
-			var angulo_busqueda_v249 = TAU * float(paso_busqueda_v249) / 8.0
-			var desplazamiento_busqueda_v249 = Vector2(cos(angulo_busqueda_v249), sin(angulo_busqueda_v249)) * radio_busqueda_v249
-			var punto_rayo_v249 = mago.global_position + Vector3(desplazamiento_busqueda_v249.x, 0.0, desplazamiento_busqueda_v249.y)
-			var origen_rayo_v249 = Vector3(punto_rayo_v249.x, 700.0, punto_rayo_v249.z)
-			var destino_rayo_v249 = Vector3(punto_rayo_v249.x, -30.0, punto_rayo_v249.z)
-			var consulta_rayo_v249 = PhysicsRayQueryParameters3D.create(origen_rayo_v249, destino_rayo_v249)
-			consulta_rayo_v249.collision_mask = 1
-			consulta_rayo_v249.exclude = [mago.get_rid()]
-			var resultado_rayo_v249 = get_world_3d().direct_space_state.intersect_ray(consulta_rayo_v249)
-			if resultado_rayo_v249.is_empty() or not resultado_rayo_v249.has("position") or not resultado_rayo_v249.has("normal"):
+	var radios_busqueda_v251: Array[float] = [0.0, 4.0, 8.0, 12.0]
+	var mejor_punto_suelo_v251 = Vector3.ZERO
+	var mejor_distancia_suelo_v251 = INF
+	var encontro_suelo_v251 = false
+	for radio_busqueda_v251 in radios_busqueda_v251:
+		for paso_busqueda_v251 in range(8 if radio_busqueda_v251 > 0.0 else 1):
+			var angulo_busqueda_v251 = TAU * float(paso_busqueda_v251) / 8.0
+			var desplazamiento_busqueda_v251 = Vector2(cos(angulo_busqueda_v251), sin(angulo_busqueda_v251)) * radio_busqueda_v251
+			var punto_rayo_v251 = mago.global_position + Vector3(desplazamiento_busqueda_v251.x, 0.0, desplazamiento_busqueda_v251.y)
+			var origen_rayo_v251 = Vector3(punto_rayo_v251.x, 700.0, punto_rayo_v251.z)
+			var destino_rayo_v251 = Vector3(punto_rayo_v251.x, -30.0, punto_rayo_v251.z)
+			var consulta_rayo_v251 = PhysicsRayQueryParameters3D.create(origen_rayo_v251, destino_rayo_v251)
+			consulta_rayo_v251.collision_mask = 1
+			consulta_rayo_v251.exclude = [mago.get_rid()]
+			var resultado_rayo_v251 = get_world_3d().direct_space_state.intersect_ray(consulta_rayo_v251)
+			if resultado_rayo_v251.is_empty() or not resultado_rayo_v251.has("position") or not resultado_rayo_v251.has("normal"):
 				continue
-			var punto_suelo_v249: Vector3 = resultado_rayo_v249["position"]
-			var normal_suelo_v249: Vector3 = resultado_rayo_v249["normal"]
-			if normal_suelo_v249.y <= 0.45 or punto_suelo_v249.y < -0.60:
+			var punto_suelo_v251: Vector3 = resultado_rayo_v251["position"]
+			var normal_suelo_v251: Vector3 = resultado_rayo_v251["normal"]
+			if normal_suelo_v251.y <= 0.45 or punto_suelo_v251.y < -0.60:
 				continue
-			var distancia_horizontal_v249 = Vector2(punto_suelo_v249.x - mago.global_position.x, punto_suelo_v249.z - mago.global_position.z).length()
-			if distancia_horizontal_v249 < mejor_distancia_suelo_v249:
-				mejor_distancia_suelo_v249 = distancia_horizontal_v249
-				mejor_punto_suelo_v249 = punto_suelo_v249
-				encontro_suelo_v249 = true
-		if encontro_suelo_v249 and radio_busqueda_v249 >= mejor_distancia_suelo_v249:
+			var distancia_horizontal_v251 = Vector2(punto_suelo_v251.x - mago.global_position.x, punto_suelo_v251.z - mago.global_position.z).length()
+			if distancia_horizontal_v251 < mejor_distancia_suelo_v251:
+				mejor_distancia_suelo_v251 = distancia_horizontal_v251
+				mejor_punto_suelo_v251 = punto_suelo_v251
+				encontro_suelo_v251 = true
+		if encontro_suelo_v251 and radio_busqueda_v251 >= mejor_distancia_suelo_v251:
 			break
 
-	if encontro_suelo_v249:
-		mago.global_position = mejor_punto_suelo_v249 + Vector3(0.0, 0.12, 0.0)
+	if encontro_suelo_v251:
+		mago.global_position = mejor_punto_suelo_v251 + Vector3(0.0, 0.12, 0.0)
 		mago.velocity = Vector3.ZERO
 		_forzar_visibilidad_mago_sombra_v250(mago)
-		print("ECLIPSE V250: Mago de Sombras colocado sobre suelo real de la isla | posición=", mago.global_position)
+		print("ECLIPSE V251: Mago de Sombras colocado sobre suelo real de la isla | posición=", mago.global_position)
 		return
 
 	# Último respaldo: a la altura del agua más unos metros, no debajo del mapa.
 	mago.global_position.y = 2.8
 	mago.velocity = Vector3.ZERO
 	_forzar_visibilidad_mago_sombra_v250(mago)
-	push_warning("V250: no se detectó una cara superior del GLB cerca del Mago de Sombras; se dejó visible sobre el nivel del océano.")
-	print("ECLIPSE V250: respaldo visible para el Mago de Sombras | posición=", mago.global_position)
+	push_warning("V251: no se detectó una cara superior del GLB cerca del Mago de Sombras; se dejó visible sobre el nivel del océano.")
+	print("ECLIPSE V251: respaldo visible para el Mago de Sombras | posición=", mago.global_position)
 
 
 
