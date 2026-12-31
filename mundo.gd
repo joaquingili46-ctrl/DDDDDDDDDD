@@ -11013,7 +11013,8 @@ func equipar(nombre: String):
 
 func objetivo():
 	var inicio = camara.global_position
-	var alcance = 28.0 if equipado == "Arco" else (6.0 if equipado == "Pala" else 4.5)
+	# V236: el pico alcanza las vetas sin exigir apuntar a la parte más alta del modelo.
+	var alcance = 28.0 if equipado == "Arco" else (6.0 if equipado == "Pala" or equipado.begins_with("Pico") else 4.5)
 	var fin = inicio - camara.global_transform.basis.z * alcance
 	var consulta = PhysicsRayQueryParameters3D.create(inicio, fin)
 	consulta.collision_mask = 3
