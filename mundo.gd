@@ -6036,16 +6036,16 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		# Respaldo físico oculto para evitar que el jugador caiga si el GLB no tiene geometría colisionable.
 		var soporte_isla_sombra_v243 = StaticBody3D.new()
 		soporte_isla_sombra_v243.name = "Soporte_Fisico_Isla_Sombras_V243"
+		soporte_isla_sombra_v243.position = pos + Vector3(0.0, 0.5, 0.0)
 		soporte_isla_sombra_v243.collision_layer = 1
 		soporte_isla_sombra_v243.collision_mask = 1
 		soporte_isla_sombra_v243.set_meta("ef_no_desactivar_colision", true)
-		visual_isla_sombra_v243.add_child(soporte_isla_sombra_v243)
+		add_child(soporte_isla_sombra_v243)
 		var col_soporte_isla_sombra_v243 = CollisionShape3D.new()
 		var forma_soporte_isla_sombra_v243 = CylinderShape3D.new()
 		forma_soporte_isla_sombra_v243.radius = 68.0
 		forma_soporte_isla_sombra_v243.height = 1.0
 		col_soporte_isla_sombra_v243.shape = forma_soporte_isla_sombra_v243
-		col_soporte_isla_sombra_v243.position.y = 0.5
 		soporte_isla_sombra_v243.add_child(col_soporte_isla_sombra_v243)
 		push_warning("V243: el GLB no ofreció colisiones; se añadió un soporte físico circular de respaldo.")
 	else:
@@ -6074,7 +6074,8 @@ func _ajustar_plataforma_inicio_isla_sombra_v243(plataforma: StaticBody3D) -> vo
 	consulta_v243.exclude = [plataforma.get_rid()]
 	var resultado_v243 = get_world_3d().direct_space_state.intersect_ray(consulta_v243)
 	if not resultado_v243.is_empty() and resultado_v243.has("position"):
-		plataforma.global_position.y = (resultado_v243["position"] as Vector3).y
+		var superficie_plataforma_v243: Vector3 = resultado_v243["position"]
+		plataforma.global_position.y = superficie_plataforma_v243.y
 		print("ECLIPSE V243: plataforma de llegada alineada con el terreno de la isla.")
 
 
