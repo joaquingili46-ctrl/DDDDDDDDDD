@@ -1,6 +1,6 @@
 extends Node3D
 
-# V226: reforma visual de minas: roca irregular, minerales teñidos y antorchas visibles en todas las cámaras.
+# V227: ajusta el relieve de roca para que sobresalga de las paredes y evita luces de antorcha duplicadas.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -970,7 +970,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 226,
+		"version_guardado": 227,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -6424,14 +6424,6 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 	luz.light_energy = 1.2 if nivel == 2 else 0.9
 	luz.light_color = Color("#d28b5c") if nivel == 2 else Color("#8d79c2")
 	sala.add_child(luz)
-	var posiciones_antorchas = [Vector2(-14, -14), Vector2(14, -14), Vector2(-14, 14), Vector2(14, 14)]
-	for posicion_antorcha in posiciones_antorchas:
-		var antorcha = OmniLight3D.new()
-		antorcha.position = Vector3(posicion_antorcha.x, 3.0, posicion_antorcha.y)
-		antorcha.omni_range = 7
-		antorcha.light_energy = 0.65
-		antorcha.light_color = Color("#ffad62")
-		sala.add_child(antorcha)
 
 	var titulo = Label3D.new()
 	titulo.text = "NIVEL 2 - GALERÍA DE HIERRO" if nivel == 2 else "NIVEL 3 - ABISMO CRISTALINO"
@@ -6536,7 +6528,7 @@ func _decorar_camara_mina_v226(padre: Node3D, ancho: float, alto: float, profund
 			var tono_roca_v226 = roca_base_v226.lerp(Color("#81796c"), rng_v226.randf_range(0.04, 0.22))
 			var roca_pared_v226 = esfera(
 				padre,
-				Vector3(x_roca_v226, y_roca_v226, lado_z_v226 * (profundidad * 0.5 - 0.22)),
+				Vector3(x_roca_v226, y_roca_v226, lado_z_v226 * (profundidad * 0.5 - 0.62)),
 				Vector3(rng_v226.randf_range(1.0, 2.0), rng_v226.randf_range(0.65, 1.35), rng_v226.randf_range(0.42, 0.78)),
 				tono_roca_v226
 			)
