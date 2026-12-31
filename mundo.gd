@@ -1,6 +1,6 @@
 extends Node3D
 
-# V230: resistencia por mineral: la obsidiana es la veta más dura y requiere más golpes para romperse.
+# V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -195,6 +195,7 @@ var hud_reloj = 0.0
 var accion_pendiente = ""
 var objetivo_venta: Node3D
 var objetivo_fogata: Node3D
+var objetivo_horno_v231: Node3D = null
 var cofre_actual: Node3D
 var dragones: Array[Node3D] = []
 var dragon_companero: Node3D = null
@@ -345,6 +346,7 @@ var inventario = {
 	"Mesa de carpintería": 0,
 	"Yunque": 0,
 	"Mesa de construcción": 0,
+	"Horno": 0,
 	"Escalera de madera": 0,
 	"Escalera de cuerda": 0,
 	"Puente de madera": 0,
@@ -383,6 +385,7 @@ var recetas = {
 	"Pared": {"Madera": 5},
 	"Suelo": {"Madera": 4},
 	"Fogata": {"Madera": 4, "Piedra": 4},
+	"Horno": {"Madera": 10, "Piedra": 18, "Hierro": 3},
 	"Arco": {"Madera": 8, "Fibra": 6},
 	"Flechas x5": {"Madera": 2, "Piedra": 2, "Plumas": 3},
 	"Espada de hierro": {"Madera": 2, "Hierro": 7},
@@ -970,7 +973,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 230,
+		"version_guardado": 231,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -1336,6 +1339,8 @@ func _crear_estructura_guardada_v139(nombre: String, pos: Vector3, giro: Vector3
 			crear_modelo_mesa_construccion_v103(pieza)
 		"Yunque":
 			crear_modelo_yunque(pieza)
+		"Horno":
+			crear_modelo_horno_v231(pieza)
 		"Altar de Vínculo":
 			crear_visual_altar_vinculo_v169(pieza)
 		"Puerta":
@@ -10830,7 +10835,7 @@ func estacion_requerida(nombre: String) -> String:
 	# V199: cada receta pertenece a una estación concreta.
 	if nombre in ["Barco", "Hacha madera", "Pico madera", "Pala", "Antorcha", "Espada de madera", "Arco", "Flechas x5", "Chaleco salvavidas", "Aletas", "Poción curativa"]:
 		return "Carpintería"
-	if nombre in ["Puerta", "Pared", "Suelo", "Fogata", "Cuerda x2", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
+	if nombre in ["Puerta", "Pared", "Suelo", "Fogata", "Horno", "Cuerda x2", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
 		return "Construcción"
 	if nombre in ["Hacha piedra", "Hacha hierro", "Pico piedra", "Pico hierro", "Espada de piedra", "Espada de hierro", "Báculo arcano", "Amuleto de protección"] or datos_armadura_v203.has(nombre):
 		return "Yunque"
@@ -11374,6 +11379,47 @@ func cocinar_carne():
 	mostrar_aviso("Cocinaste 1 carne")
 
 
+func cocinar_carne_en_horno_v231() -> void:
+	if not is_instance_valid(objetivo_horno_v231):
+		cerrar_menu()
+		mostrar_aviso("Acercate a un horno para cocinar.")
+		return
+	if int(inventario.get("Carne", 0)) <= 0:
+		mostrar_aviso("No tenés carne cruda.")
+		return
+	if int(inventario.get("Madera", 0)) <= 0:
+		mostrar_aviso("Necesitás 1 madera para usar como combustible.")
+		return
+
+	inventario["Carne"] = int(inventario.get("Carne", 0)) - 1
+	inventario["Madera"] = int(inventario.get("Madera", 0)) - 1
+	inventario["Carne cocida"] = int(inventario.get("Carne cocida", 0)) + 1
+	ganar_xp(2)
+	actualizar_hud()
+	mostrar_aviso("Cocinaste 1 carne. Se consumió 1 madera como combustible.")
+	# Reconstruir el panel para actualizar las cantidades y el estado del botón sin cerrarlo.
+	menu = "__refrescando_horno_v231"
+	abrir_menu("Horno")
+
+
+func _animar_horno_v231(raiz_horno: Node3D, abrir: bool) -> void:
+	if raiz_horno == null or not is_instance_valid(raiz_horno):
+		return
+	var animadores_horno_v231 = raiz_horno.find_children("*", "AnimationPlayer", true, false)
+	for animador_variant_v231 in animadores_horno_v231:
+		var animador_horno_v231 = animador_variant_v231 as AnimationPlayer
+		if animador_horno_v231 == null:
+			continue
+		for nombre_clip_variant_v231 in animador_horno_v231.get_animation_list():
+			var nombre_clip_v231 = str(nombre_clip_variant_v231).to_lower()
+			if abrir and "open" in nombre_clip_v231:
+				animador_horno_v231.play(str(nombre_clip_variant_v231))
+				return
+			if not abrir and "close" in nombre_clip_v231:
+				animador_horno_v231.play(str(nombre_clip_variant_v231))
+				return
+
+
 func interactuar():
 	if barco_montado:
 		desmontar_barco()
@@ -11434,6 +11480,10 @@ func interactuar():
 	elif obj.has_meta("fogata"):
 		objetivo_fogata = obj
 		abrir_menu("Fogata")
+	elif obj.has_meta("horno_cocina_v231"):
+		objetivo_horno_v231 = obj
+		_animar_horno_v231(obj, true)
+		abrir_menu("Horno")
 	elif obj.has_meta("altar_vinculo_v169"):
 		activar_altar_vinculo_v169(obj as Node3D)
 	elif obj.has_meta("cama"):
@@ -12857,7 +12907,7 @@ func abrir_menu(nombre: String):
 			consumibles.add_child(boton_consumible)
 			boton_consumible.pressed.connect(usar_consumible.bind(recurso_consumible))
 
-		for objeto in ["Mesa de carpintería", "Mesa de construcción", "Yunque", "Puerta", "Pared", "Suelo", "Fogata", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante", "Altar de Vínculo"]:
+		for objeto in ["Mesa de carpintería", "Mesa de construcción", "Yunque", "Puerta", "Pared", "Suelo", "Fogata", "Horno", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante", "Altar de Vínculo"]:
 			if int(inventario.get(objeto, 0)) > 0:
 				var boton_colocar = Button.new()
 				boton_colocar.text = "Colocar " + objeto
@@ -12896,7 +12946,7 @@ func abrir_menu(nombre: String):
 			]
 		else:
 			grupos_recetas_v200 = [
-				["PIEZAS DEL REFUGIO", ["Puerta", "Pared", "Suelo", "Fogata"]],
+				["PIEZAS DEL REFUGIO", ["Puerta", "Pared", "Suelo", "Fogata", "Horno"]],
 				["ESCALERAS Y CONEXIONES", ["Cuerda x2", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]]
 			]
 		for grupo_v200 in grupos_recetas_v200:
@@ -12954,6 +13004,24 @@ func abrir_menu(nombre: String):
 		cocinar.disabled = int(inventario.get("Carne", 0)) <= 0
 		lista.add_child(cocinar)
 		cocinar.pressed.connect(cocinar_carne)
+
+	elif nombre == "Horno":
+		var descripcion_horno_v231 = Label.new()
+		descripcion_horno_v231.text = "HORNO DE COCINA\nConvertí carne cruda en carne cocida. Cada porción consume 1 carne cruda y 1 madera como combustible. La carne cocida recupera +40 de hambre."
+		descripcion_horno_v231.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lista.add_child(descripcion_horno_v231)
+		var stock_horno_v231 = Label.new()
+		stock_horno_v231.text = "Carne cruda: %d     Madera: %d     Carne cocida: %d" % [
+			int(inventario.get("Carne", 0)),
+			int(inventario.get("Madera", 0)),
+			int(inventario.get("Carne cocida", 0))
+		]
+		lista.add_child(stock_horno_v231)
+		var cocinar_horno_v231 = Button.new()
+		cocinar_horno_v231.text = "Cocinar 1 carne"
+		cocinar_horno_v231.disabled = int(inventario.get("Carne", 0)) <= 0 or int(inventario.get("Madera", 0)) <= 0
+		lista.add_child(cocinar_horno_v231)
+		cocinar_horno_v231.pressed.connect(cocinar_carne_en_horno_v231)
 
 	elif nombre == "Herramientas":
 		for herramienta in herramientas:
@@ -13045,6 +13113,8 @@ func seleccionar(nombre: String):
 
 
 func cerrar_menu():
+	if menu == "Horno" and is_instance_valid(objetivo_horno_v231):
+		_animar_horno_v231(objetivo_horno_v231, false)
 	menu = ""
 	estacion_fabricacion = ""
 	panel.hide()
@@ -13139,6 +13209,79 @@ func crear_modelo_yunque(pieza: Node3D):
 	cartel.font_size = 24
 	cartel.modulate = Color("#d6e0e7")
 	pieza.add_child(cartel)
+
+
+
+# V231: horno medieval GLB de cocina; respaldo visual y colision si el archivo todavía no está instalado.
+func crear_modelo_horno_v231(pieza: StaticBody3D) -> void:
+	pieza.name = "Horno_Cocina_V231"
+	pieza.set_meta("horno_cocina_v231", true)
+
+	var ruta_horno_v231 = _buscar_glb_por_alias_v196([
+		"range-and-oven", "medieval-range-and-oven", "stone-cooking-range",
+		"cooking-range", "range-oven", "horno"
+	], "horno")
+	var modelo_horno_v231: Node3D = null
+	if not ruta_horno_v231.is_empty():
+		modelo_horno_v231 = _poner_glb_visual_v144(
+			pieza, ruta_horno_v231, "Modelo_Horno_GLb_V231",
+			Vector3.ZERO, Vector3(2.05, 2.76, 1.07), 0.0
+		)
+	if modelo_horno_v231 == null:
+		push_warning("V231: no se encontró Range And Oven.glb. Se usa un horno medieval provisional.")
+		var piedra_horno_v231 = Color("#82796d")
+		var piedra_borde_v231 = Color("#b1a18a")
+		caja(pieza, Vector3(1.95, 0.28, 1.25), Vector3(0, 0.14, 0), Color("#4d4944"))
+		caja(pieza, Vector3(1.72, 1.48, 1.08), Vector3(0, 1.02, 0), piedra_horno_v231)
+		caja(pieza, Vector3(1.84, 0.18, 1.16), Vector3(0, 1.84, 0), piedra_borde_v231)
+		# Chimenea de mampostería y remate de piedra.
+		caja(pieza, Vector3(0.62, 0.82, 0.62), Vector3(0, 2.33, -0.18), Color("#655e56"))
+		caja(pieza, Vector3(0.82, 0.16, 0.82), Vector3(0, 2.82, -0.18), piedra_borde_v231)
+		# Boca del horno, borde de piedra y brasas emisivas.
+		caja(pieza, Vector3(0.86, 0.72, 0.08), Vector3(0, 0.93, 0.57), Color("#332923"))
+		for x_borde_horno_v231 in [-0.50, 0.50]:
+			caja(pieza, Vector3(0.16, 0.88, 0.16), Vector3(x_borde_horno_v231, 0.98, 0.60), piedra_borde_v231)
+		caja(pieza, Vector3(1.12, 0.16, 0.16), Vector3(0, 1.40, 0.60), piedra_borde_v231)
+		var brasas_horno_v231 = esfera(
+			pieza, Vector3(0, 0.80, 0.64),
+			Vector3(0.50, 0.20, 0.06), Color("#f07832")
+		)
+		var material_brasas_v231 = StandardMaterial3D.new()
+		material_brasas_v231.albedo_color = Color("#f07832")
+		material_brasas_v231.emission_enabled = true
+		material_brasas_v231.emission = Color("#ff6b2e")
+		material_brasas_v231.emission_energy_multiplier = 1.2
+		brasas_horno_v231.material_override = material_brasas_v231
+		# Olla sencilla sobre la encimera.
+		crear_cilindro_visual(pieza, Vector3(0.42, 2.02, 0.12), 0.24, 0.30, 0.30, Color("#41484c"), 10)
+		var tapa_olla_v231 = esfera(pieza, Vector3(0.42, 2.19, 0.12), Vector3(0.26, 0.08, 0.26), Color("#858d91"))
+		tapa_olla_v231.material_override = obtener_material_visual(Color("#858d91"))
+
+	var colision_horno_v231 = CollisionShape3D.new()
+	colision_horno_v231.name = "Colision_Horno_V231"
+	var forma_horno_v231 = BoxShape3D.new()
+	forma_horno_v231.size = Vector3(1.90, 2.55, 1.12)
+	colision_horno_v231.shape = forma_horno_v231
+	colision_horno_v231.position.y = 1.275
+	pieza.add_child(colision_horno_v231)
+
+	var luz_horno_v231 = OmniLight3D.new()
+	luz_horno_v231.name = "Luz_Boca_Horno_V231"
+	luz_horno_v231.position = Vector3(0.0, 0.95, 0.78)
+	luz_horno_v231.light_color = Color("#ff8b4b")
+	luz_horno_v231.light_energy = 0.62
+	luz_horno_v231.omni_range = 4.5
+	luz_horno_v231.shadow_enabled = false
+	pieza.add_child(luz_horno_v231)
+
+	var cartel_horno_v231 = Label3D.new()
+	cartel_horno_v231.text = "HORNO DE COCINA\nE"
+	cartel_horno_v231.position = Vector3(0.0, 2.98, 0.0)
+	cartel_horno_v231.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_horno_v231.font_size = 22
+	cartel_horno_v231.modulate = Color("#f0d2a0")
+	pieza.add_child(cartel_horno_v231)
+	print("ECLIPSE V231: horno creado | GLB=", ruta_horno_v231 if not ruta_horno_v231.is_empty() and modelo_horno_v231 != null else "respaldo procedural")
 
 
 func _on_escalera_body_entered_v103(cuerpo: Node3D):
@@ -13241,7 +13384,7 @@ func colocar(nombre: String):
 		mostrar_aviso("Altar colocado. Apuntá al cristal y presioná E para vincular tu reaparición.")
 		return
 
-	if nombre in ["Mesa de carpintería", "Mesa de construcción", "Yunque"]:
+	if nombre in ["Mesa de carpintería", "Mesa de construcción", "Yunque", "Horno"]:
 		if en_cueva or esta_en_agua(pos):
 			pieza.queue_free()
 			mostrar_aviso("Las estaciones necesitan suelo firme y seco.")
@@ -13250,11 +13393,15 @@ func colocar(nombre: String):
 			crear_modelo_mesa_carpinteria(pieza)
 		elif nombre == "Mesa de construcción":
 			crear_modelo_mesa_construccion_v103(pieza)
-		else:
+		elif nombre == "Yunque":
 			crear_modelo_yunque(pieza)
+		elif nombre == "Horno":
+			crear_modelo_horno_v231(pieza)
+		else:
+			crear_modelo_horno_v231(pieza)
 		inventario[nombre] -= 1
 		cerrar_menu()
-		mostrar_aviso(nombre + " colocado. Acercate y presioná E para fabricar.")
+		mostrar_aviso(nombre + " colocado. Acercate y presioná E para usarlo.")
 		return
 
 	match nombre:
