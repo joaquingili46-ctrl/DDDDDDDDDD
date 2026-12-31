@@ -1,6 +1,6 @@
 extends Node3D
 
-# V236: corregir bloque vacío de minerales; conserva techo cerrado, vetas visibles y barra de vida V235.
+# V237: cerrar la pared interior de las galerías con una abertura del ancho del túnel y sincronizar la barra con HP real.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6649,6 +6649,18 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 		for x_esquinero_v233 in [-11.5, 11.5]:
 			for z_esquinero_v233 in [-10.7, 10.7]:
 				caja_cueva(estructura, Vector3(1.9, 8.4, 1.9), Vector3(x_sala + x_esquinero_v233, 3.8, z_esquinero_v233), piedra_pared.lightened(0.05), true)
+
+		# V237: pared que faltaba en el extremo INTERIOR de la cámara lateral.
+		# Solo deja una puerta central alineada con el túnel; ambos laterales quedan cerrados.
+		var x_pared_interior_v237 = x_sala - lado * 12.5
+		for z_pared_v237 in [-7.85, 7.85]:
+			caja_cueva(
+				estructura,
+				Vector3(1.75, 8.0, 7.4),
+				Vector3(x_pared_interior_v237, 3.7, z_pared_v237),
+				piedra_pared,
+				true
+			)
 		# Tapa exterior más ancha para que el final de la galería nunca quede abierto al cielo.
 		caja_cueva(estructura, Vector3(2.8, 8.5, 24.0), Vector3(lado * 66.0, 3.8, 0), piedra_pared, true)
 
@@ -10129,7 +10141,12 @@ func actualizar_objetivo_hud():
 			barra_objetivo.text = nombre_mineral_v235 + "  |  VIDA " + str(int(hp)) + " / " + str(int(hp_max))
 		else:
 			barra_objetivo.text = tipo + "  " + str(int(hp)) + " / " + str(int(hp_max))
-		barra_recurso.value = clampf(hp / hp_max * 100.0, 0.0, 100.0)
+		# V237: el máximo de la barra coincide con el HP máximo real de ESTA veta.
+		# Evita que quede una escala anterior (por ejemplo 60/100) y parezca medio vacía.
+		barra_recurso.min_value = 0.0
+		barra_recurso.max_value = hp_max
+		barra_recurso.step = 1.0
+		barra_recurso.value = clampf(hp, 0.0, hp_max)
 		barra_objetivo.show()
 		barra_recurso.show()
 	else:
@@ -10545,6 +10562,7 @@ func crear_interfaz():
 	barra_recurso.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	barra_recurso.min_value = 0
 	barra_recurso.max_value = 100
+	barra_recurso.step = 1.0
 	barra_recurso.show_percentage = false
 	var fondo_recurso = StyleBoxFlat.new()
 	fondo_recurso.bg_color = Color("#202a30", 0.92)
