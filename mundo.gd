@@ -1,6 +1,6 @@
 extends Node3D
 
-# V246: Isla de Sombras asentada en el mar, escalera fija, mago visible y archipiélago del Archimago flotante.
+# V247: alinear llegada y guardián con el suelo real de Sombras y conservar la base marina; respawn seguro en la isla.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5162,7 +5162,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	if es_mago_sombra_v223:
 		mago.global_position.y = 0.05
 		mago.velocity = Vector3.ZERO
-		print("ECLIPSE V246: Mago de Sombras visible en la zona principal: ", mago.global_position, " | Wizard.glb=", modelo_glb_mago != null)
+		call_deferred("_ajustar_mago_sombra_v245", mago)
+		print("ECLIPSE V247: Mago de Sombras visible en la zona principal: ", mago.global_position, " | Wizard.glb=", modelo_glb_mago != null)
 	if es_mago_fuego_v170 and not _resolver_isla_fuego_flotante_v178().is_empty():
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", mago, 0.05)
 
@@ -6129,7 +6130,8 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	objetos_mapa.append(pos)
 	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(85.0, 85.0), "circular": true})
 	var plataforma_inicio_sombra_v243 = crear_plataforma_inicio_isla_sombra_v242(pos)
-	# La plataforma de llegada queda a nivel fijo sobre la base rocosa: no se baja con raycasts de decoración.
+	# V247: la plataforma se alinea solo con una cara de suelo orientada hacia arriba.
+	call_deferred("_ajustar_plataforma_inicio_isla_sombra_v243", plataforma_inicio_sombra_v243)
 	_crear_escalera_isla_sombra_v246(pos)
 	_crear_decoracion_isla_sombra_v245(pos)
 	var cartel_sombra_v245 = Label3D.new()
@@ -6445,12 +6447,13 @@ func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
 	consulta_mago_v245.collision_mask = 1
 	consulta_mago_v245.exclude = [mago.get_rid()]
 	var resultado_mago_v245 = get_world_3d().direct_space_state.intersect_ray(consulta_mago_v245)
-	if not resultado_mago_v245.is_empty() and resultado_mago_v245.has("position"):
+	if not resultado_mago_v245.is_empty() and resultado_mago_v245.has("position") and resultado_mago_v245.has("normal"):
 		var suelo_mago_v245: Vector3 = resultado_mago_v245["position"]
-		if suelo_mago_v245.y > -1.0:
+		var normal_mago_v247: Vector3 = resultado_mago_v245["normal"]
+		if suelo_mago_v245.y > -1.0 and normal_mago_v247.y > 0.45:
 			mago.global_position.y = suelo_mago_v245.y + 0.08
 			mago.velocity = Vector3.ZERO
-			print("ECLIPSE V245: Mago de Sombras apoyado en el terreno | y=", mago.global_position.y)
+			print("ECLIPSE V247: Mago de Sombras apoyado en suelo | y=", mago.global_position.y)
 			return
 
 	# Si el GLB no ofrece suelo justo en su posición, un pedestal propio evita que desaparezca bajo la isla.
@@ -6546,12 +6549,13 @@ func _ajustar_plataforma_inicio_isla_sombra_v243(plataforma: StaticBody3D) -> vo
 	consulta_v243.collision_mask = 1
 	consulta_v243.exclude = [plataforma.get_rid()]
 	var resultado_v243 = get_world_3d().direct_space_state.intersect_ray(consulta_v243)
-	if not resultado_v243.is_empty() and resultado_v243.has("position"):
+	if not resultado_v243.is_empty() and resultado_v243.has("position") and resultado_v243.has("normal"):
 		var superficie_plataforma_v243: Vector3 = resultado_v243["position"]
-		# No bajes la plataforma al soporte inferior de emergencia: se queda a nivel 0 si no hay terreno arriba.
-		if superficie_plataforma_v243.y > -2.0:
+		var normal_plataforma_v247: Vector3 = resultado_v243["normal"]
+		# Solo acepta suelo/roca con cara superior; ignora paredes y caras inferiores.
+		if superficie_plataforma_v243.y > -2.0 and normal_plataforma_v247.y > 0.45:
 			plataforma.global_position.y = superficie_plataforma_v243.y
-			print("ECLIPSE V244: plataforma de llegada alineada con la superficie de la isla.")
+			print("ECLIPSE V247: plataforma de llegada apoyada en suelo | y=", superficie_plataforma_v243.y)
 
 
 func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
@@ -6574,12 +6578,13 @@ func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
 		exclusiones_v243.append((plataforma_v243 as CollisionObject3D).get_rid())
 	consulta_v243.exclude = exclusiones_v243
 	var resultado_v243 = get_world_3d().direct_space_state.intersect_ray(consulta_v243)
-	if resultado_v243.is_empty() or not resultado_v243.has("position"):
-		push_warning("V243: no se encontró suelo bajo el punto de inicio de la Isla de las Sombras.")
+	if resultado_v243.is_empty() or not resultado_v243.has("position") or not resultado_v243.has("normal"):
+		push_warning("V247: no se encontró una cara superior bajo el punto de inicio de Sombras; se conserva la plataforma fija.")
 		return
 	var superficie_v243: Vector3 = resultado_v243["position"]
-	# Si el único impacto es el soporte de emergencia inferior, conserva el spawn sobre la plataforma de llegada.
-	if superficie_v243.y > -2.0:
+	var normal_spawn_v247: Vector3 = resultado_v243["normal"]
+	# Elige el suelo o el soporte horizontal, nunca un muro ni la parte inferior del modelo.
+	if superficie_v243.y > -2.0 and normal_spawn_v247.y > 0.45:
 		nodo.global_position.y = superficie_v243.y + 2.2
 	if nodo is CharacterBody3D:
 		(nodo as CharacterBody3D).velocity = Vector3.ZERO
@@ -10994,6 +10999,7 @@ func crear_jugador():
 		# No modifica posiciones restauradas de partidas guardadas.
 		if datos_carga_pendiente_v139.is_empty():
 			jugador.global_position = _posicion_spawn_isla_sombra_v242()
+			call_deferred("_ajustar_jugador_inicio_isla_sombra_v243", jugador)
 
 	colision_jugador_v206 = CollisionShape3D.new()
 	forma_jugador_v206 = CapsuleShape3D.new()
