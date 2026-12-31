@@ -6153,8 +6153,9 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 
 	# El modelo completo queda compacto y su base se hunde ligeramente en el mar.
 	visual_isla_sombra_v253.position.y -= 0.8
-	_aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
-	var cantidad_colisiones = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
+	var superficies_tenidas_sombra_v253 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
+	var colisiones_terreno_sombra_v253 = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
+	var cantidad_colisiones = colisiones_terreno_sombra_v253
 	if cantidad_colisiones == 0:
 		visual_isla_sombra_v253.queue_free()
 		return false
