@@ -1,6 +1,6 @@
 extends Node3D
 
-# V243: conectar crystal-palace-island.glb a la Isla de las Sombras, con colisiones y punto de inicio alineado.
+# V244: colisiones independientes del terreno de Sombras, plataforma de respaldo y rescate anti-caídas del mapa.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -230,6 +230,7 @@ var aletas_nado = false
 var zonas_lago: Array[Dictionary] = []
 var segmentos_rio: Array[Dictionary] = []
 var zonas_tierra_segura: Array[Dictionary] = []
+var reloj_rescate_void_v244: float = 0.0
 var audio_ambiente: AudioStreamPlayer
 var audio_musica_ambiente: AudioStreamPlayer
 var musica_ambiente_habilitada = true
@@ -496,9 +497,8 @@ var danos = {
 
 
 func _posicion_spawn_isla_sombra_v242() -> Vector3:
-	# V242: llegada en la zona despejada del sudoeste de la isla (-900, -900).
-	# La plataforma de llegada se crea en la misma posición dentro de crear_isla().
-	return Vector3(-950.0, 2.2, -930.0)
+	# V244: llegada cerca del interior de la isla, alejada del borde exterior.
+	return Vector3(-916.0, 2.2, -918.0)
 
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
@@ -5952,7 +5952,7 @@ func crear_isla_volcanica_costera_v183(pos: Vector3) -> void:
 	print("ECLIPSE V187: isla costera | roca bajo el océano hasta -17m | colisión completa | suelo separado sin z-fighting")
 
 func crear_plataforma_inicio_isla_sombra_v242(pos_isla: Vector3) -> StaticBody3D:
-	var punto_inicio_v242 = pos_isla + Vector3(-50.0, 0.0, -30.0)
+	var punto_inicio_v242 = pos_isla + Vector3(-16.0, 0.0, -18.0)
 	var altar_inicio_v242 = StaticBody3D.new()
 	altar_inicio_v242.name = "Plataforma_Inicio_Isla_Sombras_V242"
 	altar_inicio_v242.position = punto_inicio_v242
@@ -6029,27 +6029,25 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		push_warning("V243: se encontró crystal-palace-island.glb, pero no se pudo instanciar. Se usará la isla provisional.")
 		return false
 
-	# Conserva las colisiones del GLB; si no trae, genera colisión sobre sus mallas.
-	_asegurar_colision_glb_edificio_v156(visual_isla_sombra_v243)
-	var colisiones_isla_sombra_v243 = visual_isla_sombra_v243.find_children("*", "CollisionShape3D", true, false)
-	if colisiones_isla_sombra_v243.is_empty():
-		# Respaldo físico oculto para evitar que el jugador caiga si el GLB no tiene geometría colisionable.
-		var soporte_isla_sombra_v243 = StaticBody3D.new()
-		soporte_isla_sombra_v243.name = "Soporte_Fisico_Isla_Sombras_V243"
-		soporte_isla_sombra_v243.position = pos + Vector3(0.0, 0.5, 0.0)
-		soporte_isla_sombra_v243.collision_layer = 1
-		soporte_isla_sombra_v243.collision_mask = 1
-		soporte_isla_sombra_v243.set_meta("ef_no_desactivar_colision", true)
-		add_child(soporte_isla_sombra_v243)
-		var col_soporte_isla_sombra_v243 = CollisionShape3D.new()
-		var forma_soporte_isla_sombra_v243 = CylinderShape3D.new()
-		forma_soporte_isla_sombra_v243.radius = 68.0
-		forma_soporte_isla_sombra_v243.height = 1.0
-		col_soporte_isla_sombra_v243.shape = forma_soporte_isla_sombra_v243
-		soporte_isla_sombra_v243.add_child(col_soporte_isla_sombra_v243)
-		push_warning("V243: el GLB no ofreció colisiones; se añadió un soporte físico circular de respaldo.")
-	else:
-		print("ECLIPSE V243: Crystal Palace Island | colisiones disponibles=", colisiones_isla_sombra_v243.size())
+	# V244: crea colisiones propias para TODAS las mallas grandes del GLB.
+	# No se considera suficiente que el archivo tenga alguna colisión decorativa importada.
+	var colisiones_terreno_sombra_v244 = _crear_colisiones_terreno_isla_sombra_v244(visual_isla_sombra_v243)
+	# Plataforma física inferior de emergencia; no depende de la jerarquía ni de la escala del GLB.
+	var soporte_isla_sombra_v244 = StaticBody3D.new()
+	soporte_isla_sombra_v244.name = "Soporte_Fisico_Inferior_Isla_Sombras_V244"
+	soporte_isla_sombra_v244.position = pos + Vector3(0.0, -7.0, 0.0)
+	soporte_isla_sombra_v244.collision_layer = 1
+	soporte_isla_sombra_v244.collision_mask = 1
+	soporte_isla_sombra_v244.set_meta("ef_no_desactivar_colision", true)
+	add_child(soporte_isla_sombra_v244)
+	var col_soporte_isla_sombra_v244 = CollisionShape3D.new()
+	col_soporte_isla_sombra_v244.name = "Colision_Soporte_Inferior_V244"
+	var forma_soporte_isla_sombra_v244 = CylinderShape3D.new()
+	forma_soporte_isla_sombra_v244.radius = 82.0
+	forma_soporte_isla_sombra_v244.height = 1.0
+	col_soporte_isla_sombra_v244.shape = forma_soporte_isla_sombra_v244
+	soporte_isla_sombra_v244.add_child(col_soporte_isla_sombra_v244)
+	print("ECLIPSE V244: Crystal Palace Island | colisiones propias de terreno=", colisiones_terreno_sombra_v244, " | soporte inferior activo.")
 
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
@@ -6058,6 +6056,53 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	call_deferred("_ajustar_plataforma_inicio_isla_sombra_v243", plataforma_inicio_sombra_v243)
 	print("ECLIPSE V243: isla de las Sombras conectada | ", ruta_isla_sombra_v243, " | spawn=", _posicion_spawn_isla_sombra_v242())
 	return true
+
+
+func _crear_colisiones_terreno_isla_sombra_v244(raiz_glb: Node3D) -> int:
+	if raiz_glb == null or not is_instance_valid(raiz_glb):
+		return 0
+	var mallas_sombra_v244: Array[MeshInstance3D] = []
+	if raiz_glb is MeshInstance3D:
+		mallas_sombra_v244.append(raiz_glb as MeshInstance3D)
+	for nodo_sombra_v244 in raiz_glb.find_children("*", "MeshInstance3D", true, false):
+		var malla_sombra_v244 = nodo_sombra_v244 as MeshInstance3D
+		if malla_sombra_v244 != null and malla_sombra_v244.mesh != null and not mallas_sombra_v244.has(malla_sombra_v244):
+			mallas_sombra_v244.append(malla_sombra_v244)
+	var cuerpo_terreno_sombra_v244 = StaticBody3D.new()
+	cuerpo_terreno_sombra_v244.name = "Colisiones_Terreno_Crystal_Palace_V244"
+	cuerpo_terreno_sombra_v244.collision_layer = 1
+	cuerpo_terreno_sombra_v244.collision_mask = 1
+	cuerpo_terreno_sombra_v244.set_meta("ef_no_desactivar_colision", true)
+	add_child(cuerpo_terreno_sombra_v244)
+	var inversa_escena_sombra_v244: Transform3D = global_transform.affine_inverse()
+	var creadas_sombra_v244 = 0
+	for malla_sombra_v244 in mallas_sombra_v244:
+		if malla_sombra_v244.mesh == null:
+			continue
+		malla_sombra_v244.force_update_transform()
+		var transformacion_sombra_v244: Transform3D = inversa_escena_sombra_v244 * malla_sombra_v244.global_transform
+		var caja_sombra_v244: AABB = transformacion_sombra_v244 * malla_sombra_v244.get_aabb()
+		# Filtra adornos pequeños; conserva terreno, plataformas, caminos, edificios y rocas grandes.
+		if caja_sombra_v244.size.x < 3.0 or caja_sombra_v244.size.z < 3.0 or caja_sombra_v244.size.x * caja_sombra_v244.size.z < 18.0:
+			continue
+		var caras_sombra_v244 = malla_sombra_v244.mesh.get_faces()
+		if caras_sombra_v244.size() < 3:
+			continue
+		var vertices_sombra_v244 = PackedVector3Array()
+		for vertice_sombra_v244 in caras_sombra_v244:
+			vertices_sombra_v244.append(transformacion_sombra_v244 * vertice_sombra_v244)
+		var forma_sombra_v244 = ConcavePolygonShape3D.new()
+		forma_sombra_v244.set_faces(vertices_sombra_v244)
+		forma_sombra_v244.backface_collision = true
+		var colision_sombra_v244 = CollisionShape3D.new()
+		colision_sombra_v244.name = "Colision_Malla_Terreno_V244_%03d" % creadas_sombra_v244
+		colision_sombra_v244.shape = forma_sombra_v244
+		cuerpo_terreno_sombra_v244.add_child(colision_sombra_v244)
+		creadas_sombra_v244 += 1
+	if creadas_sombra_v244 == 0:
+		cuerpo_terreno_sombra_v244.queue_free()
+		push_warning("V244: el GLB no entregó mallas grandes colisionables; queda activo el soporte físico inferior.")
+	return creadas_sombra_v244
 
 
 func _ajustar_plataforma_inicio_isla_sombra_v243(plataforma: StaticBody3D) -> void:
@@ -15192,6 +15237,7 @@ func _physics_process(delta):
 			var origen: Vector3 = nube.get_meta("origen_nube_v62")
 			var fase_nube = float(nube.get_meta("fase_nube_v62"))
 			nube.position.x = origen.x + sin(Time.get_ticks_msec() * 0.000025 + fase_nube) * 35.0
+	reloj_rescate_void_v244 = maxf(0.0, reloj_rescate_void_v244 - delta)
 	actualizar_flash_danio(delta)
 	actualizar_dragones(delta)
 	actualizar_respawns_v202(delta)
@@ -15206,6 +15252,16 @@ func _physics_process(delta):
 	if reloj_peligros_opt >= 0.10:
 		actualizar_peligros(reloj_peligros_opt)
 		reloj_peligros_opt = 0.0
+	# V244: rescate anti-vacío global. Si el personaje cae fuera del mundo sin estar nadando,
+	# en una mina o montado, vuelve al punto seguro de la Isla de las Sombras.
+	if jugador != null and not en_cueva and not barco_montado and not dragon_montado and not nadando:
+		if jugador.global_position.y < -60.0 and reloj_rescate_void_v244 <= 0.0:
+			jugador.global_position = _posicion_spawn_isla_sombra_v242() + Vector3(0.0, 1.0, 0.0)
+			jugador.velocity = Vector3.ZERO
+			siguiendo_caida = false
+			reloj_rescate_void_v244 = 3.0
+			call_deferred("_ajustar_jugador_inicio_isla_sombra_v243", jugador)
+			mostrar_aviso("Caída fuera del mapa detectada. Te devolvimos a la Isla de las Sombras.")
 	# V189: red de seguridad al caer de la isla al mar. Evita la caida infinita
 	# si el jugador cruza el borde entre dos pasos de fisica.
 	if jugador != null and not en_cueva and not barco_montado and not dragon_montado:
