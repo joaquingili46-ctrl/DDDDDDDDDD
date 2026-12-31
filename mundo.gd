@@ -1,6 +1,6 @@
 extends Node3D
 
-# V238: minerales por profundidad, barra porcentual y vetas de mina restauradas a vida completa al cargar.
+# V239: corregir línea de escalera de V238; conservar minerales por profundidad y barra porcentual.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6431,7 +6431,7 @@ func crear_interior_mina():
 	crear_excavacion(centro + Vector3(14, 0.6, 2), "Hierro", 2)
 	crear_excavacion(centro + Vector3(16, 0.6, -14), "Oro", 1)
 	crear_excavacion(centro + Vector3(-17, 0.6, 16), "Oro", 1)
-	crear_escalera_mina(centro + Vector3(15, 0, -14), 2, "BAJAR AL NIVEL 2")	crear_escalera_mina(centro + Vector3(15, 0, -14), 2, "BAJAR AL NIVEL 2")
+	crear_escalera_mina(centro + Vector3(15, 0, -14), 2, "BAJAR AL NIVEL 2")
 
 	# Segundo y tercer nivel: cámaras separadas con mejores minerales y más riesgo.
 	crear_nivel_mina_extra(2, Vector3(760, -45, 700))
@@ -6793,7 +6793,7 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 			crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Cristal lunar", Color("#83c0ef"))
 		else:
 			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Esencia arcana", Color("#6eb9c9"))
-			crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Obsidiana", Color("#51436f") )
+			crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Obsidiana", Color("#51436f"))
 
 
 	# V234: solo el nivel 2 tiene pared secreta. El nivel 3 queda despejado.
