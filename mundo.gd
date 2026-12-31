@@ -1,6 +1,6 @@
 extends Node3D
 
-# V264: Isla de Sombras anclada bajo el mar; spawn seguro y desembarco ajustado a su costa real.
+# V265: escalera monumental desde el mar hasta la isla flotante y pasarela directa al castillo GLB.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -4514,8 +4514,12 @@ func esta_en_mar(pos: Vector3) -> bool:
 		return false
 	for centro_isla in centros_islas:
 		var distancia_isla = Vector2(pos.x - centro_isla.x, pos.z - centro_isla.z).length()
+		# La isla del Archimago está elevada: debajo de su plataforma sigue estando el océano.
+		if absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z - 900.0) < 0.1:
+			if distancia_isla <= 74.0 and pos.y >= 28.0:
+				return false
+			continue
 		var radio_costa_v187 = 82.0
-		# V246: las costas circulares coinciden con las bases físicas; no deja franjas sin agua.
 		if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1:
 			radio_costa_v187 = 38.0
 		elif absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z - 900.0) < 0.1:
@@ -4635,17 +4639,27 @@ func esta_en_lago_o_rio(pos: Vector3) -> bool:
 
 
 func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
-	# V259: el recorrido de la escalera se comprueba como un segmento inclinado en cualquier orientación.
+	# Escalera de la Isla de Sombras.
 	if has_meta("sombra_escalera_inicio_v259") and has_meta("sombra_escalera_fin_v259"):
 		var inicio_escalera_v259: Vector3 = get_meta("sombra_escalera_inicio_v259")
 		var fin_escalera_v259: Vector3 = get_meta("sombra_escalera_fin_v259")
 		var distancia_escalera_v259 = distancia_a_segmento_2d(Vector2(pos.x, pos.z), Vector2(inicio_escalera_v259.x, inicio_escalera_v259.z), Vector2(fin_escalera_v259.x, fin_escalera_v259.z))
 		if distancia_escalera_v259 <= float(get_meta("sombra_escalera_ancho_v259", 6.5)):
 			return true
+	# Acceso completo desde el muelle hasta la puerta del castillo flotante.
+	if has_meta("archimago_escalera_inicio_v265") and has_meta("archimago_escalera_fin_v265"):
+		var inicio_archimago: Vector3 = get_meta("archimago_escalera_inicio_v265")
+		var fin_archimago: Vector3 = get_meta("archimago_escalera_fin_v265")
+		var distancia_archimago = distancia_a_segmento_2d(Vector2(pos.x, pos.z), Vector2(inicio_archimago.x, inicio_archimago.z), Vector2(fin_archimago.x, fin_archimago.z))
+		if distancia_archimago <= float(get_meta("archimago_escalera_ancho_v265", 6.0)):
+			return true
 	for zona in zonas_tierra_segura:
 		var centro: Vector3 = zona["centro"]
 		var radio: Vector2 = zona["radio"]
 		if bool(zona.get("circular", false)):
+			# La Isla del Archimago solo es suelo a la altura de su plataforma superior.
+			if absf(centro.x - 900.0) < 0.1 and absf(centro.z - 900.0) < 0.1 and pos.y < 28.0:
+				continue
 			var radio_circular_v246 = float(zona.get("radio_circular", minf(radio.x, radio.y)))
 			if Vector2(pos.x - centro.x, pos.z - centro.z).length() <= radio_circular_v246:
 				return true
@@ -5696,8 +5710,19 @@ func cerca_de_tierra(posicion: Vector3) -> bool:
 		var distancia_escalera_v259 = distancia_a_segmento_2d(Vector2(posicion.x, posicion.z), Vector2(inicio_escalera_v259.x, inicio_escalera_v259.z), Vector2(fin_escalera_v259.x, fin_escalera_v259.z))
 		if distancia_escalera_v259 <= float(get_meta("sombra_escalera_ancho_v259", 6.5)):
 			return true
+	if has_meta("archimago_escalera_inicio_v265") and has_meta("archimago_escalera_fin_v265"):
+		var inicio_archimago: Vector3 = get_meta("archimago_escalera_inicio_v265")
+		var fin_archimago: Vector3 = get_meta("archimago_escalera_fin_v265")
+		var distancia_archimago = distancia_a_segmento_2d(Vector2(posicion.x, posicion.z), Vector2(inicio_archimago.x, inicio_archimago.z), Vector2(fin_archimago.x, fin_archimago.z))
+		if distancia_archimago <= 9.0:
+			return true
 	for centro_isla in centros_islas:
 		var distancia = Vector2(posicion.x - centro_isla.x, posicion.z - centro_isla.z).length()
+		# Bajo la isla del Archimago hay agua; solo se considera tierra a la altura del suelo superior.
+		if absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z - 900.0) < 0.1:
+			if distancia <= 73.0 and posicion.y >= 28.0:
+				return true
+			continue
 		var radio_desembarco_v253 = 38.0 if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1 else 73.0
 		if distancia <= radio_desembarco_v253:
 			return true
@@ -6381,6 +6406,131 @@ func _suelo_sombra_v262(p: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
+func _crear_acceso_isla_flotante_archimago_v265(pos_isla: Vector3) -> void:
+	# Une tres piezas en una sola ruta caminable: muelle sobre el mar,
+	# escalera ascendente, superficie de la isla y entrada del Castle with keep GLB.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var acceso_anterior = get_node_or_null("Acceso_Isla_Flotante_Archimago_V265")
+	if acceso_anterior != null:
+		acceso_anterior.queue_free()
+
+	var castillo_archimago = get_node_or_null("Fortaleza_3") as Node3D
+	var punto_puerta = pos_isla + Vector3(-30.2, 0.0, -19.5)
+	if castillo_archimago != null:
+		# La entrada del Castle with keep mira hacia el frente local (+Z).
+		punto_puerta = castillo_archimago.to_global(Vector3(0.0, 0.0, 6.2))
+	punto_puerta.y = pos_isla.y + 0.16
+
+	var direccion_exterior = Vector3(punto_puerta.x - pos_isla.x, 0.0, punto_puerta.z - pos_isla.z)
+	if direccion_exterior.length_squared() < 0.001:
+		direccion_exterior = Vector3(-0.84, 0.0, -0.54)
+	direccion_exterior = direccion_exterior.normalized()
+
+	# La escalera llega a la parte superior de la isla, no a la punta decorativa inferior.
+	var punto_superior = pos_isla + direccion_exterior * 63.0
+	punto_superior.y = pos_isla.y + 0.16
+	var punto_inferior = pos_isla + direccion_exterior * 165.0
+	punto_inferior.y = -0.10
+	var vector_avance = punto_superior - punto_inferior
+	vector_avance.y = 0.0
+	var longitud = vector_avance.length()
+	if longitud < 1.0:
+		push_warning("V265: no se pudo calcular la longitud de la escalera del Archimago.")
+		return
+	var direccion_avance = vector_avance.normalized()
+	var yaw = atan2(-direccion_avance.z, direccion_avance.x)
+	var subida = punto_superior.y - punto_inferior.y
+	var inclinacion = atan2(subida, longitud)
+	var centro_rampa = (punto_inferior + punto_superior) * 0.5
+	var longitud_inclinada = sqrt(longitud * longitud + subida * subida)
+
+	var raiz_acceso = Node3D.new()
+	raiz_acceso.name = "Acceso_Isla_Flotante_Archimago_V265"
+	add_child(raiz_acceso)
+
+	# Muelle inferior: su cara superior queda por encima del agua, para bajar del barco.
+	var muelle = StaticBody3D.new()
+	muelle.name = "Muelle_Inferior_Archimago_V265"
+	muelle.collision_layer = 1
+	muelle.collision_mask = 1
+	muelle.set_meta("ef_no_desactivar_colision", true)
+	muelle.position = punto_inferior
+	raiz_acceso.add_child(muelle)
+	caja(muelle, Vector3(13.0, 0.42, 13.0), Vector3(0.0, -0.21, 0.0), Color("#393747"), true)
+
+	# Rampa física continua debajo de los escalones: evita huecos entre peldaños.
+	var cuerpo_rampa = StaticBody3D.new()
+	cuerpo_rampa.name = "Colision_Continua_Escalera_Archimago_V265"
+	cuerpo_rampa.collision_layer = 1
+	cuerpo_rampa.collision_mask = 1
+	cuerpo_rampa.set_meta("ef_no_desactivar_colision", true)
+	cuerpo_rampa.position = centro_rampa
+	cuerpo_rampa.rotation = Vector3(0.0, yaw, inclinacion)
+	raiz_acceso.add_child(cuerpo_rampa)
+	var forma_rampa = BoxShape3D.new()
+	forma_rampa.size = Vector3(longitud_inclinada + 1.0, 0.48, 8.0)
+	var colision_rampa = CollisionShape3D.new()
+	colision_rampa.name = "Colision_Rampa_Sin_Huecos_V265"
+	colision_rampa.shape = forma_rampa
+	cuerpo_rampa.add_child(colision_rampa)
+
+	# Escalones visibles y solapados; la altura final coincide con el suelo superior.
+	var cantidad_peldanos = 90
+	var profundidad_peldano = longitud / float(cantidad_peldanos)
+	for i in range(cantidad_peldanos):
+		var t = (float(i) + 1.0) / float(cantidad_peldanos)
+		var punto_peldano = punto_inferior.lerp(punto_superior, t)
+		punto_peldano.y -= 0.21
+		var color_peldano = Color("#484252") if i % 2 == 0 else Color("#353342")
+		caja(raiz_acceso, Vector3(profundidad_peldano + 0.18, 0.42, 7.8), punto_peldano, color_peldano, false)
+
+	# Barandas inclinadas siguiendo exactamente el mismo eje y la misma pendiente.
+	var barandas = Node3D.new()
+	barandas.name = "Barandas_Escalera_Archimago_V265"
+	barandas.position = centro_rampa
+	barandas.rotation = Vector3(0.0, yaw, inclinacion)
+	raiz_acceso.add_child(barandas)
+	for lado in [-1.0, 1.0]:
+		caja(barandas, Vector3(longitud_inclinada + 1.0, 0.42, 0.48), Vector3(0.0, 1.0, lado * 4.1), Color("#252638"), false)
+		for poste in range(0, 91, 10):
+			var t_poste = float(poste) / 90.0
+			var x_poste = lerpf(-longitud_inclinada * 0.5, longitud_inclinada * 0.5, t_poste)
+			caja(barandas, Vector3(0.38, 1.15, 0.38), Vector3(x_poste, 0.38, lado * 4.1), Color("#40394b"), false)
+
+	# Descanso de arriba: se solapa con el terreno circular de la isla flotante.
+	var descanso_superior = StaticBody3D.new()
+	descanso_superior.name = "Descanso_Superior_Isla_Archimago_V265"
+	descanso_superior.collision_layer = 1
+	descanso_superior.collision_mask = 1
+	descanso_superior.set_meta("ef_no_desactivar_colision", true)
+	descanso_superior.position = punto_superior
+	raiz_acceso.add_child(descanso_superior)
+	caja(descanso_superior, Vector3(13.0, 0.42, 12.0), Vector3(0.0, -0.21, 0.0), Color("#464151"), true)
+
+	# Pasarela a nivel del suelo que termina frente a la puerta del modelo GLB.
+	var puerta = punto_puerta
+	var tramo_pasarela = Vector3(puerta.x - punto_superior.x, 0.0, puerta.z - punto_superior.z)
+	var largo_pasarela = tramo_pasarela.length()
+	if largo_pasarela > 1.0:
+		var centro_pasarela = (punto_superior + puerta) * 0.5
+		var cuerpo_pasarela = StaticBody3D.new()
+		cuerpo_pasarela.name = "Pasarela_Entrada_Castillo_GLB_V265"
+		cuerpo_pasarela.collision_layer = 1
+		cuerpo_pasarela.collision_mask = 1
+		cuerpo_pasarela.set_meta("ef_no_desactivar_colision", true)
+		cuerpo_pasarela.position = centro_pasarela
+		cuerpo_pasarela.rotation.y = atan2(-tramo_pasarela.normalized().z, tramo_pasarela.normalized().x)
+		raiz_acceso.add_child(cuerpo_pasarela)
+		caja(cuerpo_pasarela, Vector3(largo_pasarela + 3.0, 0.42, 8.5), Vector3(0.0, -0.21, 0.0), Color("#464151"), true)
+
+	# Todo el corredor se considera suelo: el agua y el desembarco reconocen la escalera.
+	set_meta("archimago_escalera_inicio_v265", punto_inferior)
+	set_meta("archimago_escalera_fin_v265", puerta)
+	set_meta("archimago_escalera_ancho_v265", 6.0)
+	print("ECLIPSE V265: acceso conectado | muelle=", punto_inferior, " | isla=", punto_superior, " | puerta GLB=", puerta, " | castillo encontrado=", castillo_archimago != null)
+
+
 func _crear_escalera_isla_sombra_v246(pos_isla: Vector3) -> void:
 	var anterior = get_node_or_null("Escalera_Sombras_Entrada_V257")
 	if anterior != null:
@@ -6904,7 +7054,9 @@ func _crear_isla_arcana_flotante_v246(pos: Vector3) -> void:
 	cartel_arcano_v246.font_size = 26
 	cartel_arcano_v246.modulate = Color("#c8c1ff")
 	add_child(cartel_arcano_v246)
-	print("ECLIPSE V246: Isla del Archimago flotante creada | altura=", pos.y, " | suelo=", pos.y + 0.16)
+	# V265: la escalera se construye cuando ya existen la isla y Fortaleza_3 con su GLB.
+	call_deferred("_crear_acceso_isla_flotante_archimago_v265", pos)
+	print("ECLIPSE V265: isla flotante preparada para escalera y pasarela al castillo GLB | suelo=", pos.y + 0.16)
 
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
