@@ -1,6 +1,6 @@
 extends Node3D
 
-# V256: escalera desde el mar hasta la isla de Sombras y mago delante de la entrada del castillo.
+# V257: escalera continua con rampa física sin huecos desde el mar hasta la isla de Sombras.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6347,92 +6347,123 @@ func _crear_decoracion_isla_sombra_v245(pos_isla: Vector3) -> void:
 
 
 func _crear_escalera_isla_sombra_v246(pos_isla: Vector3) -> void:
-	# V255: escalera de piedra ancha, desde el agua hasta el borde firme del GLB.
-	# Se comprueba que no exista para evitar duplicados si el mundo se regenera.
-	if get_node_or_null("Escalera_Sombras_Entrada_V255") != null:
+	# V257: escalera continua desde el agua hasta el terreno del GLB.
+	# Una rampa de colision sin cortes pasa por debajo de todos los peldaños.
+	if get_node_or_null("Escalera_Sombras_Entrada_V257") != null:
 		return
 
-	var raiz_escalera_v255 = Node3D.new()
-	raiz_escalera_v255.name = "Escalera_Sombras_Entrada_V255"
-	raiz_escalera_v255.position = pos_isla
-	raiz_escalera_v255.set_meta("ef_no_desactivar_colision", true)
-	add_child(raiz_escalera_v255)
+	var raiz_escalera_v257 = Node3D.new()
+	raiz_escalera_v257.name = "Escalera_Sombras_Entrada_V257"
+	raiz_escalera_v257.position = pos_isla
+	add_child(raiz_escalera_v257)
 
-	# El GLB queda alineado con una playa a y=0.20. Se busca el piso real
-	# justo bajo el extremo superior para que los primeros escalones no floten.
-	var altura_cima_v255 = 0.20
-	var z_escalera_v255 = 0.0
-	var mejor_distancia_z_v255 = INF
-	for z_muestra_v255 in [-12.0, -8.0, -4.0, 0.0, 4.0, 8.0, 12.0]:
-		var punto_muestra_v255 = pos_isla + Vector3(78.0, 0.0, z_muestra_v255)
-		var origen_muestra_v255 = Vector3(punto_muestra_v255.x, 700.0, punto_muestra_v255.z)
-		var destino_muestra_v255 = Vector3(punto_muestra_v255.x, -40.0, punto_muestra_v255.z)
-		var consulta_muestra_v255 = PhysicsRayQueryParameters3D.create(origen_muestra_v255, destino_muestra_v255)
-		consulta_muestra_v255.collision_mask = 4
-		var resultado_muestra_v255 = get_world_3d().direct_space_state.intersect_ray(consulta_muestra_v255)
-		if resultado_muestra_v255.is_empty() or not resultado_muestra_v255.has("position") or not resultado_muestra_v255.has("normal"):
+	# Ajustar la altura superior al piso real de la isla, si hay terreno en esa zona.
+	var altura_cima_v257 = 0.28
+	var z_escalera_v257 = 0.0
+	var mejor_distancia_z_v257 = INF
+	for z_muestra_v257 in [-10.0, -6.0, -2.0, 2.0, 6.0, 10.0]:
+		var punto_muestra_v257 = pos_isla + Vector3(78.0, 0.0, z_muestra_v257)
+		var origen_muestra_v257 = Vector3(punto_muestra_v257.x, 700.0, punto_muestra_v257.z)
+		var destino_muestra_v257 = Vector3(punto_muestra_v257.x, -40.0, punto_muestra_v257.z)
+		var consulta_muestra_v257 = PhysicsRayQueryParameters3D.create(origen_muestra_v257, destino_muestra_v257)
+		consulta_muestra_v257.collision_mask = 4
+		var resultado_muestra_v257 = get_world_3d().direct_space_state.intersect_ray(consulta_muestra_v257)
+		if resultado_muestra_v257.is_empty() or not resultado_muestra_v257.has("position") or not resultado_muestra_v257.has("normal"):
 			continue
-		var normal_muestra_v255: Vector3 = resultado_muestra_v255["normal"]
-		var posicion_muestra_v255: Vector3 = resultado_muestra_v255["position"]
-		var distancia_z_v255 = absf(z_muestra_v255)
-		if normal_muestra_v255.y > 0.50 and posicion_muestra_v255.y > -5.0 and distancia_z_v255 < mejor_distancia_z_v255:
-			mejor_distancia_z_v255 = distancia_z_v255
-			altura_cima_v255 = maxf(0.20, posicion_muestra_v255.y + 0.02)
-			z_escalera_v255 = z_muestra_v255
+		var normal_muestra_v257: Vector3 = resultado_muestra_v257["normal"]
+		var posicion_muestra_v257: Vector3 = resultado_muestra_v257["position"]
+		if normal_muestra_v257.y > 0.50 and posicion_muestra_v257.y >= -0.5 and posicion_muestra_v257.y <= 8.0:
+			var distancia_z_v257 = absf(z_muestra_v257)
+			if distancia_z_v257 < mejor_distancia_z_v257:
+				mejor_distancia_z_v257 = distancia_z_v257
+				altura_cima_v257 = maxf(0.28, posicion_muestra_v257.y + 0.04)
+				z_escalera_v257 = z_muestra_v257
 
-	# Descansillo superior: conecta los peldaños con la superficie principal de la isla.
-	var descansillo_v255 = StaticBody3D.new()
-	descansillo_v255.name = "Descansillo_Superior_Sombras_V255"
-	descansillo_v255.position = Vector3(74.5, altura_cima_v255 - 0.24, z_escalera_v255)
-	descansillo_v255.collision_layer = 1
-	descansillo_v255.collision_mask = 1
-	descansillo_v255.set_meta("ef_no_desactivar_colision", true)
-	raiz_escalera_v255.add_child(descansillo_v255)
-	caja(descansillo_v255, Vector3(7.2, 0.48, 9.2), Vector3.ZERO, Color("#352a40"), true)
-	caja(descansillo_v255, Vector3(0.16, 0.07, 8.9), Vector3(3.48, 0.255, 0.0), Color("#a35bd2"), false)
+	# El primer escalon queda apenas por encima del agua, no sumergido.
+	var x_inicio_mar_v257 = 116.0
+	var x_fin_tierra_v257 = 78.0
+	var altura_inicio_mar_v257 = -0.20
+	var longitud_rampa_v257 = (x_inicio_mar_v257 - x_fin_tierra_v257) + 4.0
+	var centro_rampa_x_v257 = (x_inicio_mar_v257 + x_fin_tierra_v257) * 0.5
+	var centro_rampa_y_v257 = (altura_inicio_mar_v257 + altura_cima_v257) * 0.5
+	var angulo_rampa_v257 = atan2(altura_inicio_mar_v257 - altura_cima_v257, x_inicio_mar_v257 - x_fin_tierra_v257)
+	var grosor_rampa_v257 = 0.24
 
-	var cantidad_peldanos_v255 = 9
-	var avance_x_v255 = 3.0
-	var x_inicio_v255 = 79.0
-	var y_final_v255 = -0.90
-	for i in range(cantidad_peldanos_v255):
-		var t_v255 = float(i) / float(maxi(1, cantidad_peldanos_v255 - 1))
-		var nivel_peldano_v255 = lerpf(altura_cima_v255, y_final_v255, t_v255)
-		var peldaño_v255 = StaticBody3D.new()
-		peldaño_v255.name = "Peldano_Sombras_V255_%02d" % i
-		peldaño_v255.position = Vector3(x_inicio_v255 + float(i) * avance_x_v255, nivel_peldano_v255 - 0.25, z_escalera_v255)
-		peldaño_v255.collision_layer = 1
-		peldaño_v255.collision_mask = 1
-		peldaño_v255.set_meta("ef_no_desactivar_colision", true)
-		raiz_escalera_v255.add_child(peldaño_v255)
+	# Superficie fisica lisa y continua, para subir caminando sin saltar escalones.
+	var cuerpo_rampa_v257 = StaticBody3D.new()
+	cuerpo_rampa_v257.name = "Rampa_Continua_Colision_Sombras_V257"
+	cuerpo_rampa_v257.collision_layer = 1
+	cuerpo_rampa_v257.collision_mask = 1
+	cuerpo_rampa_v257.set_meta("ef_no_desactivar_colision", true)
+	cuerpo_rampa_v257.position = Vector3(centro_rampa_x_v257, centro_rampa_y_v257, z_escalera_v257)
+	cuerpo_rampa_v257.rotation.z = angulo_rampa_v257
+	raiz_escalera_v257.add_child(cuerpo_rampa_v257)
+	var forma_rampa_v257 = BoxShape3D.new()
+	forma_rampa_v257.size = Vector3(longitud_rampa_v257, grosor_rampa_v257, 10.0)
+	var colision_rampa_v257 = CollisionShape3D.new()
+	colision_rampa_v257.name = "Colision_Superficie_Continua_V257"
+	colision_rampa_v257.shape = forma_rampa_v257
+	colision_rampa_v257.position.y = -grosor_rampa_v257 * 0.5
+	cuerpo_rampa_v257.add_child(colision_rampa_v257)
 
-		var tono_piedra_v255 = Color("#302638") if i % 2 == 0 else Color("#493957")
-		caja(peldaño_v255, Vector3(3.65, 0.50, 8.8), Vector3.ZERO, tono_piedra_v255, true)
-		# Borde luminoso violeta en el frente de cada peldaño.
-		caja(peldaño_v255, Vector3(0.14, 0.07, 8.45), Vector3(1.76, 0.265, 0.0), Color("#a35bd2"), false)
-		# Laterales bajos para que la escalera se lea como una construcción de piedra.
-		caja(peldaño_v255, Vector3(3.55, 0.54, 0.24), Vector3(0.0, 0.25, -4.28), Color("#211a2a"), false)
-		caja(peldaño_v255, Vector3(3.55, 0.54, 0.24), Vector3(0.0, 0.25, 4.28), Color("#211a2a"), false)
+	# El descanso superior se mete en la isla y se solapa con el ultimo escalon.
+	var descansillo_tierra_v257 = StaticBody3D.new()
+	descansillo_tierra_v257.name = "Descansillo_Superior_Sombras_V257"
+	descansillo_tierra_v257.position = Vector3(74.0, altura_cima_v257 - 0.16, z_escalera_v257)
+	descansillo_tierra_v257.collision_layer = 1
+	descansillo_tierra_v257.collision_mask = 1
+	descansillo_tierra_v257.set_meta("ef_no_desactivar_colision", true)
+	raiz_escalera_v257.add_child(descansillo_tierra_v257)
+	caja(descansillo_tierra_v257, Vector3(9.0, 0.32, 10.2), Vector3.ZERO, Color("#352a40"), true)
 
-	# Dos luces moradas señalan el acceso desde el mar y la llegada a tierra.
-	for indice_poste_v255 in range(2):
-		var poste_v255 = Node3D.new()
-		poste_v255.name = "Poste_Luz_Escalera_Sombras_V255_%02d" % indice_poste_v255
-		var x_poste_v255 = x_inicio_v255 - 2.8 if indice_poste_v255 == 0 else x_inicio_v255 + float(cantidad_peldanos_v255 - 1) * avance_x_v255 + 2.8
-		var y_poste_v255 = altura_cima_v255 + 1.45 if indice_poste_v255 == 0 else y_final_v255 + 1.45
-		poste_v255.position = Vector3(x_poste_v255, y_poste_v255, z_escalera_v255)
-		raiz_escalera_v255.add_child(poste_v255)
-		crear_cilindro_visual(poste_v255, Vector3.ZERO, 0.10, 0.15, 2.9, Color("#30243a"), 8)
-		var luz_peldano_v255 = OmniLight3D.new()
-		luz_peldano_v255.position = Vector3(0.0, 1.35, 0.0)
-		luz_peldano_v255.light_color = Color("#a65bda")
-		luz_peldano_v255.light_energy = 1.2
-		luz_peldano_v255.omni_range = 10.0
-		poste_v255.add_child(luz_peldano_v255)
+	# 27 huellas solapadas: ninguna queda aislada ni hay ranuras entre escalones.
+	var cantidad_peldanos_v257 = 27
+	var separacion_peldanos_v257 = (x_inicio_mar_v257 - x_fin_tierra_v257) / float(cantidad_peldanos_v257 - 1)
+	for i in range(cantidad_peldanos_v257):
+		var t_v257 = float(i) / float(cantidad_peldanos_v257 - 1)
+		var x_peldano_v257 = lerpf(x_inicio_mar_v257, x_fin_tierra_v257, t_v257)
+		var nivel_peldano_v257 = lerpf(altura_inicio_mar_v257, altura_cima_v257, t_v257)
+		var peldano_v257 = StaticBody3D.new()
+		peldano_v257.name = "Peldano_Continuo_Sombras_V257_%02d" % i
+		peldano_v257.position = Vector3(x_peldano_v257, nivel_peldano_v257 - 0.14, z_escalera_v257)
+		peldano_v257.collision_layer = 1
+		peldano_v257.collision_mask = 1
+		peldano_v257.set_meta("ef_no_desactivar_colision", true)
+		raiz_escalera_v257.add_child(peldano_v257)
 
-	print("ECLIPSE V255: escalera de Sombras creada desde el mar | peldaños=", cantidad_peldanos_v255, " | inicio X=", x_inicio_v255, " | final X=", x_inicio_v255 + float(cantidad_peldanos_v255 - 1) * avance_x_v255, " | nivel superior=", altura_cima_v255)
+		var tono_piedra_v257 = Color("#302638") if i % 2 == 0 else Color("#493957")
+		caja(peldano_v257, Vector3(1.78, 0.28, 10.0), Vector3.ZERO, tono_piedra_v257, true)
+		caja(peldano_v257, Vector3(0.10, 0.055, 9.75), Vector3(-0.82, 0.145, 0.0), Color("#a35bd2"), false)
+		caja(peldano_v257, Vector3(1.72, 0.30, 0.20), Vector3(0.0, 0.02, -4.90), Color("#211a2a"), false)
+		caja(peldano_v257, Vector3(1.72, 0.30, 0.20), Vector3(0.0, 0.02, 4.90), Color("#211a2a"), false)
 
+	# Plataforma inferior conectada al primer peldaño, justo en la linea de flotacion.
+	var descansillo_mar_v257 = StaticBody3D.new()
+	descansillo_mar_v257.name = "Descansillo_Inferior_Mar_V257"
+	descansillo_mar_v257.position = Vector3(117.5, altura_inicio_mar_v257 - 0.11, z_escalera_v257)
+	descansillo_mar_v257.collision_layer = 1
+	descansillo_mar_v257.collision_mask = 1
+	descansillo_mar_v257.set_meta("ef_no_desactivar_colision", true)
+	raiz_escalera_v257.add_child(descansillo_mar_v257)
+	caja(descansillo_mar_v257, Vector3(3.8, 0.22, 10.2), Vector3.ZERO, Color("#352a40"), true)
 
+	# Luces violeta en los dos extremos de la subida.
+	for indice_poste_v257 in range(2):
+		var poste_v257 = Node3D.new()
+		poste_v257.name = "Poste_Luz_Escalera_Sombras_V257_%02d" % indice_poste_v257
+		var x_poste_v257 = 118.2 if indice_poste_v257 == 0 else 73.0
+		var y_poste_v257 = altura_inicio_mar_v257 + 1.45 if indice_poste_v257 == 0 else altura_cima_v257 + 1.45
+		poste_v257.position = Vector3(x_poste_v257, y_poste_v257, z_escalera_v257)
+		raiz_escalera_v257.add_child(poste_v257)
+		crear_cilindro_visual(poste_v257, Vector3.ZERO, 0.10, 0.15, 2.9, Color("#30243a"), 8)
+		var luz_peldano_v257 = OmniLight3D.new()
+		luz_peldano_v257.position = Vector3(0.0, 1.35, 0.0)
+		luz_peldano_v257.light_color = Color("#a65bda")
+		luz_peldano_v257.light_energy = 1.2
+		luz_peldano_v257.omni_range = 10.0
+		poste_v257.add_child(luz_peldano_v257)
+
+	print("ECLIPSE V257: escalera continua sin huecos | peldaños=", cantidad_peldanos_v257, " | tramo X=", x_fin_tierra_v257, " a ", x_inicio_mar_v257, " | nivel del mar=", altura_inicio_mar_v257, " | cima=", altura_cima_v257)
 
 
 func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
