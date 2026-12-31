@@ -13397,8 +13397,6 @@ func colocar(nombre: String):
 			crear_modelo_yunque(pieza)
 		elif nombre == "Horno":
 			crear_modelo_horno_v231(pieza)
-		else:
-			crear_modelo_horno_v231(pieza)
 		inventario[nombre] -= 1
 		cerrar_menu()
 		mostrar_aviso(nombre + " colocado. Acercate y presioná E para usarlo.")
