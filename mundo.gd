@@ -1,6 +1,6 @@
 extends Node3D
 
-# V241: diferenciar visualmente el filo de cada espada según su mineral; ampliar recetas de V240.
+# V242: nuevo punto de inicio en la Isla de las Sombras y plataforma de llegada despejada.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -493,6 +493,12 @@ var danos = {
 	"Pala": 7,
 	"Báculo arcano": 28
 }
+
+
+func _posicion_spawn_isla_sombra_v242() -> Vector3:
+	# V242: llegada en la zona despejada del sudoeste de la isla (-900, -900).
+	# La plataforma de llegada se crea en la misma posición dentro de crear_isla().
+	return Vector3(-950.0, 2.2, -930.0)
 
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
@@ -5945,6 +5951,57 @@ func crear_isla_volcanica_costera_v183(pos: Vector3) -> void:
 	add_child(cartel_v187)
 	print("ECLIPSE V187: isla costera | roca bajo el océano hasta -17m | colisión completa | suelo separado sin z-fighting")
 
+func crear_plataforma_inicio_isla_sombra_v242(pos_isla: Vector3) -> void:
+	var punto_inicio_v242 = pos_isla + Vector3(-50.0, 0.0, -30.0)
+	var altar_inicio_v242 = StaticBody3D.new()
+	altar_inicio_v242.name = "Plataforma_Inicio_Isla_Sombras_V242"
+	altar_inicio_v242.position = punto_inicio_v242
+	altar_inicio_v242.collision_layer = 1
+	altar_inicio_v242.collision_mask = 1
+	add_child(altar_inicio_v242)
+
+	var disco_inicio_v242 = MeshInstance3D.new()
+	disco_inicio_v242.name = "Disco_Piedra_Inicio_V242"
+	var forma_disco_inicio_v242 = CylinderMesh.new()
+	forma_disco_inicio_v242.top_radius = 7.5
+	forma_disco_inicio_v242.bottom_radius = 8.0
+	forma_disco_inicio_v242.height = 0.50
+	forma_disco_inicio_v242.radial_segments = 32
+	disco_inicio_v242.mesh = forma_disco_inicio_v242
+	var material_disco_inicio_v242 = StandardMaterial3D.new()
+	material_disco_inicio_v242.albedo_color = Color("#393444")
+	material_disco_inicio_v242.roughness = 0.96
+	disco_inicio_v242.material_override = material_disco_inicio_v242
+	disco_inicio_v242.position.y = 0.25
+	altar_inicio_v242.add_child(disco_inicio_v242)
+
+	var colision_inicio_v242 = CollisionShape3D.new()
+	var forma_colision_inicio_v242 = CylinderShape3D.new()
+	forma_colision_inicio_v242.radius = 7.5
+	forma_colision_inicio_v242.height = 0.50
+	colision_inicio_v242.shape = forma_colision_inicio_v242
+	colision_inicio_v242.position.y = 0.25
+	altar_inicio_v242.add_child(colision_inicio_v242)
+
+	# Cuatro pequeñas piedras violeta hacen visible el lugar de llegada sin tapar el paso.
+	for indice_piedra_inicio_v242 in range(4):
+		var angulo_inicio_v242 = TAU * float(indice_piedra_inicio_v242) / 4.0
+		esfera(
+			altar_inicio_v242,
+			Vector3(cos(angulo_inicio_v242) * 6.2, 0.55, sin(angulo_inicio_v242) * 6.2),
+			Vector3(0.55, 0.62, 0.55),
+			Color("#766091")
+		)
+
+	var cartel_inicio_v242 = Label3D.new()
+	cartel_inicio_v242.text = "LLEGADA · ISLA DE LAS SOMBRAS"
+	cartel_inicio_v242.position = Vector3(0.0, 2.0, -8.4)
+	cartel_inicio_v242.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_inicio_v242.font_size = 22
+	cartel_inicio_v242.modulate = Color("#d7c5ec")
+	altar_inicio_v242.add_child(cartel_inicio_v242)
+
+
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	# V183: Isla de Fuego asentada en el agua; se usa el volcán del GLB, no su cono flotante.
 	if indice == 5:
@@ -6046,6 +6103,10 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	cartel.modulate = Color("#fff2d2")
 	add_child(cartel)
 
+	# V242: punto de inicio permanente en el sector sudoeste de la Isla de las Sombras.
+	if indice == 4:
+		crear_plataforma_inicio_isla_sombra_v242(pos)
+
 	# V161: Isla de Cristal con modelos propios del pack Winter Wonderland.
 	if indice == 6:
 		crear_decoracion_isla_hielo_v161(pos)
@@ -6066,6 +6127,8 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		var angulo = rng.randf_range(0.0, TAU)
 		var distancia = rng.randf_range(18.0, 68.0)
 		var punto = Vector3(pos.x + cos(angulo) * distancia, 0.20, pos.z + sin(angulo) * distancia)
+		if indice == 4 and Vector2(punto.x - (pos.x - 50.0), punto.z - (pos.z - 30.0)).length() < 12.0:
+			continue
 		if indice == 1 and i % 3 == 0:
 			crear_roca(punto)
 		else:
@@ -6073,11 +6136,17 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	for i in range(17):
 		var angulo_arbusto = rng.randf_range(0.0, TAU)
 		var distancia_arbusto = rng.randf_range(20.0, 65.0)
-		crear_arbusto(Vector3(pos.x + cos(angulo_arbusto) * distancia_arbusto, 0.20, pos.z + sin(angulo_arbusto) * distancia_arbusto))
+		var punto_arbusto_v242 = Vector3(pos.x + cos(angulo_arbusto) * distancia_arbusto, 0.20, pos.z + sin(angulo_arbusto) * distancia_arbusto)
+		if indice == 4 and Vector2(punto_arbusto_v242.x - (pos.x - 50.0), punto_arbusto_v242.z - (pos.z - 30.0)).length() < 12.0:
+			continue
+		crear_arbusto(punto_arbusto_v242)
 	for i in range(7):
 		var angulo_roca = rng.randf_range(0.0, TAU)
 		var distancia_roca = rng.randf_range(22.0, 66.0)
-		crear_roca(Vector3(pos.x + cos(angulo_roca) * distancia_roca, 0.20, pos.z + sin(angulo_roca) * distancia_roca))
+		var punto_roca_v242 = Vector3(pos.x + cos(angulo_roca) * distancia_roca, 0.20, pos.z + sin(angulo_roca) * distancia_roca)
+		if indice == 4 and Vector2(punto_roca_v242.x - (pos.x - 50.0), punto_roca_v242.z - (pos.z - 30.0)).length() < 12.0:
+			continue
+		crear_roca(punto_roca_v242)
 	crear_lago(pos + Vector3(18, 0.20, -18), Vector2(10, 7), 1.6)
 	crear_cueva(pos + Vector3(-30, 0.20, 28), nombre + " - Cueva")
 	# Cobertura vegetal adicional sobre la superficie seca de esta isla.
@@ -10214,11 +10283,14 @@ func crear_jugador():
 	jugador.floor_constant_speed = true
 	jugador.floor_stop_on_slope = true
 	jugador.safe_margin = 0.035
-	# V171: spawn temporal de prueba en la Isla Volcánica, cerca del Mago de Fuego.
-	jugador.position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else Vector3(0, 2, 0)
+	# V242: las partidas nuevas comienzan en la Isla de las Sombras.
+	# El modo de prueba de fuego sigue disponible si se activa manualmente.
+	jugador.position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else _posicion_spawn_isla_sombra_v242()
 	add_child(jugador)
 	if MODO_PRUEBA_ISLA_FUEGO_V171:
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", jugador, 1.0)
+	else:
+		print("ECLIPSE V242: punto de inicio en Isla de las Sombras: ", jugador.position)
 
 	colision_jugador_v206 = CollisionShape3D.new()
 	forma_jugador_v206 = CapsuleShape3D.new()
