@@ -1,6 +1,6 @@
 extends Node3D
 
-# V267: Crystal Palace de Sombras apoyado en una isla costera con roca submarina y acceso desde el mar.
+# V268: isla del Archimago pospuesta; el mundo inicia solo con las islas ya previstas antes de esa etapa.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -2749,11 +2749,10 @@ func crear_mundo():
 	crear_isla(Vector3(0, 0, -640), "Isla Boreal", Color("#78949a"), 2)
 	crear_isla(Vector3(0, 0, 640), "Isla Tropical", Color("#6c9a58"), 3)
 
-	# Cuatro islas lejanas nuevas: el archipiélago ahora ocupa una región mucho mayor.
+	# Tres islas lejanas activas. La Isla del Archimago se agregará recién después de terminar la de Sombras.
 	crear_isla(Vector3(-900, 0, -900), "Isla de las Sombras", Color("#655b78"), 4)
 	crear_isla(Vector3(900, 0, -900), "Isla Volcánica", Color("#a36a4b"), 5)
 	crear_isla(Vector3(-900, 0, 900), "Isla de Cristal", Color("#7891b7"), 6)
-	crear_isla(Vector3(900, 36, 900), "Isla del Archimago", Color("#587e9b"), 7)
 
 	# Cada isla tiene un comerciante especializado; sus objetos se pagan con oro minado.
 	crear_vendedor_isla(Vector3(-640, 0, 0) + Vector3(48, 0, -6), "Herbolario del Bosque", "boticario", Color("#668c50"))
@@ -2763,21 +2762,17 @@ func crear_mundo():
 	crear_vendedor_isla(Vector3(-900, 0, -900) + Vector3(48, 0, -6), "Mercader de las Sombras", "ocultista", Color("#655b78"))
 	crear_vendedor_isla(Vector3(900, 0, -900) + Vector3(28, 0, -10), "Forjador Volcánico", "forjador", Color("#a36a4b"))
 	crear_vendedor_isla(Vector3(-900, 0, 900) + Vector3(48, 0, -6), "Cristalero", "cristalero", Color("#7891b7"))
-	crear_vendedor_isla(Vector3(900, 36, 900) + Vector3(48, 0, -6), "Comerciante Arcano", "arcano", Color("#587e9b"))
 
 	# Torres antiguas, magos guardianes y una zona volcánica peligrosa.
 	crear_torre_arcana(Vector3(-900, 0, -900) + Vector3(8, 0, -8), Color("#8066a8"))
 	crear_torre_arcana(Vector3(-900, 0, 900) + Vector3(8, 0, -8), Color("#7bb7db"))
-	crear_torre_arcana(Vector3(900, 36, 900) + Vector3(8, 0, -8), Color("#9c80de"))
 	crear_mago(Vector3(-900, 0, -900) + Vector3(70, 0.55, 0), "Mago de sombras", Color("#79589f"), 0)
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
-	crear_mago(Vector3(900, 36, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
 	if _resolver_isla_fuego_flotante_v178().is_empty():
 		crear_zona_lava(Vector3(900, 0.06, -900) + Vector3(25, 0, 20), Vector2(18, 13))
 
-	# Una fortaleza remota protege el acceso al archipiélago arcano.
-	crear_castillo(Vector3(900, 36, 900) + Vector3(-28, 0, -24), -0.45, 3)
+	# La fortaleza del Archimago se agregará más adelante, junto con su isla.
 
 	# V210: cuatro copias EXACTAS de Castle with keep en los cuatro puntos cardinales.
 	# Se llama a la misma función para conservar idénticos GLB, escala, colisiones, trono y jefe.
@@ -5235,6 +5230,9 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 
 
 func _crear_mago_por_indice_v202(indice: int) -> void:
+	# El índice 3 está reservado para la etapa futura del Archimago.
+	if indice == 3:
+		return
 	match indice:
 		0:
 			crear_mago(Vector3(-830, 0.55, -900), "Mago de sombras", Color("#79589f"), 0)
@@ -6909,10 +6907,10 @@ func _crear_isla_arcana_flotante_v246(pos: Vector3) -> void:
 
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
-	# V246: la Isla del Archimago es la única isla flotante del archipiélago.
+	# V268: el índice 7 queda reservado; no crear la Isla del Archimago todavía.
 	if indice == 7:
-		_crear_isla_arcana_flotante_v246(pos)
-		return
+		print("ECLIPSE V268: Isla del Archimago pospuesta; primero se termina la Isla de las Sombras.")
+		return null
 	# V253: la Isla de Sombras usa el GLB descargado, asentado a nivel de costa.
 	if indice == 4:
 		if _crear_isla_sombra_glb_v243(pos, nombre):
@@ -15544,6 +15542,10 @@ func actualizar_respawns_v202(delta: float) -> void:
 	# Los relojes avanzan únicamente mientras la partida está activa.
 	for clave_castillo_v202 in respawn_castillos_v202.keys():
 		var indice_castillo_v202 = int(str(clave_castillo_v202))
+		# Descarta relojes viejos del castillo del Archimago, que aún no existe.
+		if indice_castillo_v202 == 3:
+			respawn_castillos_v202.erase(clave_castillo_v202)
+			continue
 		var jefe_inicial_v202: Node3D = null
 		for enemigo_v202 in enemigos:
 			if is_instance_valid(enemigo_v202) and bool(enemigo_v202.get_meta("jefe", false)) and int(enemigo_v202.get_meta("indice_castillo_v139", -1)) == indice_castillo_v202:
@@ -15576,12 +15578,16 @@ func actualizar_respawns_v202(delta: float) -> void:
 
 	for clave_mago_v202 in respawn_magos_v202.keys():
 		var indice_mago_v202 = int(str(clave_mago_v202))
+		# Descarta relojes viejos del Archimago hasta que se cree su isla.
+		if indice_mago_v202 == 3:
+			respawn_magos_v202.erase(clave_mago_v202)
+			continue
 		var mago_inicial_v202: Node3D = null
 		for mago_v202 in magos:
 			if is_instance_valid(mago_v202) and int(mago_v202.get_meta("indice_mago_v202", -1)) == indice_mago_v202:
 				mago_inicial_v202 = mago_v202
 				break
-		# Al cargar la escena también se crean los cuatro magos iniciales.
+		# Al cargar la escena también se crean los guardianes iniciales.
 		# Si el guardado dice que uno está esperando su respawn, se elimina esa copia.
 		if is_instance_valid(mago_inicial_v202):
 			magos.erase(mago_inicial_v202)
