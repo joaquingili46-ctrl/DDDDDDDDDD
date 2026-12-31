@@ -1,6 +1,6 @@
 extends Node3D
 
-# V247: alinear llegada y guardián con el suelo real de Sombras y conservar la base marina; respawn seguro en la isla.
+# V248: reaparición sin altar en el centro del mapa principal; el inicio de partida nueva sigue en Sombras.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -15449,9 +15449,9 @@ func reaparecer():
 
 	if jugador != null:
 		# V171: el modo de prueba mantiene al jugador en la Isla Volcánica al reaparecer.
-		jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else (punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else _posicion_spawn_isla_sombra_v242())
-		if not MODO_PRUEBA_ISLA_FUEGO_V171 and not hay_altar_vinculo_activo_v169:
-			call_deferred("_ajustar_jugador_inicio_isla_sombra_v243", jugador)
+		# V248: sin altar de vínculo, la reaparición vuelve al centro del mapa principal.
+		# Con altar activo se conserva el punto vinculado; el modo de prueba de fuego no cambia.
+		jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else (punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else Vector3(0.0, 2.0, 0.0))
 		jugador.velocity = Vector3.ZERO
 		jugador.rotation = Vector3.ZERO
 	if camara != null:
