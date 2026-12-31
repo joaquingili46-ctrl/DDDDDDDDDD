@@ -6129,6 +6129,8 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
 	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(85.0, 85.0), "circular": true})
+	# V247: camino de tierra estrecho y transitable que sigue exactamente la escalera hasta el agua.
+	zonas_tierra_segura.append({"centro": pos + Vector3(98.0, 0.0, 0.0), "radio": Vector2(32.0, 5.2)})
 	var plataforma_inicio_sombra_v243 = crear_plataforma_inicio_isla_sombra_v242(pos)
 	# V247: la plataforma se alinea solo con una cara de suelo orientada hacia arriba.
 	call_deferred("_ajustar_plataforma_inicio_isla_sombra_v243", plataforma_inicio_sombra_v243)
@@ -6250,7 +6252,7 @@ func _crear_escalera_isla_sombra_v246(pos_isla: Vector3) -> void:
 	# No depende de raycasts ni de que el GLB tenga nombres de terreno concretos.
 	var x_inicio_escalera_v246 = pos_isla.x + 72.0
 	var z_escalera_v246 = pos_isla.z
-	var peldaños_v246 = 8
+	var peldaños_v246 = 15
 	var avance_v246 = 4.0
 	var y_superior_v246 = 0.20
 	var y_mar_v246 = -0.34
@@ -15446,6 +15448,8 @@ func reaparecer():
 	if jugador != null:
 		# V171: el modo de prueba mantiene al jugador en la Isla Volcánica al reaparecer.
 		jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else (punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else _posicion_spawn_isla_sombra_v242())
+		if not MODO_PRUEBA_ISLA_FUEGO_V171 and not hay_altar_vinculo_activo_v169:
+			call_deferred("_ajustar_jugador_inicio_isla_sombra_v243", jugador)
 		jugador.velocity = Vector3.ZERO
 		jugador.rotation = Vector3.ZERO
 	if camara != null:
