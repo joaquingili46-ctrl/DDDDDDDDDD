@@ -1,6 +1,6 @@
 extends Node3D
 
-# V229: antorchas con mango y soporte siempre visibles; refuerza uniones de paredes, techo y galerías para cerrar rendijas.
+# V230: resistencia por mineral: la obsidiana es la veta más dura y requiere más golpes para romperse.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -970,7 +970,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 229,
+		"version_guardado": 230,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -6906,8 +6906,27 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 	var nodo = StaticBody3D.new()
 	nodo.name = "Veta_" + recurso.replace(" ", "_")
 	nodo.position = pos
-	nodo.set_meta("vida", 18)
-	nodo.set_meta("vida_max", 18)
+	# La resistencia sigue la rareza y dureza del mineral; obsidiana es el nivel máximo.
+	var vida_mineral_v230 = 18
+	match recurso:
+		"Carbón", "Carbon":
+			vida_mineral_v230 = 14
+		"Hierro":
+			vida_mineral_v230 = 18
+		"Cobre":
+			vida_mineral_v230 = 22
+		"Oro":
+			vida_mineral_v230 = 28
+		"Cristal dracónico":
+			vida_mineral_v230 = 34
+		"Cristal lunar":
+			vida_mineral_v230 = 38
+		"Esencia arcana":
+			vida_mineral_v230 = 42
+		"Obsidiana":
+			vida_mineral_v230 = 50
+	nodo.set_meta("vida", vida_mineral_v230)
+	nodo.set_meta("vida_max", vida_mineral_v230)
 	nodo.set_meta("tipo", "mina")
 	nodo.set_meta("recurso", recurso)
 	var cantidad_mineral = 3 if recurso == "Hierro" else (2 if recurso in ["Oro", "Obsidiana"] else 1)
@@ -6962,7 +6981,7 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 					tinte_mineral_v226 = Color("#6ed4bd")
 			if recurso in ["Hierro", "Oro", "Cobre", "Carbón", "Carbon", "Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
 				_aplicar_tinte_modelo_v223(visual_mena_v153, tinte_mineral_v226)
-			print("ECLIPSE V226: veta GLB con color de mineral | mineral=", recurso, " | modelo=", ruta_mena_v153)
+			print("ECLIPSE V230: veta | mineral=", recurso, " | resistencia=", vida_mineral_v230, " | modelo=", ruta_mena_v153)
 
 	if visual_mena_v153 == null:
 		push_warning("ECLIPSE V223: falta o no se pudo cargar GLB de " + recurso + ". Se usa el visual provisional hasta importar su veta.")
