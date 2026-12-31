@@ -1,6 +1,6 @@
 extends Node3D
 
-# V248: reaparición sin altar en el centro del mapa principal; el inicio de partida nueva sigue en Sombras.
+# V249: Isla de Sombras asentada directamente en el mar sin base añadida; Mago visible y ajustado al terreno.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -2769,7 +2769,7 @@ func crear_mundo():
 	crear_torre_arcana(Vector3(-900, 0, -900) + Vector3(8, 0, -8), Color("#8066a8"))
 	crear_torre_arcana(Vector3(-900, 0, 900) + Vector3(8, 0, -8), Color("#7bb7db"))
 	crear_torre_arcana(Vector3(900, 36, 900) + Vector3(8, 0, -8), Color("#9c80de"))
-	crear_mago(Vector3(-900, 0, -900) + Vector3(-4, 0.05, 12), "Mago de sombras", Color("#79589f"), 0)
+	crear_mago(Vector3(-900, 0, -900) + Vector3(-48, 0.05, 0), "Mago de sombras", Color("#79589f"), 0)
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
 	crear_mago(Vector3(900, 36, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
@@ -5173,7 +5173,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 func _crear_mago_por_indice_v202(indice: int) -> void:
 	match indice:
 		0:
-			crear_mago(Vector3(-922, 0, -878), "Mago de sombras", Color("#79589f"), 0)
+			crear_mago(Vector3(-948, 0, -900), "Mago de sombras", Color("#79589f"), 0)
 		1:
 			crear_mago(Vector3(878, 0, -878), "Mago de fuego", Color("#c66b45"), 1)
 		2:
@@ -6093,40 +6093,13 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		push_warning("V243: se encontró crystal-palace-island.glb, pero no se pudo instanciar. Se usará la isla provisional.")
 		return false
 
-	# V246: base rocosa real, asentada a nivel del mar y extendida bajo el agua.
+	# V249: no se crea una segunda base debajo del GLB. La propia isla se hunde apenas
+	# en el plano del océano (y=-0.34), para que emerja del agua y no quede suspendida.
+	visual_isla_sombra_v243.position.y = -0.70
 	var superficies_tenidas_sombra_v245 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v243)
-	print("ECLIPSE V246: tinte oscuro aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
+	print("ECLIPSE V249: tinte oscuro aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
 	var colisiones_terreno_sombra_v244 = _crear_colisiones_terreno_isla_sombra_v244(visual_isla_sombra_v243)
-	var base_roca_sombra_v246 = StaticBody3D.new()
-	base_roca_sombra_v246.name = "Base_Rocosa_Asentada_En_Mar_Isla_Sombras_V246"
-	base_roca_sombra_v246.position = pos
-	base_roca_sombra_v246.collision_layer = 1
-	base_roca_sombra_v246.collision_mask = 1
-	base_roca_sombra_v246.set_meta("ef_no_desactivar_colision", true)
-	add_child(base_roca_sombra_v246)
-	var malla_base_roca_sombra_v246 = MeshInstance3D.new()
-	malla_base_roca_sombra_v246.name = "Roca_Submarina_Visible_V246"
-	var forma_base_roca_sombra_v246 = CylinderMesh.new()
-	forma_base_roca_sombra_v246.top_radius = 83.0
-	forma_base_roca_sombra_v246.bottom_radius = 98.0
-	forma_base_roca_sombra_v246.height = 18.0
-	forma_base_roca_sombra_v246.radial_segments = 48
-	malla_base_roca_sombra_v246.mesh = forma_base_roca_sombra_v246
-	var material_base_roca_sombra_v246 = StandardMaterial3D.new()
-	material_base_roca_sombra_v246.albedo_color = Color("#211a29")
-	material_base_roca_sombra_v246.roughness = 0.98
-	malla_base_roca_sombra_v246.material_override = material_base_roca_sombra_v246
-	malla_base_roca_sombra_v246.position.y = -9.0
-	base_roca_sombra_v246.add_child(malla_base_roca_sombra_v246)
-	var colision_base_roca_sombra_v246 = CollisionShape3D.new()
-	colision_base_roca_sombra_v246.name = "Colision_Base_Rocosa_Hasta_El_Mar_V246"
-	var forma_colision_base_roca_sombra_v246 = CylinderShape3D.new()
-	forma_colision_base_roca_sombra_v246.radius = 85.0
-	forma_colision_base_roca_sombra_v246.height = 18.0
-	colision_base_roca_sombra_v246.shape = forma_colision_base_roca_sombra_v246
-	colision_base_roca_sombra_v246.position.y = -9.0
-	base_roca_sombra_v246.add_child(colision_base_roca_sombra_v246)
-	print("ECLIPSE V246: Crystal Palace asentada en el agua | colisiones de terreno=", colisiones_terreno_sombra_v244, " | base sólida hasta -18m.")
+	print("ECLIPSE V249: Crystal Palace colocada directamente en el mar | sin cilindro ni plataforma rocosa añadida | colisiones GLB=", colisiones_terreno_sombra_v244, ".")
 
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
@@ -6330,11 +6303,11 @@ func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 	malla_tunica_v246.radial_segments = 16
 	tunica_v246.mesh = malla_tunica_v246
 	var material_tunica_v246 = StandardMaterial3D.new()
-	material_tunica_v246.albedo_color = Color("#382345")
+	material_tunica_v246.albedo_color = Color("#59366b")
 	material_tunica_v246.roughness = 0.92
 	material_tunica_v246.emission_enabled = true
-	material_tunica_v246.emission = Color("#241036")
-	material_tunica_v246.emission_energy_multiplier = 0.35
+	material_tunica_v246.emission = Color("#4c2367")
+	material_tunica_v246.emission_energy_multiplier = 0.70
 	tunica_v246.material_override = material_tunica_v246
 	tunica_v246.position = Vector3(0.0, 1.05, 0.0)
 	figura_sombra_v246.add_child(tunica_v246)
@@ -6407,7 +6380,7 @@ func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 	material_orbe_v246.albedo_color = Color("#bf75f1")
 	material_orbe_v246.emission_enabled = true
 	material_orbe_v246.emission = Color("#9b45da")
-	material_orbe_v246.emission_energy_multiplier = 2.4
+	material_orbe_v246.emission_energy_multiplier = 3.2
 	orbe_baston_v246.material_override = material_orbe_v246
 	orbe_baston_v246.position = Vector3(0.92, 2.55, 0.05)
 	figura_sombra_v246.add_child(orbe_baston_v246)
@@ -6416,8 +6389,8 @@ func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 	luz_sombra_v246.name = "Luz_Propia_Mago_Sombras_V246"
 	luz_sombra_v246.position = Vector3(0.0, 2.3, 0.0)
 	luz_sombra_v246.light_color = Color("#a855e8")
-	luz_sombra_v246.light_energy = 2.2
-	luz_sombra_v246.omni_range = 12.0
+	luz_sombra_v246.light_energy = 3.0
+	luz_sombra_v246.omni_range = 18.0
 	figura_sombra_v246.add_child(luz_sombra_v246)
 
 	var aro_mago_v246 = MeshInstance3D.new()
@@ -6440,56 +6413,57 @@ func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
 	if mago == null or not is_instance_valid(mago):
 		return
+	# V249: espera a que las colisiones del GLB estén registradas en el espacio físico.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if not is_instance_valid(mago):
 		return
-	var origen_mago_v245 = mago.global_position + Vector3(0.0, 300.0, 0.0)
-	var destino_mago_v245 = mago.global_position + Vector3(0.0, -300.0, 0.0)
-	var consulta_mago_v245 = PhysicsRayQueryParameters3D.create(origen_mago_v245, destino_mago_v245)
-	consulta_mago_v245.collision_mask = 1
-	consulta_mago_v245.exclude = [mago.get_rid()]
-	var resultado_mago_v245 = get_world_3d().direct_space_state.intersect_ray(consulta_mago_v245)
-	if not resultado_mago_v245.is_empty() and resultado_mago_v245.has("position") and resultado_mago_v245.has("normal"):
-		var suelo_mago_v245: Vector3 = resultado_mago_v245["position"]
-		var normal_mago_v247: Vector3 = resultado_mago_v245["normal"]
-		if suelo_mago_v245.y > -1.0 and normal_mago_v247.y > 0.45:
-			mago.global_position.y = suelo_mago_v245.y + 0.08
-			mago.velocity = Vector3.ZERO
-			print("ECLIPSE V247: Mago de Sombras apoyado en suelo | y=", mago.global_position.y)
-			return
 
-	# Si el GLB no ofrece suelo justo en su posición, un pedestal propio evita que desaparezca bajo la isla.
-	var pedestal_mago_v245 = StaticBody3D.new()
-	pedestal_mago_v245.name = "Pedestal_Mago_Sombras_V245"
-	pedestal_mago_v245.position = Vector3(mago.global_position.x, 0.25, mago.global_position.z)
-	pedestal_mago_v245.collision_layer = 1
-	pedestal_mago_v245.collision_mask = 1
-	add_child(pedestal_mago_v245)
-	var malla_pedestal_mago_v245 = CylinderMesh.new()
-	malla_pedestal_mago_v245.top_radius = 3.4
-	malla_pedestal_mago_v245.bottom_radius = 3.8
-	malla_pedestal_mago_v245.height = 0.5
-	malla_pedestal_mago_v245.radial_segments = 24
-	var visual_pedestal_mago_v245 = MeshInstance3D.new()
-	visual_pedestal_mago_v245.mesh = malla_pedestal_mago_v245
-	var material_pedestal_mago_v245 = StandardMaterial3D.new()
-	material_pedestal_mago_v245.albedo_color = Color("#30213e")
-	material_pedestal_mago_v245.roughness = 0.95
-	visual_pedestal_mago_v245.material_override = material_pedestal_mago_v245
-	visual_pedestal_mago_v245.position.y = 0.25
-	pedestal_mago_v245.add_child(visual_pedestal_mago_v245)
-	var col_pedestal_mago_v245 = CollisionShape3D.new()
-	var forma_pedestal_mago_v245 = CylinderShape3D.new()
-	forma_pedestal_mago_v245.radius = 3.4
-	forma_pedestal_mago_v245.height = 0.5
-	col_pedestal_mago_v245.shape = forma_pedestal_mago_v245
-	col_pedestal_mago_v245.position.y = 0.25
-	pedestal_mago_v245.add_child(col_pedestal_mago_v245)
-	mago.global_position.y = 0.58
+	# Busca suelo caminable en el punto y alrededor del mago. El rayo alto cubre
+	# toda la altura del GLB, incluso si el terreno está bastante por encima del mar.
+	var radios_busqueda_v249: Array[float] = [0.0, 4.0, 8.0, 12.0]
+	var mejor_punto_suelo_v249 = Vector3.ZERO
+	var mejor_distancia_suelo_v249 = INF
+	var encontro_suelo_v249 = false
+	for radio_busqueda_v249 in radios_busqueda_v249:
+		for paso_busqueda_v249 in range(8 if radio_busqueda_v249 > 0.0 else 1):
+			var angulo_busqueda_v249 = TAU * float(paso_busqueda_v249) / 8.0
+			var desplazamiento_busqueda_v249 = Vector2(cos(angulo_busqueda_v249), sin(angulo_busqueda_v249)) * radio_busqueda_v249
+			var punto_rayo_v249 = mago.global_position + Vector3(desplazamiento_busqueda_v249.x, 0.0, desplazamiento_busqueda_v249.y)
+			var origen_rayo_v249 = Vector3(punto_rayo_v249.x, 700.0, punto_rayo_v249.z)
+			var destino_rayo_v249 = Vector3(punto_rayo_v249.x, -30.0, punto_rayo_v249.z)
+			var consulta_rayo_v249 = PhysicsRayQueryParameters3D.create(origen_rayo_v249, destino_rayo_v249)
+			consulta_rayo_v249.collision_mask = 1
+			consulta_rayo_v249.exclude = [mago.get_rid()]
+			var resultado_rayo_v249 = get_world_3d().direct_space_state.intersect_ray(consulta_rayo_v249)
+			if resultado_rayo_v249.is_empty() or not resultado_rayo_v249.has("position") or not resultado_rayo_v249.has("normal"):
+				continue
+			var punto_suelo_v249: Vector3 = resultado_rayo_v249["position"]
+			var normal_suelo_v249: Vector3 = resultado_rayo_v249["normal"]
+			if normal_suelo_v249.y <= 0.45 or punto_suelo_v249.y < -0.60:
+				continue
+			var distancia_horizontal_v249 = Vector2(punto_suelo_v249.x - mago.global_position.x, punto_suelo_v249.z - mago.global_position.z).length()
+			if distancia_horizontal_v249 < mejor_distancia_suelo_v249:
+				mejor_distancia_suelo_v249 = distancia_horizontal_v249
+				mejor_punto_suelo_v249 = punto_suelo_v249
+				encontro_suelo_v249 = true
+		if encontro_suelo_v249 and radio_busqueda_v249 >= mejor_distancia_suelo_v249:
+			break
+
+	if encontro_suelo_v249:
+		mago.global_position = mejor_punto_suelo_v249 + Vector3(0.0, 0.12, 0.0)
+		mago.velocity = Vector3.ZERO
+		mago.visible = true
+		print("ECLIPSE V249: Mago de Sombras colocado sobre suelo real de la isla | posición=", mago.global_position)
+		return
+
+	# Último respaldo: a la altura del agua más unos metros, no debajo del mapa.
+	mago.global_position.y = 2.8
 	mago.velocity = Vector3.ZERO
-	push_warning("V245: Mago de Sombras colocado en su pedestal de respaldo.")
+	mago.visible = true
+	push_warning("V249: no se detectó una cara superior del GLB cerca del Mago de Sombras; se dejó visible sobre el nivel del océano.")
+	print("ECLIPSE V249: respaldo visible para el Mago de Sombras | posición=", mago.global_position)
 
 
 
