@@ -1,6 +1,6 @@
 extends Node3D
 
-# V265: escalera monumental desde el mar hasta la isla flotante y pasarela directa al castillo GLB.
+# V266: Crystal Palace de Sombras asentado en el mar, base sumergida y escalera costera corta.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -498,7 +498,7 @@ var danos = {
 
 func _posicion_spawn_isla_sombra_v242() -> Vector3:
 	# V246: punto fijo sobre la plataforma de llegada, a nivel de mar.
-	return Vector3(-916.0, 1.55, -918.0)
+	return Vector3(-916.0, 1.84, -918.0)
 
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
@@ -4646,13 +4646,6 @@ func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
 		var distancia_escalera_v259 = distancia_a_segmento_2d(Vector2(pos.x, pos.z), Vector2(inicio_escalera_v259.x, inicio_escalera_v259.z), Vector2(fin_escalera_v259.x, fin_escalera_v259.z))
 		if distancia_escalera_v259 <= float(get_meta("sombra_escalera_ancho_v259", 6.5)):
 			return true
-	# Acceso completo desde el muelle hasta la puerta del castillo flotante.
-	if has_meta("archimago_escalera_inicio_v265") and has_meta("archimago_escalera_fin_v265"):
-		var inicio_archimago: Vector3 = get_meta("archimago_escalera_inicio_v265")
-		var fin_archimago: Vector3 = get_meta("archimago_escalera_fin_v265")
-		var distancia_archimago = distancia_a_segmento_2d(Vector2(pos.x, pos.z), Vector2(inicio_archimago.x, inicio_archimago.z), Vector2(fin_archimago.x, fin_archimago.z))
-		if distancia_archimago <= float(get_meta("archimago_escalera_ancho_v265", 6.0)):
-			return true
 	for zona in zonas_tierra_segura:
 		var centro: Vector3 = zona["centro"]
 		var radio: Vector2 = zona["radio"]
@@ -5710,12 +5703,6 @@ func cerca_de_tierra(posicion: Vector3) -> bool:
 		var distancia_escalera_v259 = distancia_a_segmento_2d(Vector2(posicion.x, posicion.z), Vector2(inicio_escalera_v259.x, inicio_escalera_v259.z), Vector2(fin_escalera_v259.x, fin_escalera_v259.z))
 		if distancia_escalera_v259 <= float(get_meta("sombra_escalera_ancho_v259", 6.5)):
 			return true
-	if has_meta("archimago_escalera_inicio_v265") and has_meta("archimago_escalera_fin_v265"):
-		var inicio_archimago: Vector3 = get_meta("archimago_escalera_inicio_v265")
-		var fin_archimago: Vector3 = get_meta("archimago_escalera_fin_v265")
-		var distancia_archimago = distancia_a_segmento_2d(Vector2(posicion.x, posicion.z), Vector2(inicio_archimago.x, inicio_archimago.z), Vector2(fin_archimago.x, fin_archimago.z))
-		if distancia_archimago <= 9.0:
-			return true
 	for centro_isla in centros_islas:
 		var distancia = Vector2(posicion.x - centro_isla.x, posicion.z - centro_isla.z).length()
 		# Bajo la isla del Archimago hay agua; solo se considera tierra a la altura del suelo superior.
@@ -6099,7 +6086,7 @@ func crear_isla_volcanica_costera_v183(pos: Vector3) -> void:
 	print("ECLIPSE V187: isla costera | roca bajo el océano hasta -17m | colisión completa | suelo separado sin z-fighting")
 
 func crear_plataforma_inicio_isla_sombra_v242(pos_isla: Vector3) -> StaticBody3D:
-	var punto_inicio_v242 = pos_isla + Vector3(-16.0, 0.0, -18.0)
+	var punto_inicio_v242 = pos_isla + Vector3(-16.0, 0.34, -18.0)
 	var altar_inicio_v242 = StaticBody3D.new()
 	altar_inicio_v242.name = "Plataforma_Inicio_Isla_Sombras_V242"
 	altar_inicio_v242.position = punto_inicio_v242
@@ -6176,8 +6163,10 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		push_warning("V253: se encontró crystal-palace-island.glb, pero no se pudo instanciar.")
 		return false
 
-	# El modelo completo queda compacto y su base se hunde ligeramente en el mar.
-	visual_isla_sombra_v253.position.y -= 0.8
+	# El helper alinea la base del GLB con y=0.84: queda apoyada sobre la roca costera,
+	# igual que la Isla Volcánica, y no suspendida en el aire.
+	var altura_costa_sombra_v266 = 0.84
+	visual_isla_sombra_v253.position.y += altura_costa_sombra_v266
 	var superficies_tenidas_sombra_v253 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
 	var colisiones_terreno_sombra_v253 = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
 	var cantidad_colisiones = colisiones_terreno_sombra_v253
@@ -6187,37 +6176,48 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
 	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(38.0, 38.0), "circular": true})
-	# V263: anclaje rocoso sumergido, unido al fondo de la isla y con colisión física.
-	var anclaje_sombra_v263 = StaticBody3D.new()
-	anclaje_sombra_v263.name = "Anclaje_Rocoso_Sumergido_Sombras_V263"
-	anclaje_sombra_v263.position = pos
-	anclaje_sombra_v263.collision_layer = 4
-	anclaje_sombra_v263.collision_mask = 1
-	anclaje_sombra_v263.set_meta("ef_no_desactivar_colision", true)
-	add_child(anclaje_sombra_v263)
-	var roca_anclaje_v263 = MeshInstance3D.new()
-	roca_anclaje_v263.name = "Roca_Continua_Hasta_Fondo_V263"
-	var malla_anclaje_v263 = CylinderMesh.new()
-	malla_anclaje_v263.top_radius = 37.0
-	malla_anclaje_v263.bottom_radius = 22.0
-	malla_anclaje_v263.height = 38.0
-	malla_anclaje_v263.radial_segments = 48
-	roca_anclaje_v263.mesh = malla_anclaje_v263
-	var material_anclaje_v263 = StandardMaterial3D.new()
-	material_anclaje_v263.albedo_color = Color("#302737")
-	material_anclaje_v263.roughness = 1.0
-	roca_anclaje_v263.material_override = material_anclaje_v263
-	roca_anclaje_v263.position.y = -19.2
-	roca_anclaje_v263.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	anclaje_sombra_v263.add_child(roca_anclaje_v263)
-	var colision_anclaje_v263 = CollisionShape3D.new()
-	var forma_anclaje_v263 = CylinderShape3D.new()
-	forma_anclaje_v263.radius = 36.8
-	forma_anclaje_v263.height = 38.0
-	colision_anclaje_v263.shape = forma_anclaje_v263
-	colision_anclaje_v263.position.y = -19.2
-	anclaje_sombra_v263.add_child(colision_anclaje_v263)
-	# La plataforma de llegada se crea siempre, antes de que aparezca el jugador.
+	# Base costera real, como la Isla Volcánica: roca visible desde la playa hasta 17m bajo el mar.
+	var cuerpo_sombra_v266 = StaticBody3D.new()
+	cuerpo_sombra_v266.name = "Roca_Costera_Completa_Isla_Sombras_V266"
+	cuerpo_sombra_v266.position = pos
+	cuerpo_sombra_v266.collision_layer = 5
+	cuerpo_sombra_v266.collision_mask = 1
+	cuerpo_sombra_v266.set_meta("suelo_excavable", true)
+	cuerpo_sombra_v266.set_meta("ef_no_desactivar_colision", true)
+	add_child(cuerpo_sombra_v266)
+	var roca_sombra_v266 = MeshInstance3D.new()
+	roca_sombra_v266.name = "Roca_Submarina_Sombras_V266"
+	var forma_roca_sombra_v266 = CylinderMesh.new()
+	forma_roca_sombra_v266.top_radius = 37.8
+	forma_roca_sombra_v266.bottom_radius = 31.0
+	forma_roca_sombra_v266.height = 18.0
+	forma_roca_sombra_v266.radial_segments = 64
+	roca_sombra_v266.mesh = forma_roca_sombra_v266
+	var material_roca_sombra_v266 = StandardMaterial3D.new()
+	material_roca_sombra_v266.albedo_color = Color("#302737")
+	material_roca_sombra_v266.roughness = 1.0
+	roca_sombra_v266.material_override = material_roca_sombra_v266
+	roca_sombra_v266.position.y = altura_costa_sombra_v266 - 9.0
+	roca_sombra_v266.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cuerpo_sombra_v266.add_child(roca_sombra_v266)
+	var colision_roca_sombra_v266 = CollisionShape3D.new()
+	colision_roca_sombra_v266.name = "Colision_Roca_Hasta_Fondo_Sombras_V266"
+	var forma_colision_roca_sombra_v266 = CylinderShape3D.new()
+	forma_colision_roca_sombra_v266.radius = 37.7
+	forma_colision_roca_sombra_v266.height = 18.0
+	colision_roca_sombra_v266.shape = forma_colision_roca_sombra_v266
+	colision_roca_sombra_v266.position.y = altura_costa_sombra_v266 - 9.0
+	cuerpo_sombra_v266.add_child(colision_roca_sombra_v266)
+	# Superficie plana de costa, pegada al GLB y con colisión para caminar sin caer entre triángulos.
+	var colision_cima_sombra_v266 = CollisionShape3D.new()
+	colision_cima_sombra_v266.name = "Colision_Superficie_Isla_Sombras_V266"
+	var forma_cima_sombra_v266 = CylinderShape3D.new()
+	forma_cima_sombra_v266.radius = 37.7
+	forma_cima_sombra_v266.height = 0.18
+	colision_cima_sombra_v266.shape = forma_cima_sombra_v266
+	colision_cima_sombra_v266.position.y = altura_costa_sombra_v266 - 0.09
+	cuerpo_sombra_v266.add_child(colision_cima_sombra_v266)
+	# La plataforma inicial se asienta al mismo nivel que la costa del modelo.
 	if get_node_or_null("Plataforma_Inicio_Isla_Sombras_V242") == null:
 		crear_plataforma_inicio_isla_sombra_v242(pos)
 
@@ -6230,8 +6230,8 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	cartel_sombra_v253.modulate = Color("#c9a4e8")
 	add_child(cartel_sombra_v253)
 
-	call_deferred("_alinear_isla_sombra_al_mar_v253", visual_isla_sombra_v253, pos)
-	print("ECLIPSE V263: GLB de Sombras compacto y apoyado en base rocosa sumergida | colisiones GLB=", colisiones_terreno_sombra_v253, " | superficies violetas=", superficies_tenidas_sombra_v253, " | plataforma segura creada.")
+	call_deferred("_crear_escalera_costa_sombra_v266", pos)
+	print("ECLIPSE V266: Crystal Palace asentado en costa a y=0.84 | roca sumergida hasta -17m | colisiones GLB=", colisiones_terreno_sombra_v253, " | superficies violetas=", superficies_tenidas_sombra_v253, " | escalera costera corta.")
 	return true
 
 
@@ -6290,10 +6290,9 @@ func _alinear_isla_sombra_al_mar_v253(isla_glb: Node3D, pos_isla: Vector3) -> vo
 	if not is_instance_valid(isla_glb):
 		return
 	await get_tree().physics_frame
-	await get_tree().physics_frame
-	if not is_instance_valid(isla_glb):
-		return
-	_crear_escalera_isla_sombra_v246(pos_isla)
+	if is_instance_valid(isla_glb):
+		_crear_escalera_costa_sombra_v266(pos_isla)
+
 
 func _aplicar_tinte_isla_sombra_v245(raiz_isla: Node3D) -> int:
 	if raiz_isla == null or not is_instance_valid(raiz_isla):
@@ -6397,7 +6396,7 @@ func _crear_decoracion_isla_sombra_v245(pos_isla: Vector3) -> void:
 func _alinear_respaldo_sombra_v262(pos: Vector3) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	_crear_escalera_isla_sombra_v246(pos)
+	_crear_escalera_costa_sombra_v266(pos)
 
 
 func _suelo_sombra_v262(p: Vector3) -> Dictionary:
@@ -6406,130 +6405,56 @@ func _suelo_sombra_v262(p: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(q)
 
 
-func _crear_acceso_isla_flotante_archimago_v265(pos_isla: Vector3) -> void:
-	# Une tres piezas en una sola ruta caminable: muelle sobre el mar,
-	# escalera ascendente, superficie de la isla y entrada del Castle with keep GLB.
+func _crear_escalera_costa_sombra_v266(pos_isla: Vector3) -> void:
+	# Entrada costera corta, igual al diseño de la Isla Volcánica; no sube a una isla flotante.
 	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var acceso_anterior = get_node_or_null("Acceso_Isla_Flotante_Archimago_V265")
-	if acceso_anterior != null:
-		acceso_anterior.queue_free()
-
-	var castillo_archimago = get_node_or_null("Fortaleza_3") as Node3D
-	var punto_puerta = pos_isla + Vector3(-30.2, 0.0, -19.5)
-	if castillo_archimago != null:
-		# La entrada del Castle with keep mira hacia el frente local (+Z).
-		punto_puerta = castillo_archimago.to_global(Vector3(0.0, 0.0, 6.2))
-	punto_puerta.y = pos_isla.y + 0.16
-
-	var direccion_exterior = Vector3(punto_puerta.x - pos_isla.x, 0.0, punto_puerta.z - pos_isla.z)
-	if direccion_exterior.length_squared() < 0.001:
-		direccion_exterior = Vector3(-0.84, 0.0, -0.54)
-	direccion_exterior = direccion_exterior.normalized()
-
-	# La escalera llega a la parte superior de la isla, no a la punta decorativa inferior.
-	var punto_superior = pos_isla + direccion_exterior * 63.0
-	punto_superior.y = pos_isla.y + 0.16
-	var punto_inferior = pos_isla + direccion_exterior * 165.0
-	punto_inferior.y = -0.10
-	var vector_avance = punto_superior - punto_inferior
-	vector_avance.y = 0.0
-	var longitud = vector_avance.length()
-	if longitud < 1.0:
-		push_warning("V265: no se pudo calcular la longitud de la escalera del Archimago.")
-		return
-	var direccion_avance = vector_avance.normalized()
-	var yaw = atan2(-direccion_avance.z, direccion_avance.x)
-	var subida = punto_superior.y - punto_inferior.y
-	var inclinacion = atan2(subida, longitud)
-	var centro_rampa = (punto_inferior + punto_superior) * 0.5
-	var longitud_inclinada = sqrt(longitud * longitud + subida * subida)
-
-	var raiz_acceso = Node3D.new()
-	raiz_acceso.name = "Acceso_Isla_Flotante_Archimago_V265"
-	add_child(raiz_acceso)
-
-	# Muelle inferior: su cara superior queda por encima del agua, para bajar del barco.
+	var anterior = get_node_or_null("Escalera_Costa_Isla_Sombras_V266")
+	if anterior != null:
+		anterior.queue_free()
+	var raiz = Node3D.new()
+	raiz.name = "Escalera_Costa_Isla_Sombras_V266"
+	raiz.position = pos_isla
+	add_child(raiz)
+	var cantidad = 8
+	var z_exterior = 52.0
+	var z_interior = 37.0
+	var y_primero = -0.10
+	var y_ultimo = 0.84
+	for i in range(cantidad):
+		var t = float(i) / float(cantidad - 1)
+		var z = lerpf(z_exterior, z_interior, t)
+		var altura_superior = lerpf(y_primero, y_ultimo, t)
+		var peldaño = StaticBody3D.new()
+		peldaño.name = "Peldaño_Costa_Sombras_V266_%02d" % i
+		peldaño.position = Vector3(0.0, altura_superior - 0.15, z)
+		peldaño.collision_layer = 1
+		peldaño.collision_mask = 1
+		peldaño.set_meta("ef_no_desactivar_colision", true)
+		raiz.add_child(peldaño)
+		caja(peldaño, Vector3(8.0, 0.30, 2.55), Vector3.ZERO, Color("#49394f") if i % 2 == 0 else Color("#382b40"), false)
+		var colision = CollisionShape3D.new()
+		var forma = BoxShape3D.new()
+		forma.size = Vector3(8.0, 0.30, 2.55)
+		colision.shape = forma
+		peldaño.add_child(colision)
+	# Pequeño descanso sobre el agua: el primer escalón queda unido al muelle y al barco.
 	var muelle = StaticBody3D.new()
-	muelle.name = "Muelle_Inferior_Archimago_V265"
+	muelle.name = "Descanso_Muelle_Sombras_V266"
+	muelle.position = Vector3(0.0, y_primero - 0.15, z_exterior + 2.4)
 	muelle.collision_layer = 1
 	muelle.collision_mask = 1
 	muelle.set_meta("ef_no_desactivar_colision", true)
-	muelle.position = punto_inferior
-	raiz_acceso.add_child(muelle)
-	caja(muelle, Vector3(13.0, 0.42, 13.0), Vector3(0.0, -0.21, 0.0), Color("#393747"), true)
-
-	# Rampa física continua debajo de los escalones: evita huecos entre peldaños.
-	var cuerpo_rampa = StaticBody3D.new()
-	cuerpo_rampa.name = "Colision_Continua_Escalera_Archimago_V265"
-	cuerpo_rampa.collision_layer = 1
-	cuerpo_rampa.collision_mask = 1
-	cuerpo_rampa.set_meta("ef_no_desactivar_colision", true)
-	cuerpo_rampa.position = centro_rampa
-	cuerpo_rampa.rotation = Vector3(0.0, yaw, inclinacion)
-	raiz_acceso.add_child(cuerpo_rampa)
-	var forma_rampa = BoxShape3D.new()
-	forma_rampa.size = Vector3(longitud_inclinada + 1.0, 0.48, 8.0)
-	var colision_rampa = CollisionShape3D.new()
-	colision_rampa.name = "Colision_Rampa_Sin_Huecos_V265"
-	colision_rampa.shape = forma_rampa
-	cuerpo_rampa.add_child(colision_rampa)
-
-	# Escalones visibles y solapados; la altura final coincide con el suelo superior.
-	var cantidad_peldanos = 90
-	var profundidad_peldano = longitud / float(cantidad_peldanos)
-	for i in range(cantidad_peldanos):
-		var t = (float(i) + 1.0) / float(cantidad_peldanos)
-		var punto_peldano = punto_inferior.lerp(punto_superior, t)
-		punto_peldano.y -= 0.21
-		var color_peldano = Color("#484252") if i % 2 == 0 else Color("#353342")
-		caja(raiz_acceso, Vector3(profundidad_peldano + 0.18, 0.42, 7.8), punto_peldano, color_peldano, false)
-
-	# Barandas inclinadas siguiendo exactamente el mismo eje y la misma pendiente.
-	var barandas = Node3D.new()
-	barandas.name = "Barandas_Escalera_Archimago_V265"
-	barandas.position = centro_rampa
-	barandas.rotation = Vector3(0.0, yaw, inclinacion)
-	raiz_acceso.add_child(barandas)
-	for lado in [-1.0, 1.0]:
-		caja(barandas, Vector3(longitud_inclinada + 1.0, 0.42, 0.48), Vector3(0.0, 1.0, lado * 4.1), Color("#252638"), false)
-		for poste in range(0, 91, 10):
-			var t_poste = float(poste) / 90.0
-			var x_poste = lerpf(-longitud_inclinada * 0.5, longitud_inclinada * 0.5, t_poste)
-			caja(barandas, Vector3(0.38, 1.15, 0.38), Vector3(x_poste, 0.38, lado * 4.1), Color("#40394b"), false)
-
-	# Descanso de arriba: se solapa con el terreno circular de la isla flotante.
-	var descanso_superior = StaticBody3D.new()
-	descanso_superior.name = "Descanso_Superior_Isla_Archimago_V265"
-	descanso_superior.collision_layer = 1
-	descanso_superior.collision_mask = 1
-	descanso_superior.set_meta("ef_no_desactivar_colision", true)
-	descanso_superior.position = punto_superior
-	raiz_acceso.add_child(descanso_superior)
-	caja(descanso_superior, Vector3(13.0, 0.42, 12.0), Vector3(0.0, -0.21, 0.0), Color("#464151"), true)
-
-	# Pasarela a nivel del suelo que termina frente a la puerta del modelo GLB.
-	var puerta = punto_puerta
-	var tramo_pasarela = Vector3(puerta.x - punto_superior.x, 0.0, puerta.z - punto_superior.z)
-	var largo_pasarela = tramo_pasarela.length()
-	if largo_pasarela > 1.0:
-		var centro_pasarela = (punto_superior + puerta) * 0.5
-		var cuerpo_pasarela = StaticBody3D.new()
-		cuerpo_pasarela.name = "Pasarela_Entrada_Castillo_GLB_V265"
-		cuerpo_pasarela.collision_layer = 1
-		cuerpo_pasarela.collision_mask = 1
-		cuerpo_pasarela.set_meta("ef_no_desactivar_colision", true)
-		cuerpo_pasarela.position = centro_pasarela
-		cuerpo_pasarela.rotation.y = atan2(-tramo_pasarela.normalized().z, tramo_pasarela.normalized().x)
-		raiz_acceso.add_child(cuerpo_pasarela)
-		caja(cuerpo_pasarela, Vector3(largo_pasarela + 3.0, 0.42, 8.5), Vector3(0.0, -0.21, 0.0), Color("#464151"), true)
-
-	# Todo el corredor se considera suelo: el agua y el desembarco reconocen la escalera.
-	set_meta("archimago_escalera_inicio_v265", punto_inferior)
-	set_meta("archimago_escalera_fin_v265", puerta)
-	set_meta("archimago_escalera_ancho_v265", 6.0)
-	print("ECLIPSE V265: acceso conectado | muelle=", punto_inferior, " | isla=", punto_superior, " | puerta GLB=", puerta, " | castillo encontrado=", castillo_archimago != null)
-
+	raiz.add_child(muelle)
+	caja(muelle, Vector3(10.0, 0.30, 5.0), Vector3.ZERO, Color("#393444"), true)
+	# La ruta completa queda reconocida como suelo, y el mago aparece tierra adentro.
+	set_meta("sombra_escalera_inicio_v259", pos_isla + Vector3(0.0, y_primero, z_exterior + 4.0))
+	set_meta("sombra_escalera_fin_v259", pos_isla + Vector3(0.0, y_ultimo, z_interior - 1.0))
+	set_meta("sombra_escalera_ancho_v259", 5.2)
+	set_meta("sombra_costa_punto_v259", pos_isla + Vector3(0.0, y_ultimo, z_interior))
+	set_meta("sombra_costa_direccion_v259", Vector3(0.0, 0.0, 1.0))
+	set_meta("sombra_costa_altura_v259", y_ultimo)
+	call_deferred("_ubicar_mago_sombra_entrada_v259")
+	print("ECLIPSE V266: escalera corta conectada a la costa de Sombras | desde y=", y_primero, " hasta y=", y_ultimo, " | 8 peldaños.")
 
 func _crear_escalera_isla_sombra_v246(pos_isla: Vector3) -> void:
 	var anterior = get_node_or_null("Escalera_Sombras_Entrada_V257")
@@ -7055,8 +6980,7 @@ func _crear_isla_arcana_flotante_v246(pos: Vector3) -> void:
 	cartel_arcano_v246.modulate = Color("#c8c1ff")
 	add_child(cartel_arcano_v246)
 	# V265: la escalera se construye cuando ya existen la isla y Fortaleza_3 con su GLB.
-	call_deferred("_crear_acceso_isla_flotante_archimago_v265", pos)
-	print("ECLIPSE V265: isla flotante preparada para escalera y pasarela al castillo GLB | suelo=", pos.y + 0.16)
+	print("ECLIPSE V266: isla flotante del Archimago sin cambios | altura=", pos.y, " | suelo=", pos.y + 0.16)
 
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
@@ -7272,7 +7196,7 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	if indice == 4:
 		if get_node_or_null("Plataforma_Inicio_Isla_Sombras_V242") == null:
 			crear_plataforma_inicio_isla_sombra_v242(pos)
-		call_deferred("_crear_escalera_isla_sombra_v246", pos)
+		call_deferred("_crear_escalera_costa_sombra_v266", pos)
 
 
 # V196: buscador GLB flexible. Reconoce el nombre del archivo o una carpeta que contenga LOD0.glb.
