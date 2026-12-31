@@ -1,6 +1,6 @@
 extends Node3D
 
-# V242: nuevo punto de inicio en la Isla de las Sombras y plataforma de llegada despejada.
+# V243: conectar crystal-palace-island.glb a la Isla de las Sombras, con colisiones y punto de inicio alineado.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5951,7 +5951,7 @@ func crear_isla_volcanica_costera_v183(pos: Vector3) -> void:
 	add_child(cartel_v187)
 	print("ECLIPSE V187: isla costera | roca bajo el océano hasta -17m | colisión completa | suelo separado sin z-fighting")
 
-func crear_plataforma_inicio_isla_sombra_v242(pos_isla: Vector3) -> void:
+func crear_plataforma_inicio_isla_sombra_v242(pos_isla: Vector3) -> StaticBody3D:
 	var punto_inicio_v242 = pos_isla + Vector3(-50.0, 0.0, -30.0)
 	var altar_inicio_v242 = StaticBody3D.new()
 	altar_inicio_v242.name = "Plataforma_Inicio_Isla_Sombras_V242"
@@ -6000,9 +6000,118 @@ func crear_plataforma_inicio_isla_sombra_v242(pos_isla: Vector3) -> void:
 	cartel_inicio_v242.font_size = 22
 	cartel_inicio_v242.modulate = Color("#d7c5ec")
 	altar_inicio_v242.add_child(cartel_inicio_v242)
+	return altar_inicio_v242
+
+
+# V243: usa la isla completa del Crystal Palace; el cilindro provisional solo queda como respaldo.
+func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
+	var ruta_isla_sombra_v243 = "res://assets/models/isla_sombra/crystal-palace-island.glb"
+	if not ResourceLoader.exists(ruta_isla_sombra_v243):
+		var glb_sombra_encontrados_v243: Array[String] = []
+		_listar_glb_recursivos_v172("res://assets/models/isla_sombra", glb_sombra_encontrados_v243)
+		for ruta_encontrada_v243 in glb_sombra_encontrados_v243:
+			if ruta_encontrada_v243.get_file().to_lower() == "crystal-palace-island.glb":
+				ruta_isla_sombra_v243 = ruta_encontrada_v243
+				break
+	if not ResourceLoader.exists(ruta_isla_sombra_v243):
+		push_warning("V243: no se encontró crystal-palace-island.glb en res://assets/models/isla_sombra/. Se usará la isla provisional.")
+		return false
+
+	var visual_isla_sombra_v243 = _poner_glb_visual_v144(
+		self,
+		ruta_isla_sombra_v243,
+		"Isla_Crystal_Palace_Sombras_V243",
+		pos,
+		Vector3(170.0, 260.0, 170.0),
+		0.0
+	)
+	if visual_isla_sombra_v243 == null:
+		push_warning("V243: se encontró crystal-palace-island.glb, pero no se pudo instanciar. Se usará la isla provisional.")
+		return false
+
+	# Conserva las colisiones del GLB; si no trae, genera colisión sobre sus mallas.
+	_asegurar_colision_glb_edificio_v156(visual_isla_sombra_v243)
+	var colisiones_isla_sombra_v243 = visual_isla_sombra_v243.find_children("*", "CollisionShape3D", true, false)
+	if colisiones_isla_sombra_v243.is_empty():
+		# Respaldo físico oculto para evitar que el jugador caiga si el GLB no tiene geometría colisionable.
+		var soporte_isla_sombra_v243 = StaticBody3D.new()
+		soporte_isla_sombra_v243.name = "Soporte_Fisico_Isla_Sombras_V243"
+		soporte_isla_sombra_v243.collision_layer = 1
+		soporte_isla_sombra_v243.collision_mask = 1
+		soporte_isla_sombra_v243.set_meta("ef_no_desactivar_colision", true)
+		visual_isla_sombra_v243.add_child(soporte_isla_sombra_v243)
+		var col_soporte_isla_sombra_v243 = CollisionShape3D.new()
+		var forma_soporte_isla_sombra_v243 = CylinderShape3D.new()
+		forma_soporte_isla_sombra_v243.radius = 68.0
+		forma_soporte_isla_sombra_v243.height = 1.0
+		col_soporte_isla_sombra_v243.shape = forma_soporte_isla_sombra_v243
+		col_soporte_isla_sombra_v243.position.y = 0.5
+		soporte_isla_sombra_v243.add_child(col_soporte_isla_sombra_v243)
+		push_warning("V243: el GLB no ofreció colisiones; se añadió un soporte físico circular de respaldo.")
+	else:
+		print("ECLIPSE V243: Crystal Palace Island | colisiones disponibles=", colisiones_isla_sombra_v243.size())
+
+	centros_islas.append(pos)
+	objetos_mapa.append(pos)
+	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(82.0, 82.0)})
+	var plataforma_inicio_sombra_v243 = crear_plataforma_inicio_isla_sombra_v242(pos)
+	call_deferred("_ajustar_plataforma_inicio_isla_sombra_v243", plataforma_inicio_sombra_v243)
+	print("ECLIPSE V243: isla de las Sombras conectada | ", ruta_isla_sombra_v243, " | spawn=", _posicion_spawn_isla_sombra_v242())
+	return true
+
+
+func _ajustar_plataforma_inicio_isla_sombra_v243(plataforma: StaticBody3D) -> void:
+	if plataforma == null or not is_instance_valid(plataforma):
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_instance_valid(plataforma):
+		return
+	var origen_v243 = plataforma.global_position + Vector3(0.0, 450.0, 0.0)
+	var destino_v243 = plataforma.global_position + Vector3(0.0, -550.0, 0.0)
+	var consulta_v243 = PhysicsRayQueryParameters3D.create(origen_v243, destino_v243)
+	consulta_v243.collision_mask = 1
+	consulta_v243.exclude = [plataforma.get_rid()]
+	var resultado_v243 = get_world_3d().direct_space_state.intersect_ray(consulta_v243)
+	if not resultado_v243.is_empty() and resultado_v243.has("position"):
+		plataforma.global_position.y = (resultado_v243["position"] as Vector3).y
+		print("ECLIPSE V243: plataforma de llegada alineada con el terreno de la isla.")
+
+
+func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
+	if nodo == null or not is_instance_valid(nodo):
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_instance_valid(nodo):
+		return
+	var origen_v243 = nodo.global_position + Vector3(0.0, 450.0, 0.0)
+	var destino_v243 = nodo.global_position + Vector3(0.0, -550.0, 0.0)
+	var consulta_v243 = PhysicsRayQueryParameters3D.create(origen_v243, destino_v243)
+	consulta_v243.collision_mask = 1
+	var exclusiones_v243: Array[RID] = []
+	if nodo is CollisionObject3D:
+		exclusiones_v243.append((nodo as CollisionObject3D).get_rid())
+	var plataforma_v243 = get_node_or_null("Plataforma_Inicio_Isla_Sombras_V242")
+	if plataforma_v243 is CollisionObject3D:
+		exclusiones_v243.append((plataforma_v243 as CollisionObject3D).get_rid())
+	consulta_v243.exclude = exclusiones_v243
+	var resultado_v243 = get_world_3d().direct_space_state.intersect_ray(consulta_v243)
+	if resultado_v243.is_empty() or not resultado_v243.has("position"):
+		push_warning("V243: no se encontró suelo bajo el punto de inicio de la Isla de las Sombras.")
+		return
+	var superficie_v243: Vector3 = resultado_v243["position"]
+	nodo.global_position.y = superficie_v243.y + 2.2
+	if nodo is CharacterBody3D:
+		(nodo as CharacterBody3D).velocity = Vector3.ZERO
+	print("ECLIPSE V243: jugador ubicado sobre la superficie de la Isla de las Sombras: ", nodo.global_position)
 
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
+	# V243: intenta cargar el GLB de la Isla de las Sombras antes de generar el terreno provisional.
+	if indice == 4 and _crear_isla_sombra_glb_v243(pos, nombre):
+		return
 	# V183: Isla de Fuego asentada en el agua; se usa el volcán del GLB, no su cono flotante.
 	if indice == 5:
 		crear_isla_volcanica_costera_v183(pos)
@@ -10290,7 +10399,10 @@ func crear_jugador():
 	if MODO_PRUEBA_ISLA_FUEGO_V171:
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", jugador, 1.0)
 	else:
-		print("ECLIPSE V242: punto de inicio en Isla de las Sombras: ", jugador.position)
+		print("ECLIPSE V243: punto de inicio en Isla de las Sombras: ", jugador.position)
+		# No modifica posiciones restauradas de partidas guardadas.
+		if datos_carga_pendiente_v139.is_empty():
+			call_deferred("_ajustar_jugador_inicio_isla_sombra_v243", jugador)
 
 	colision_jugador_v206 = CollisionShape3D.new()
 	forma_jugador_v206 = CapsuleShape3D.new()
