@@ -1,6 +1,6 @@
 extends Node3D
 
-# V261: escalera también en la isla de respaldo; el mago se apoya en el descanso y fuerza visibilidad real.
+# V262: Isla de Sombras compacta, costa al nivel del mar, escalera conectada y mago en tierra firme.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -4665,7 +4665,7 @@ func esta_en_agua(pos: Vector3) -> bool:
 		return true
 	# V254: el agua empieza justo fuera del perímetro físico de la Isla de Sombras.
 	var distancia_sombra_v254 = Vector2(pos.x + 900.0, pos.z + 900.0).length()
-	if not en_cueva and distancia_sombra_v254 > 84.8 and distancia_sombra_v254 < 180.0:
+	if not en_cueva and distancia_sombra_v254 > 38.0 and distancia_sombra_v254 < 180.0:
 		return true
 	return esta_en_mar(pos) or esta_en_lago_o_rio(pos)
 
@@ -4989,6 +4989,30 @@ func _aplicar_tinte_modelo_v223(raiz: Node3D, tinte: Color) -> int:
 	return superficies_tenidas_v223
 
 
+func _aplicar_morado_sombra_v262(raiz: Node3D) -> int:
+	var cantidad = 0
+	var mallas: Array[MeshInstance3D] = []
+	if raiz is MeshInstance3D:
+		mallas.append(raiz as MeshInstance3D)
+	for nodo in raiz.find_children("*", "MeshInstance3D", true, false):
+		mallas.append(nodo as MeshInstance3D)
+	for malla in mallas:
+		if malla == null or malla.mesh == null:
+			continue
+		for i in range(malla.mesh.get_surface_count()):
+			var original = malla.get_active_material(i)
+			var mat = StandardMaterial3D.new()
+			var brillo = 0.5
+			if original is StandardMaterial3D:
+				var c: Color = (original as StandardMaterial3D).albedo_color
+				brillo = clampf(c.get_luminance(), 0.25, 0.85)
+			mat.albedo_color = Color("#67308a").lerp(Color("#351344"), 1.0-brillo)
+			mat.roughness = 0.95
+			malla.set_surface_override_material(i, mat)
+			cantidad += 1
+	return cantidad
+
+
 func _resolver_modelo_mago_hielo_v259() -> String:
 	var rutas_directas_v259: Array[String] = [
 		"res://assets/models/magos/mago-hielo.glb",
@@ -5082,7 +5106,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				mago.set_meta("modelo_visual_mago_elemental_v170", modelo_glb_mago)
 				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
 				if es_mago_sombra_v223:
-					var superficies_mago_sombra_v253 = _aplicar_tinte_modelo_v223(modelo_glb_mago, Color(0.92, 0.34, 1.0, 1.0))
+					var superficies_mago_sombra_v253 = _aplicar_morado_sombra_v262(modelo_glb_mago)
 					print("ECLIPSE V253: Mago de Sombras reutiliza mago-hielo.glb teñido de morado | superficies=", superficies_mago_sombra_v253)
 				var animacion_reposo_v163 = _cambiar_animacion_mago_hielo_v163(mago, false)
 				print("ECLIPSE V253: GLB del Mago de Hielo cargado para ", nombre, " | escala vertical +22% | animación reposo=", animacion_reposo_v163)
@@ -6120,42 +6144,25 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		ruta_isla_sombra_v243,
 		"Isla_Crystal_Palace_Sombras_V253",
 		pos,
-		Vector3(170.0, 260.0, 170.0),
+		Vector3(76.0, 116.0, 76.0),
 		0.0
 	)
 	if visual_isla_sombra_v253 == null:
 		push_warning("V253: se encontró crystal-palace-island.glb, pero no se pudo instanciar.")
 		return false
 
-	# La base del GLB atraviesa el plano del océano: no queda suspendida ni se le agrega una isla visual falsa.
-	visual_isla_sombra_v253.position.y -= 0.36
-	var superficies_tenidas_sombra_v253 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
-	var colisiones_terreno_sombra_v253 = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
-
-	# Colisión interior invisible de respaldo. No crea una plataforma visible ni escalones;
-	# simplemente evita huecos de colisión en la parte central del GLB.
-	var soporte_fisico_sombra_v253 = StaticBody3D.new()
-	soporte_fisico_sombra_v253.name = "Soporte_Fisico_Invisible_Isla_Sombras_V253"
-	soporte_fisico_sombra_v253.position = pos
-	soporte_fisico_sombra_v253.collision_layer = 1
-	soporte_fisico_sombra_v253.collision_mask = 1
-	soporte_fisico_sombra_v253.set_meta("ef_no_desactivar_colision", true)
-	add_child(soporte_fisico_sombra_v253)
-	var colision_soporte_sombra_v253 = CollisionShape3D.new()
-	colision_soporte_sombra_v253.name = "Colision_Soporte_Costa_V253"
-	var forma_soporte_sombra_v253 = CylinderShape3D.new()
-	forma_soporte_sombra_v253.radius = 85.0
-	forma_soporte_sombra_v253.height = 0.36
-	colision_soporte_sombra_v253.shape = forma_soporte_sombra_v253
-	colision_soporte_sombra_v253.position = Vector3(0.0, 0.0, 0.0)
-	soporte_fisico_sombra_v253.add_child(colision_soporte_sombra_v253)
-
+	# El modelo completo queda compacto y su base se hunde ligeramente en el mar.
+	visual_isla_sombra_v253.position.y -= 0.8
+	_aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
+	var cantidad_colisiones = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
+	if cantidad_colisiones == 0:
+		visual_isla_sombra_v253.queue_free()
+		return false
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
-	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(84.8, 84.8), "circular": true})
+	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(38.0, 38.0), "circular": true})
+	# No se agrega un cilindro invisible sobre el terreno: la costa real manda.
 
-	# Decoración de Sombras sobre la isla GLB, sin plataforma de llegada ni escaleras.
-	_crear_decoracion_isla_sombra_v245(pos)
 	var cartel_sombra_v253 = Label3D.new()
 	cartel_sombra_v253.name = "Cartel_Isla_Sombras_V253"
 	cartel_sombra_v253.text = "ISLA DE LAS SOMBRAS"
@@ -6222,51 +6229,13 @@ func _crear_colisiones_terreno_isla_sombra_v253(raiz_glb: Node3D) -> int:
 
 
 func _alinear_isla_sombra_al_mar_v253(isla_glb: Node3D, pos_isla: Vector3) -> void:
-	if isla_glb == null or not is_instance_valid(isla_glb):
+	if not is_instance_valid(isla_glb):
 		return
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if not is_instance_valid(isla_glb):
 		return
-
-	# Toma muestras en la franja de playa, no sobre el castillo ni sobre el pico de la roca.
-	var muestras_playa_v253: Array[Vector3] = [
-		Vector3(-62.0, 0.0, -18.0),
-		Vector3(-58.0, 0.0, 12.0),
-		Vector3(-50.0, 0.0, -34.0),
-		Vector3(-35.0, 0.0, 52.0),
-		Vector3(18.0, 0.0, -62.0)
-	]
-	var encontro_playa_v253 = false
-	var altura_playa_v253 = INF
-	for desplazamiento_playa_v253 in muestras_playa_v253:
-		var punto_playa_v253 = pos_isla + desplazamiento_playa_v253
-		var origen_playa_v253 = Vector3(punto_playa_v253.x, 700.0, punto_playa_v253.z)
-		var destino_playa_v253 = Vector3(punto_playa_v253.x, -80.0, punto_playa_v253.z)
-		var consulta_playa_v253 = PhysicsRayQueryParameters3D.create(origen_playa_v253, destino_playa_v253)
-		consulta_playa_v253.collision_mask = 4
-		var resultado_playa_v253 = get_world_3d().direct_space_state.intersect_ray(consulta_playa_v253)
-		if resultado_playa_v253.is_empty() or not resultado_playa_v253.has("position") or not resultado_playa_v253.has("normal"):
-			continue
-		var normal_playa_v253: Vector3 = resultado_playa_v253["normal"]
-		var punto_suelo_playa_v253: Vector3 = resultado_playa_v253["position"]
-		if normal_playa_v253.y < 0.48 or punto_suelo_playa_v253.y < -40.0 or punto_suelo_playa_v253.y > 300.0:
-			continue
-		if not encontro_playa_v253 or punto_suelo_playa_v253.y < altura_playa_v253:
-			encontro_playa_v253 = true
-			altura_playa_v253 = punto_suelo_playa_v253.y
-
-	if encontro_playa_v253:
-		var ajuste_vertical_v253 = 0.20 - altura_playa_v253
-		isla_glb.global_position.y += ajuste_vertical_v253
-		isla_glb.force_update_transform()
-		print("ECLIPSE V253: GLB apoyado en el mar | nivel de playa=0.20 | ajuste vertical=", ajuste_vertical_v253)
-	else:
-		push_warning("V253: no se pudo medir la playa del GLB; se mantiene su base atravesando la superficie del océano.")
-
-	# V255: la escalera se crea después de alinear la isla para que su peldaño superior conecte con la costa.
 	_crear_escalera_isla_sombra_v246(pos_isla)
-
 
 func _aplicar_tinte_isla_sombra_v245(raiz_isla: Node3D) -> int:
 	if raiz_isla == null or not is_instance_valid(raiz_isla):
@@ -6367,159 +6336,99 @@ func _crear_decoracion_isla_sombra_v245(pos_isla: Vector3) -> void:
 		add_child(cristal_bajo_v245)
 
 
+func _alinear_respaldo_sombra_v262(pos: Vector3) -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_crear_escalera_isla_sombra_v246(pos)
+
+
+func _suelo_sombra_v262(p: Vector3) -> Dictionary:
+	var q = PhysicsRayQueryParameters3D.create(Vector3(p.x, 300.0, p.z), Vector3(p.x, -15.0, p.z))
+	q.collision_mask = 4
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
 func _crear_escalera_isla_sombra_v246(pos_isla: Vector3) -> void:
-	# V259: primero encuentra una cara de suelo real del GLB cerca de la costa.
-	# La ruta no depende de que el borde esté exactamente al este ni a 78 metros.
-	var raiz_anterior_v259 = get_node_or_null("Escalera_Sombras_Entrada_V257")
-	if raiz_anterior_v259 != null:
-		remove_child(raiz_anterior_v259)
-		raiz_anterior_v259.queue_free()
-
-	var mejor_punto_costa_v259 = pos_isla + Vector3(78.0, 0.20, 0.0)
-	var mejor_direccion_v259 = Vector3.RIGHT
-	var mejor_altura_v259 = 0.20
-	var mejor_puntuacion_v259 = INF
-	var encontro_costa_v259 = false
-	var radios_muestra_v259: Array[float] = [62.0, 66.0, 70.0, 74.0, 78.0, 82.0, 86.0, 90.0]
-
-	# Explora 24 direcciones y conserva el punto más exterior con una cara superior caminable.
-	for indice_angulo_v259 in range(24):
-		var angulo_v259 = TAU * float(indice_angulo_v259) / 24.0
-		var direccion_v259 = Vector3(cos(angulo_v259), 0.0, sin(angulo_v259)).normalized()
-		var punto_exterior_direccion_v259 = Vector3.ZERO
-		var radio_exterior_direccion_v259 = -1.0
-		for radio_muestra_v259 in radios_muestra_v259:
-			var punto_muestra_v259 = pos_isla + direccion_v259 * radio_muestra_v259
-			var origen_muestra_v259 = Vector3(punto_muestra_v259.x, 700.0, punto_muestra_v259.z)
-			var destino_muestra_v259 = Vector3(punto_muestra_v259.x, -20.0, punto_muestra_v259.z)
-			var consulta_muestra_v259 = PhysicsRayQueryParameters3D.create(origen_muestra_v259, destino_muestra_v259)
-			consulta_muestra_v259.collision_mask = 4
-			var resultado_muestra_v259 = get_world_3d().direct_space_state.intersect_ray(consulta_muestra_v259)
-			if resultado_muestra_v259.is_empty() or not resultado_muestra_v259.has("position") or not resultado_muestra_v259.has("normal"):
+	var anterior = get_node_or_null("Escalera_Sombras_Entrada_V257")
+	if anterior != null:
+		remove_child(anterior)
+		anterior.queue_free()
+	# Buscar una costa real, no un radio supuesto. El extremo superior queda dentro de la isla.
+	var dir = Vector3.RIGHT
+	var costa = Vector3.ZERO
+	var encontrado = false
+	for ang in [0.0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.62, -2.62, PI]:
+		var d = Vector3(cos(ang), 0, sin(ang))
+		for radio in range(42, 7, -1):
+			var p = pos_isla + d * float(radio)
+			var hit = _suelo_sombra_v262(p)
+			if hit.is_empty():
 				continue
-			var normal_muestra_v259: Vector3 = resultado_muestra_v259["normal"]
-			var posicion_muestra_v259: Vector3 = resultado_muestra_v259["position"]
-			if normal_muestra_v259.y < 0.58 or posicion_muestra_v259.y < -0.8 or posicion_muestra_v259.y > 8.0:
+			var h: Vector3 = hit["position"]
+			var normal: Vector3 = hit["normal"]
+			if normal.y < 0.65 or h.y < -0.5 or h.y > 4.0:
 				continue
-			if radio_muestra_v259 > radio_exterior_direccion_v259:
-				radio_exterior_direccion_v259 = radio_muestra_v259
-				punto_exterior_direccion_v259 = posicion_muestra_v259
-
-		if radio_exterior_direccion_v259 < 0.0:
-			continue
-		var desviacion_angulo_v259 = absf(wrapf(angulo_v259, -PI, PI))
-		var puntuacion_v259 = desviacion_angulo_v259 * 0.20 + absf(punto_exterior_direccion_v259.y - 0.20) * 0.55 + absf(radio_exterior_direccion_v259 - 80.0) * 0.015
-		if puntuacion_v259 < mejor_puntuacion_v259:
-			mejor_puntuacion_v259 = puntuacion_v259
-			mejor_punto_costa_v259 = punto_exterior_direccion_v259
-			mejor_direccion_v259 = direccion_v259
-			mejor_altura_v259 = punto_exterior_direccion_v259.y
-			encontro_costa_v259 = true
-
-	if not encontro_costa_v259:
-		# Respaldo: la isla tiene un soporte físico circular hasta 85m; la plataforma se solapa con él.
-		mejor_punto_costa_v259 = pos_isla + Vector3(78.0, 0.20, 0.0)
-		mejor_direccion_v259 = Vector3.RIGHT
-		mejor_altura_v259 = 0.20
-		push_warning("V259: no se detectó una cara de playa del GLB; se conecta la escalera al soporte físico de la isla.")
-
-	var direccion_horizontal_v259 = Vector3(mejor_direccion_v259.x, 0.0, mejor_direccion_v259.z).normalized()
-	var punto_tierra_v259 = mejor_punto_costa_v259 - direccion_horizontal_v259 * 4.0
-	var punto_mar_v259 = mejor_punto_costa_v259 + direccion_horizontal_v259 * 40.0
-	var altura_tierra_v259 = mejor_altura_v259 + 0.10
-	var altura_mar_v259 = -0.16
-	var longitud_horizontal_v259 = Vector2(punto_mar_v259.x - punto_tierra_v259.x, punto_mar_v259.z - punto_tierra_v259.z).length()
-	var centro_horizontal_v259 = (punto_tierra_v259 + punto_mar_v259) * 0.5
-	var yaw_escalera_v259 = atan2(-direccion_horizontal_v259.z, direccion_horizontal_v259.x)
-	var angulo_rampa_v259 = atan2(altura_mar_v259 - altura_tierra_v259, longitud_horizontal_v259)
-
-	var raiz_escalera_v259 = Node3D.new()
-	raiz_escalera_v259.name = "Escalera_Sombras_Entrada_V257"
-	add_child(raiz_escalera_v259)
-	raiz_escalera_v259.global_position = Vector3(centro_horizontal_v259.x, 0.0, centro_horizontal_v259.z)
-	raiz_escalera_v259.rotation.y = yaw_escalera_v259
-
-	# Guarda el corredor real: el sistema de nado y el desembarco lo tratarán como tierra.
-	self.set_meta("sombra_escalera_inicio_v259", punto_tierra_v259)
-	self.set_meta("sombra_escalera_fin_v259", punto_mar_v259)
-	self.set_meta("sombra_escalera_ancho_v259", 7.0)
-	self.set_meta("sombra_costa_punto_v259", mejor_punto_costa_v259)
-	self.set_meta("sombra_costa_direccion_v259", direccion_horizontal_v259)
-	self.set_meta("sombra_costa_altura_v259", mejor_altura_v259)
-
-	# Rampa de colisión continua bajo toda la subida; no hay un único hueco entre peldaños.
-	var cuerpo_rampa_v259 = StaticBody3D.new()
-	cuerpo_rampa_v259.name = "Rampa_Continua_Colision_Sombras_V259"
-	cuerpo_rampa_v259.collision_layer = 1
-	cuerpo_rampa_v259.collision_mask = 1
-	cuerpo_rampa_v259.set_meta("ef_no_desactivar_colision", true)
-	cuerpo_rampa_v259.position.y = (altura_tierra_v259 + altura_mar_v259) * 0.5
-	cuerpo_rampa_v259.rotation.z = angulo_rampa_v259
-	raiz_escalera_v259.add_child(cuerpo_rampa_v259)
-	var forma_rampa_v259 = BoxShape3D.new()
-	forma_rampa_v259.size = Vector3(longitud_horizontal_v259 + 2.2, 0.34, 12.0)
-	var colision_rampa_v259 = CollisionShape3D.new()
-	colision_rampa_v259.name = "Colision_Rampa_Continua_Sombras_V259"
-	colision_rampa_v259.shape = forma_rampa_v259
-	colision_rampa_v259.position.y = -0.17
-	cuerpo_rampa_v259.add_child(colision_rampa_v259)
-	caja(cuerpo_rampa_v259, Vector3(longitud_horizontal_v259 + 2.2, 0.34, 12.0), Vector3(0.0, -0.17, 0.0), Color("#352a40"), false)
-
-	# Descanso superior ancho que se mete 6m en la isla y se solapa con el último peldaño.
-	var largo_tierra_v259 = -longitud_horizontal_v259 * 0.5 + 1.5
-	var descansillo_tierra_v259 = StaticBody3D.new()
-	descansillo_tierra_v259.name = "Descansillo_Superior_Sombras_V259"
-	descansillo_tierra_v259.position = Vector3(largo_tierra_v259, altura_tierra_v259 - 0.16, 0.0)
-	descansillo_tierra_v259.collision_layer = 1
-	descansillo_tierra_v259.collision_mask = 1
-	descansillo_tierra_v259.set_meta("ef_no_desactivar_colision", true)
-	raiz_escalera_v259.add_child(descansillo_tierra_v259)
-	caja(descansillo_tierra_v259, Vector3(11.5, 0.32, 12.0), Vector3.ZERO, Color("#352a40"), true)
-
-	# 29 huellas solapadas y apoyadas en la misma rampa: visualmente se leen como una escalera unida.
-	var cantidad_peldanos_v259 = 29
-	var separacion_peldanos_v259 = longitud_horizontal_v259 / float(cantidad_peldanos_v259 - 1)
-	for i in range(cantidad_peldanos_v259):
-		var t_v259 = float(i) / float(cantidad_peldanos_v259 - 1)
-		var x_peldano_v259 = -longitud_horizontal_v259 * 0.5 + float(i) * separacion_peldanos_v259
-		var nivel_peldano_v259 = lerpf(altura_tierra_v259, altura_mar_v259, t_v259)
-		var visual_peldano_v259 = Node3D.new()
-		visual_peldano_v259.name = "Peldano_Conectado_Sombras_V259_%02d" % i
-		visual_peldano_v259.position = Vector3(x_peldano_v259, nivel_peldano_v259 - 0.17, 0.0)
-		raiz_escalera_v259.add_child(visual_peldano_v259)
-		var tono_piedra_v259 = Color("#302638") if i % 2 == 0 else Color("#493957")
-		caja(visual_peldano_v259, Vector3(separacion_peldanos_v259 + 0.30, 0.34, 11.8), Vector3.ZERO, tono_piedra_v259, false)
-		caja(visual_peldano_v259, Vector3(0.08, 0.055, 11.45), Vector3(-separacion_peldanos_v259 * 0.5, 0.175, 0.0), Color("#a35bd2"), false)
-
-	# Plataforma inferior conectada al primer escalón y situada encima de la superficie del océano.
-	var descansillo_mar_v259 = StaticBody3D.new()
-	descansillo_mar_v259.name = "Descansillo_Inferior_Mar_V259"
-	descansillo_mar_v259.position = Vector3(longitud_horizontal_v259 * 0.5 + 1.2, altura_mar_v259 - 0.11, 0.0)
-	descansillo_mar_v259.collision_layer = 1
-	descansillo_mar_v259.collision_mask = 1
-	descansillo_mar_v259.set_meta("ef_no_desactivar_colision", true)
-	raiz_escalera_v259.add_child(descansillo_mar_v259)
-	caja(descansillo_mar_v259, Vector3(4.2, 0.22, 12.0), Vector3.ZERO, Color("#352a40"), true)
-
-	# Dos luces violetas indican el principio y el final.
-	for indice_poste_v259 in range(2):
-		var poste_v259 = Node3D.new()
-		poste_v259.name = "Poste_Luz_Escalera_Sombras_V259_%02d" % indice_poste_v259
-		var x_poste_v259 = longitud_horizontal_v259 * 0.5 + 2.0 if indice_poste_v259 == 0 else -longitud_horizontal_v259 * 0.5 - 2.0
-		var y_poste_v259 = altura_mar_v259 + 1.5 if indice_poste_v259 == 0 else altura_tierra_v259 + 1.5
-		poste_v259.position = Vector3(x_poste_v259, y_poste_v259, 0.0)
-		raiz_escalera_v259.add_child(poste_v259)
-		crear_cilindro_visual(poste_v259, Vector3.ZERO, 0.10, 0.15, 3.0, Color("#30243a"), 8)
-		var luz_peldano_v259 = OmniLight3D.new()
-		luz_peldano_v259.position = Vector3(0.0, 1.35, 0.0)
-		luz_peldano_v259.light_color = Color("#a65bda")
-		luz_peldano_v259.light_energy = 1.3
-		luz_peldano_v259.omni_range = 11.0
-		poste_v259.add_child(luz_peldano_v259)
-
-	print("ECLIPSE V259: escalera unida a la costa del GLB | punto=", mejor_punto_costa_v259, " | dirección=", direccion_horizontal_v259, " | altura=", mejor_altura_v259, " | pasos=", cantidad_peldanos_v259)
+			# Verificar que hay suelo varios metros hacia el interior.
+			var interior = _suelo_sombra_v262(h - d * 5.0)
+			if interior.is_empty():
+				continue
+			var hi: Vector3 = interior["position"]
+			if absf(hi.y - h.y) > 2.0:
+				continue
+			costa = h
+			dir = d
+			encontrado = true
+			break
+		if encontrado:
+			break
+	if not encontrado:
+		push_warning("V262: no se encontró costa caminable; revisar colisiones del GLB.")
+		return
+	var arriba = costa - dir * 5.0
+	var hit_arriba = _suelo_sombra_v262(arriba)
+	if not hit_arriba.is_empty():
+		arriba.y = hit_arriba["position"].y + 0.10
+	else:
+		arriba.y = costa.y + 0.10
+	var abajo = costa + dir * 12.0
+	abajo.y = -0.12
+	var largo = Vector2(abajo.x-arriba.x, abajo.z-arriba.z).length()
+	var raiz = Node3D.new()
+	raiz.name = "Escalera_Sombras_Entrada_V257"
+	add_child(raiz)
+	raiz.global_position = Vector3((arriba.x+abajo.x)*0.5, 0, (arriba.z+abajo.z)*0.5)
+	raiz.rotation.y = atan2(-dir.z, dir.x)
+	set_meta("sombra_escalera_inicio_v259", arriba)
+	set_meta("sombra_escalera_fin_v259", abajo)
+	set_meta("sombra_escalera_ancho_v259", 3.4)
+	set_meta("sombra_costa_punto_v259", costa)
+	set_meta("sombra_costa_direccion_v259", dir)
+	set_meta("sombra_costa_altura_v259", arriba.y)
+	var rampa = StaticBody3D.new()
+	rampa.collision_layer = 1
+	rampa.set_meta("ef_no_desactivar_colision", true)
+	rampa.position.y = (arriba.y+abajo.y)*0.5 - 0.12
+	rampa.rotation.z = atan2(abajo.y-arriba.y, largo)
+	raiz.add_child(rampa)
+	var forma = BoxShape3D.new()
+	forma.size = Vector3(sqrt(largo*largo + pow(abajo.y-arriba.y, 2.0)) + 0.5, 0.24, 6.0)
+	var col = CollisionShape3D.new()
+	col.shape = forma
+	rampa.add_child(col)
+	var pasos = 24
+	var tramo = largo / float(pasos)
+	for i in range(pasos):
+		var t = (float(i)+0.5)/float(pasos)
+		var nivel = lerpf(arriba.y, abajo.y, t)
+		caja(raiz, Vector3(tramo+0.16, 0.28, 6.0), Vector3(-largo*0.5+tramo*(float(i)+0.5), nivel-0.14, 0), Color("#49364f") if i%2 == 0 else Color("#38283f"), false)
+	# Descanso superior solapado con el terreno, sin poner al mago sobre la escalera.
+	var descanso = StaticBody3D.new()
+	descanso.collision_layer = 1
+	descanso.set_meta("ef_no_desactivar_colision", true)
+	descanso.position = Vector3(-largo*0.5-1.0, arriba.y-0.16, 0)
+	raiz.add_child(descanso)
+	caja(descanso, Vector3(4.0, 0.32, 6.0), Vector3.ZERO, Color("#49364f"), true)
 	call_deferred("_ubicar_mago_sombra_entrada_v259")
-
 
 func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 	if mago == null or not is_instance_valid(mago):
@@ -6537,11 +6446,11 @@ func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 	malla_tunica_v246.radial_segments = 16
 	tunica_v246.mesh = malla_tunica_v246
 	var material_tunica_v246 = StandardMaterial3D.new()
-	material_tunica_v246.albedo_color = Color("#59366b")
+	material_tunica_v246.albedo_color = Color("#482052")
 	material_tunica_v246.roughness = 0.92
 	material_tunica_v246.emission_enabled = true
 	material_tunica_v246.emission = Color("#4c2367")
-	material_tunica_v246.emission_energy_multiplier = 0.70
+	material_tunica_v246.emission_energy_multiplier = 0.12
 	tunica_v246.material_override = material_tunica_v246
 	tunica_v246.position = Vector3(0.0, 1.05, 0.0)
 	figura_sombra_v246.add_child(tunica_v246)
@@ -6664,49 +6573,37 @@ func _forzar_visibilidad_mago_sombra_v250(mago: CharacterBody3D) -> void:
 
 
 func _ubicar_mago_sombra_entrada_v259(mago_objetivo: CharacterBody3D = null) -> void:
-	var mago_sombra_v259 = mago_objetivo
-	if mago_sombra_v259 == null or not is_instance_valid(mago_sombra_v259):
-		for candidato_mago_v259 in magos:
-			if is_instance_valid(candidato_mago_v259) and int(candidato_mago_v259.get_meta("indice_mago_v202", -1)) == 0:
-				mago_sombra_v259 = candidato_mago_v259 as CharacterBody3D
+	var mago = mago_objetivo
+	if mago == null or not is_instance_valid(mago):
+		for candidato in magos:
+			if is_instance_valid(candidato) and int(candidato.get_meta("indice_mago_v202", -1)) == 0:
+				mago = candidato as CharacterBody3D
 				break
-	if mago_sombra_v259 == null or not is_instance_valid(mago_sombra_v259):
+	if mago == null or not is_instance_valid(mago):
 		return
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	if not is_instance_valid(mago_sombra_v259):
+	if not is_instance_valid(mago) or not has_meta("sombra_costa_punto_v259"):
 		return
-
-	var punto_costa_v259: Vector3 = get_meta("sombra_costa_punto_v259", Vector3(-822.0, 0.20, -900.0))
-	var direccion_costa_v259: Vector3 = get_meta("sombra_costa_direccion_v259", Vector3.RIGHT)
-	direccion_costa_v259.y = 0.0
-	if direccion_costa_v259.length_squared() < 0.001:
-		direccion_costa_v259 = Vector3.RIGHT
-	direccion_costa_v259 = direccion_costa_v259.normalized()
-	# Lo coloca en tierra, delante del descanso superior y mirando a quienes llegan desde el mar.
-	var posicion_mago_v259 = punto_costa_v259 - direccion_costa_v259 * 7.0
-	var altura_suelo_mago_v259 = float(get_meta("sombra_costa_altura_v259", 0.20))
-	var altura_final_mago_v259 = altura_suelo_mago_v259 + 0.12
-	# Primero busca el suelo exacto bajo el personaje. La plataforma superior también es colisionable.
-	var origen_mago_v259 = Vector3(posicion_mago_v259.x, altura_suelo_mago_v259 + 18.0, posicion_mago_v259.z)
-	var destino_mago_v259 = Vector3(posicion_mago_v259.x, altura_suelo_mago_v259 - 18.0, posicion_mago_v259.z)
-	var consulta_mago_v259 = PhysicsRayQueryParameters3D.create(origen_mago_v259, destino_mago_v259)
-	consulta_mago_v259.collision_mask = 5
-	consulta_mago_v259.exclude = [mago_sombra_v259.get_rid()]
-	var resultado_mago_v259 = get_world_3d().direct_space_state.intersect_ray(consulta_mago_v259)
-	if not resultado_mago_v259.is_empty() and resultado_mago_v259.has("position") and resultado_mago_v259.has("normal"):
-		var normal_suelo_mago_v259: Vector3 = resultado_mago_v259["normal"]
-		var punto_suelo_mago_v259: Vector3 = resultado_mago_v259["position"]
-		if normal_suelo_mago_v259.y > 0.45:
-			altura_final_mago_v259 = punto_suelo_mago_v259.y + 0.12
-
-	mago_sombra_v259.global_position = Vector3(posicion_mago_v259.x, altura_final_mago_v259, posicion_mago_v259.z)
-	mago_sombra_v259.look_at(mago_sombra_v259.global_position + direccion_costa_v259, Vector3.UP)
-	mago_sombra_v259.velocity = Vector3.ZERO
-	mago_sombra_v259.force_update_transform()
-	_forzar_visibilidad_mago_sombra_v250(mago_sombra_v259)
-	print("ECLIPSE V260: Mago de Sombras colocado sobre el descanso superior | posición=", mago_sombra_v259.global_position, " | GLB hielo=", mago_sombra_v259.get_node_or_null("Modelo_Mago_Hielo_GLb_V159") != null)
-
+	var costa: Vector3 = get_meta("sombra_costa_punto_v259")
+	var dir: Vector3 = get_meta("sombra_costa_direccion_v259")
+	# 14 metros hacia el centro, fuera de la escalera. Solo acepta suelo del terreno (capa 3).
+	for distancia in [14.0, 11.0, 8.0, 6.0]:
+		var p = costa - dir * distancia
+		var hit = _suelo_sombra_v262(p)
+		if hit.is_empty():
+			continue
+		var n: Vector3 = hit["normal"]
+		var suelo: Vector3 = hit["position"]
+		if n.y < 0.6:
+			continue
+		mago.global_position = suelo + Vector3.UP * 0.18
+		mago.look_at(mago.global_position + dir, Vector3.UP)
+		mago.velocity = Vector3.ZERO
+		mago.set_meta("posicion_sombra_tierra_v262", mago.global_position)
+		_forzar_visibilidad_mago_sombra_v250(mago)
+		return
+	push_warning("V262: no se encontró suelo interior para el mago de sombras.")
 
 func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
 	if mago == null or not is_instance_valid(mago):
@@ -6985,7 +6882,36 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	if indice == 4:
 		if _crear_isla_sombra_glb_v243(pos, nombre):
 			return
-		push_warning("V253: no se pudo cargar el GLB de Sombras; se crea la isla costera de respaldo.")
+		# Respaldo compacto con la misma costa y capa física que el GLB.
+		var cuerpo = StaticBody3D.new()
+		cuerpo.position = pos
+		cuerpo.collision_layer = 4
+		cuerpo.set_meta("ef_no_desactivar_colision", true)
+		add_child(cuerpo)
+		var forma = CylinderShape3D.new()
+		forma.radius = 38.0
+		forma.height = 1.2
+		var col = CollisionShape3D.new()
+		col.shape = forma
+		col.position.y = -0.45
+		cuerpo.add_child(col)
+		var visual = MeshInstance3D.new()
+		var malla = CylinderMesh.new()
+		malla.top_radius = 38.0
+		malla.bottom_radius = 39.0
+		malla.height = 1.2
+		malla.radial_segments = 48
+		visual.mesh = malla
+		var material = StandardMaterial3D.new()
+		material.albedo_color = Color("#35273e")
+		visual.material_override = material
+		visual.position.y = -0.45
+		cuerpo.add_child(visual)
+		centros_islas.append(pos)
+		objetos_mapa.append(pos)
+		zonas_tierra_segura.append({"centro": pos, "radio": Vector2(38, 38), "circular": true})
+		call_deferred("_alinear_respaldo_sombra_v262", pos)
+		return
 	# V183: Isla de Fuego asentada en el agua; se usa el volcán del GLB, no su cono flotante.
 	if indice == 5:
 		crear_isla_volcanica_costera_v183(pos)
