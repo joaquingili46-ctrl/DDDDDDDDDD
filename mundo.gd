@@ -1,6 +1,6 @@
 extends Node3D
 
-# V271: escalera y rampa continua desde el mar hasta el terreno real del Crystal Palace GLB; isla incrustada en su base.
+# V272: corregido el orden de cálculo de altura para construir la escalera al Crystal Palace GLB sin identificadores sin declarar.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6470,6 +6470,7 @@ func _crear_escalera_costa_sombra_v270(pos_isla: Vector3) -> void:
 		radio_final_v270 = float(superficie_glb_v270["radius"])
 		print("ECLIPSE V270: superficie real del GLB encontrada | altura=", punto_final_v270.y, " | radio=", radio_final_v270)
 	punto_final_v270.y += 0.08
+	var altura_subida_v270 = maxf(0.0, punto_final_v270.y - 0.16)
 	var radio_inicio_v270 = maxf(62.0, radio_final_v270 + maxf(38.0, altura_subida_v270 * 1.25))
 	var punto_inicio_v270 = pos_isla + direccion_exterior_v270 * radio_inicio_v270 + Vector3.UP * 0.16
 	var delta_horizontal_v270 = Vector2(
@@ -6477,7 +6478,6 @@ func _crear_escalera_costa_sombra_v270(pos_isla: Vector3) -> void:
 		punto_final_v270.z - punto_inicio_v270.z
 	)
 	var distancia_horizontal_v270 = maxf(1.0, delta_horizontal_v270.length())
-	var altura_subida_v270 = maxf(0.0, punto_final_v270.y - punto_inicio_v270.y)
 	var cantidad_peldanos_v270 = clampi(
 		maxi(int(ceil(altura_subida_v270 / 0.36)), int(ceil(distancia_horizontal_v270 / 1.55))),
 		12,
