@@ -6912,9 +6912,9 @@ func crear_guardian_mina(pos: Vector3):
 func crear_mina(pos: Vector3, recurso: String, color: Color):
 	var nodo = StaticBody3D.new()
 	nodo.name = "Veta_" + recurso.replace(" ", "_")
-	# V232: el origen de los minerales queda en la cara superior del suelo de mina.
-	# Los GLB del helper se apoyan desde Y=0; antes la coordenada Y=1.0 los dejaba flotando.
-	nodo.position = pos - Vector3(0.0, 0.5, 0.0)
+	# V232: el origen de cada veta coincide con la cara superior del piso (Y local 0.655).
+	# Los GLB del helper apoyan su base en Y=0; así no flotan ni quedan enterrados.
+	nodo.position = pos - Vector3(0.0, 0.345, 0.0)
 	# La resistencia sigue la rareza y dureza del mineral; obsidiana es el nivel máximo.
 	var vida_mineral_v230 = 18
 	match recurso:
