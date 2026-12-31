@@ -1,6 +1,6 @@
 extends Node3D
 
-# V234: reparar bloque condicional vacío de nivel 3; conserva correcciones de minas V233.
+# V235: techo continuo en cámaras laterales; minerales visibles y seleccionables; barra de vida mejorada.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6639,16 +6639,18 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 
 		# Cámara lateral cerrada, con un extremo de unión abierto hacia el corredor.
 		var x_sala = lado * 54.5
-		caja_cueva(estructura, Vector3(25.0, 0.95, 23.2), Vector3(x_sala, 0.18, 0), piedra_suelo, true)
-		caja_cueva(estructura, Vector3(25.0, 1.0, 23.2), Vector3(x_sala, 7.55, 0), piedra_pared, true)
-		caja_cueva(estructura, Vector3(25.0, 8.2, 1.25), Vector3(x_sala, 3.8, -11.4), piedra_pared, true)
-		caja_cueva(estructura, Vector3(25.0, 8.2, 1.25), Vector3(x_sala, 3.8, 11.4), piedra_pared, true)
+		caja_cueva(estructura, Vector3(26.0, 0.95, 24.0), Vector3(x_sala, 0.18, 0), piedra_suelo, true)
+		# V235: TECHO REAL de la cámara lateral. Faltaba por completo en versiones anteriores.
+		# Se solapa con paredes y tapa el hueco abierto que se veía desde el interior.
+		caja_cueva(estructura, Vector3(26.0, 1.25, 24.0), Vector3(x_sala, 7.48, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(26.0, 8.2, 1.55), Vector3(x_sala, 3.8, -11.4), piedra_pared, true)
+		caja_cueva(estructura, Vector3(26.0, 8.2, 1.55), Vector3(x_sala, 3.8, 11.4), piedra_pared, true)
 		# V233: esquineros macizos que cubren las juntas entre pared lateral y pared de cierre.
 		for x_esquinero_v233 in [-11.5, 11.5]:
 			for z_esquinero_v233 in [-10.7, 10.7]:
 				caja_cueva(estructura, Vector3(1.9, 8.4, 1.9), Vector3(x_sala + x_esquinero_v233, 3.8, z_esquinero_v233), piedra_pared.lightened(0.05), true)
 		# Tapa exterior más ancha para que el final de la galería nunca quede abierto al cielo.
-		caja_cueva(estructura, Vector3(2.2, 8.2, 23.2), Vector3(lado * 66.0, 3.8, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(2.8, 8.5, 24.0), Vector3(lado * 66.0, 3.8, 0), piedra_pared, true)
 
 		# V196: si el pack trae un marco de soporte GLB, se usa en lugar de los postes básicos.
 		var ruta_soporte_mina_v196 = _buscar_glb_por_alias_v196(
@@ -6958,7 +6960,12 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 	visual_mineral_v233.position = Vector3(0.0, -0.345, 0.0)
 	nodo.add_child(visual_mineral_v233)
 	# Base baja y visible: nunca desaparece aunque falte el GLB o el importador no lo renderice.
-	esfera(visual_mineral_v233, Vector3(0.0, 0.14, 0.0), Vector3(1.75, 0.28, 1.5), Color("#55585a"))
+	esfera(visual_mineral_v233, Vector3(0.0, 0.20, 0.0), Vector3(1.95, 0.40, 1.70), Color("#55585a"))
+	# V235: veta de color grande y visible, siempre presente incluso cuando carga un GLB.
+	esfera(visual_mineral_v233, Vector3(-0.22, 0.43, -0.08), Vector3(0.74, 0.78, 0.68), color.darkened(0.10))
+	esfera(visual_mineral_v233, Vector3(0.38, 0.34, 0.20), Vector3(0.60, 0.64, 0.58), color.lightened(0.08))
+	crear_cono_visual(visual_mineral_v233, Vector3(-0.28, 0.72, -0.06), 0.23, 0.82, color.lightened(0.22))
+	crear_cono_visual(visual_mineral_v233, Vector3(0.42, 0.60, 0.18), 0.18, 0.62, color.lightened(0.30))
 
 	# V154: modelos de menas GLB opcionales. Si faltan, queda el mineral procedural original.
 	var candidatos_mena_v153: Array[String] = []
@@ -7017,9 +7024,8 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 		crear_cono_visual(visual_mineral_v233, Vector3(-0.48, 0.57, -0.10), 0.20, 0.62, color.lightened(0.22))
 		crear_cono_visual(visual_mineral_v233, Vector3(0.30, 0.54, 0.20), 0.17, 0.48, color.lightened(0.30))
 	else:
-		# Cristales pequeños delante de la base para que cada veta conserve color y lectura visual.
-		esfera(visual_mineral_v233, Vector3(-0.50, 0.30, 0.18), Vector3(0.20, 0.36, 0.18), color.lightened(0.12))
-		esfera(visual_mineral_v233, Vector3(0.45, 0.26, -0.16), Vector3(0.16, 0.28, 0.16), color.lightened(0.22))
+		# V235: el modelo GLB queda asentado apenas dentro de la roca, sin flotación.
+		# El racimo de color que siempre está presente evita que una veta parezca vacía.
 
 	if recurso in ["Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
 		var brillo_mineral = OmniLight3D.new()
@@ -7028,11 +7034,14 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 		brillo_mineral.light_energy = 0.38
 		brillo_mineral.light_color = color
 		nodo.add_child(brillo_mineral)
+	# V235: caja amplia y alta para que el rayo de cámara detecte la veta y muestre su vida.
+	# La base inferior coincide con el suelo y el borde superior alcanza la altura de la mira.
+	nodo.set_meta("mineral_hud_v235", true)
 	var col = CollisionShape3D.new()
-	var shape = SphereShape3D.new()
-	shape.radius = 0.9
+	var shape = BoxShape3D.new()
+	shape.size = Vector3(2.25, 2.25, 2.25)
 	col.shape = shape
-	col.position.y = 0.55
+	col.position = Vector3(0.0, 1.10, 0.0)
 	nodo.add_child(col)
 
 	# V224: etiqueta visible con el nombre exacto del mineral que representa esta veta.
@@ -10117,8 +10126,12 @@ func actualizar_objetivo_hud():
 		var hp = float(obj.get_meta("vida"))
 		var hp_max = maxf(1.0, float(obj.get_meta("vida_max", 1)))
 		var tipo = str(obj.get_meta("tipo", "Recurso")).capitalize()
-		barra_objetivo.text = tipo + "  " + str(int(hp)) + " / " + str(int(hp_max))
-		barra_recurso.value = hp / hp_max * 100.0
+		if tipo == "Mina" or bool(obj.get_meta("mineral_hud_v235", false)):
+			var nombre_mineral_v235 = str(obj.get_meta("recurso", "MINERAL")).to_upper()
+			barra_objetivo.text = nombre_mineral_v235 + "  |  VIDA " + str(int(hp)) + " / " + str(int(hp_max))
+		else:
+			barra_objetivo.text = tipo + "  " + str(int(hp)) + " / " + str(int(hp_max))
+		barra_recurso.value = clampf(hp / hp_max * 100.0, 0.0, 100.0)
 		barra_objetivo.show()
 		barra_recurso.show()
 	else:
@@ -10513,8 +10526,13 @@ func crear_interfaz():
 	barra_objetivo = Label.new()
 	interfaz.add_child(barra_objetivo)
 	barra_objetivo.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	barra_objetivo.position += Vector2(-110, 30)
-	barra_objetivo.size = Vector2(220, 26)
+	barra_objetivo.position += Vector2(-160, 30)
+	barra_objetivo.size = Vector2(320, 28)
+	barra_objetivo.add_theme_color_override("font_color", Color("#fff1c9"))
+	barra_objetivo.add_theme_color_override("font_shadow_color", Color("#111820"))
+	barra_objetivo.add_theme_constant_override("shadow_offset_x", 1)
+	barra_objetivo.add_theme_constant_override("shadow_offset_y", 1)
+	barra_objetivo.z_index = 8
 	barra_objetivo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	barra_objetivo.add_theme_font_size_override("font_size", 15)
 	barra_objetivo.hide()
@@ -10522,9 +10540,11 @@ func crear_interfaz():
 	barra_recurso = ProgressBar.new()
 	interfaz.add_child(barra_recurso)
 	barra_recurso.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	barra_recurso.position += Vector2(-90, 56)
-	barra_recurso.custom_minimum_size = Vector2(180, 8)
-	barra_recurso.size = Vector2(180, 8)
+	barra_recurso.position += Vector2(-125, 60)
+	barra_recurso.custom_minimum_size = Vector2(250, 13)
+	barra_recurso.size = Vector2(250, 13)
+	barra_recurso.z_index = 8
+	barra_recurso.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	barra_recurso.min_value = 0
 	barra_recurso.max_value = 100
 	barra_recurso.show_percentage = false
