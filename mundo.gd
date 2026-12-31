@@ -1,6 +1,6 @@
 extends Node3D
 
-# V252: Sombras usa el mismo terreno costero de las islas normales; sin escaleras ni plataforma.
+# V253: Isla de Sombras conserva su GLB sobre el mar, con colisiones de costa y Mago de Hielo teñido de morado.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5022,7 +5022,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.add_child(col)
 
 	var modelo_glb_mago: Node3D = null
-	if es_mago_hielo_v163:
+	if es_mago_hielo_v163 or es_mago_sombra_v223:
 		var ruta_mago_hielo = "res://assets/models/magos/mago-hielo.glb"
 		if ResourceLoader.exists(ruta_mago_hielo):
 			modelo_glb_mago = _poner_glb_visual_v144(
@@ -5042,8 +5042,11 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				mago.set_meta("posicion_base_modelo_hielo_v163", modelo_glb_mago.position)
 				mago.set_meta("modelo_visual_mago_elemental_v170", modelo_glb_mago)
 				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
+				if es_mago_sombra_v223:
+					var superficies_mago_sombra_v253 = _aplicar_tinte_modelo_v223(modelo_glb_mago, Color(0.92, 0.34, 1.0, 1.0))
+					print("ECLIPSE V253: Mago de Sombras reutiliza mago-hielo.glb teñido de morado | superficies=", superficies_mago_sombra_v253)
 				var animacion_reposo_v163 = _cambiar_animacion_mago_hielo_v163(mago, false)
-				print("ECLIPSE V163: Mago de Hielo GLB | escala vertical +22% | animación reposo=", animacion_reposo_v163)
+				print("ECLIPSE V253: GLB del Mago de Hielo cargado para ", nombre, " | escala vertical +22% | animación reposo=", animacion_reposo_v163)
 		else:
 			push_warning("ECLIPSE V163: no se encontró " + ruta_mago_hielo + ". Se usará el mago de respaldo.")
 
@@ -5078,7 +5081,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 
 	# V223: Mago de Sombras y Archimago usan un GLB humanoide real en vez de solo cajas.
 	# Se prioriza un modelo específico si se incorpora después; Wizard.glb ya existe en el proyecto como respaldo.
-	if modelo_glb_mago == null and (es_mago_sombra_v223 or es_archimago_v223):
+	if modelo_glb_mago == null and es_archimago_v223:
 		var alias_mago_v223: Array = ["archmage", "grand-wizard", "high-wizard", "arcane-wizard", "mage-19", "mage"] if es_archimago_v223 else ["shadow-mage", "shadow-wizard", "dark-wizard", "necromancer", "mage-19", "mage"]
 		var ruta_mago_especial_v223 = ""
 		# V245: para Sombras se carga primero el archivo exacto que ya colocaste en assets/models.
@@ -5135,8 +5138,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 			esfera(mago, Vector3(0.72, 2.2, 0), Vector3(0.42, 0.42, 0.42), color)
 
 	if es_mago_sombra_v223:
-		# V246: figura propia y visible garantizada incluso si Wizard.glb trae materiales oscuros.
-		_crear_visual_mago_sombra_v246(mago)
+		# V253: el guardián usa el mismo GLB del Mago de Hielo, teñido de morado; sin segunda figura superpuesta.
 		if modelo_glb_mago != null:
 			for nodo_malla_mago_v246 in modelo_glb_mago.find_children("*", "MeshInstance3D", true, false):
 				var malla_mago_v246 = nodo_malla_mago_v246 as MeshInstance3D
@@ -5165,7 +5167,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 		mago.global_position.y = 0.22
 		mago.velocity = Vector3.ZERO
 		_forzar_visibilidad_mago_sombra_v250(mago)
-		print("ECLIPSE V252: Mago de Sombras visible junto a la llegada de la playa: ", mago.global_position, " | Wizard.glb=", modelo_glb_mago != null)
+		call_deferred("_ajustar_mago_sombra_v245", mago)
+		print("ECLIPSE V253: Mago de Sombras con GLB de hielo morado en la entrada de la isla: ", mago.global_position, " | GLB cargado=", modelo_glb_mago != null)
 	if es_mago_fuego_v170 and not _resolver_isla_fuego_flotante_v178().is_empty():
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", mago, 0.05)
 
@@ -5641,7 +5644,8 @@ func cerca_de_tierra(posicion: Vector3) -> bool:
 		return true
 	for centro_isla in centros_islas:
 		var distancia = Vector2(posicion.x - centro_isla.x, posicion.z - centro_isla.z).length()
-		if distancia <= 73.0:
+		var radio_desembarco_v253 = 85.0 if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1 else 73.0
+		if distancia <= radio_desembarco_v253:
 			return true
 	return false
 
@@ -6078,49 +6082,157 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 				ruta_isla_sombra_v243 = ruta_encontrada_v243
 				break
 	if not ResourceLoader.exists(ruta_isla_sombra_v243):
-		push_warning("V243: no se encontró crystal-palace-island.glb en res://assets/models/isla_sombra/. Se usará la isla provisional.")
+		push_warning("V253: no se encontró crystal-palace-island.glb en res://assets/models/isla_sombra/. Se usará la isla costera de respaldo.")
 		return false
 
-	var visual_isla_sombra_v243 = _poner_glb_visual_v144(
+	var visual_isla_sombra_v253 = _poner_glb_visual_v144(
 		self,
 		ruta_isla_sombra_v243,
-		"Isla_Crystal_Palace_Sombras_V243",
+		"Isla_Crystal_Palace_Sombras_V253",
 		pos,
 		Vector3(170.0, 260.0, 170.0),
 		0.0
 	)
-	if visual_isla_sombra_v243 == null:
-		push_warning("V243: se encontró crystal-palace-island.glb, pero no se pudo instanciar. Se usará la isla provisional.")
+	if visual_isla_sombra_v253 == null:
+		push_warning("V253: se encontró crystal-palace-island.glb, pero no se pudo instanciar.")
 		return false
 
-	# V251: no se crea una segunda base debajo del GLB. La propia isla atraviesa
-	# la superficie del océano (y=-0.34) apenas 2 cm, sin quedar suspendida.
-	visual_isla_sombra_v243.position.y -= 0.36
-	var superficies_tenidas_sombra_v245 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v243)
-	print("ECLIPSE V251: tinte oscuro aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
-	var colisiones_terreno_sombra_v244 = _crear_colisiones_terreno_isla_sombra_v244(visual_isla_sombra_v243)
-	print("ECLIPSE V251: Crystal Palace colocada directamente en el mar | sin cilindro ni plataforma rocosa añadida | colisiones GLB=", colisiones_terreno_sombra_v244, ".")
+	# La base del GLB atraviesa el plano del océano: no queda suspendida ni se le agrega una isla visual falsa.
+	visual_isla_sombra_v253.position.y -= 0.36
+	var superficies_tenidas_sombra_v253 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
+	var colisiones_terreno_sombra_v253 = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
+
+	# Colisión interior invisible de respaldo. No crea una plataforma visible ni escalones;
+	# simplemente evita huecos de colisión en la parte central del GLB.
+	var soporte_fisico_sombra_v253 = StaticBody3D.new()
+	soporte_fisico_sombra_v253.name = "Soporte_Fisico_Invisible_Isla_Sombras_V253"
+	soporte_fisico_sombra_v253.position = pos
+	soporte_fisico_sombra_v253.collision_layer = 1
+	soporte_fisico_sombra_v253.collision_mask = 1
+	soporte_fisico_sombra_v253.set_meta("ef_no_desactivar_colision", true)
+	add_child(soporte_fisico_sombra_v253)
+	var colision_soporte_sombra_v253 = CollisionShape3D.new()
+	colision_soporte_sombra_v253.name = "Colision_Soporte_Costa_V253"
+	var forma_soporte_sombra_v253 = CylinderShape3D.new()
+	forma_soporte_sombra_v253.radius = 76.0
+	forma_soporte_sombra_v253.height = 0.36
+	colision_soporte_sombra_v253.shape = forma_soporte_sombra_v253
+	colision_soporte_sombra_v253.position = Vector3(0.0, 0.0, 0.0)
+	soporte_fisico_sombra_v253.add_child(colision_soporte_sombra_v253)
 
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
 	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(85.0, 85.0), "circular": true})
-	# V247: camino de tierra estrecho y transitable que sigue exactamente la escalera hasta el agua.
-	zonas_tierra_segura.append({"centro": pos + Vector3(98.0, 0.0, 0.0), "radio": Vector2(32.0, 5.2)})
-	var plataforma_inicio_sombra_v243 = crear_plataforma_inicio_isla_sombra_v242(pos)
-	# V247: la plataforma se alinea solo con una cara de suelo orientada hacia arriba.
-	call_deferred("_ajustar_plataforma_inicio_isla_sombra_v243", plataforma_inicio_sombra_v243)
-	# V252: no hay escalera; se llega desde el mar a la costa de la isla.
+
+	# Decoración de Sombras sobre la isla GLB, sin plataforma de llegada ni escaleras.
 	_crear_decoracion_isla_sombra_v245(pos)
-	var cartel_sombra_v245 = Label3D.new()
-	cartel_sombra_v245.name = "Cartel_Isla_Sombras_V245"
-	cartel_sombra_v245.text = "ISLA DE LAS SOMBRAS"
-	cartel_sombra_v245.position = pos + Vector3(0.0, 8.0, -48.0)
-	cartel_sombra_v245.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	cartel_sombra_v245.font_size = 30
-	cartel_sombra_v245.modulate = Color("#c9a4e8")
-	add_child(cartel_sombra_v245)
-	print("ECLIPSE V245: Isla de las Sombras | GLB=", ruta_isla_sombra_v243, " | colisiones de terreno=", colisiones_terreno_sombra_v244)
+	var cartel_sombra_v253 = Label3D.new()
+	cartel_sombra_v253.name = "Cartel_Isla_Sombras_V253"
+	cartel_sombra_v253.text = "ISLA DE LAS SOMBRAS"
+	cartel_sombra_v253.position = pos + Vector3(0.0, 8.0, -48.0)
+	cartel_sombra_v253.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_sombra_v253.font_size = 30
+	cartel_sombra_v253.modulate = Color("#c9a4e8")
+	add_child(cartel_sombra_v253)
+
+	call_deferred("_alinear_isla_sombra_al_mar_v253", visual_isla_sombra_v253, pos)
+	print("ECLIPSE V253: GLB Crystal Palace conservado sobre el océano | colisiones GLB=", colisiones_terreno_sombra_v253, " | superficies violetas=", superficies_tenidas_sombra_v253, " | sin escalera ni plataforma visible.")
 	return true
+
+
+func _crear_colisiones_terreno_isla_sombra_v253(raiz_glb: Node3D) -> int:
+	if raiz_glb == null or not is_instance_valid(raiz_glb):
+		return 0
+	var cuerpo_terreno_sombra_v253 = StaticBody3D.new()
+	cuerpo_terreno_sombra_v253.name = "Colisiones_Terreno_Crystal_Palace_V253"
+	# Capa 3 exclusiva del GLB: el jugador ya incluye esta capa en su máscara física.
+	cuerpo_terreno_sombra_v253.collision_layer = 4
+	cuerpo_terreno_sombra_v253.collision_mask = 1
+	cuerpo_terreno_sombra_v253.set_meta("ef_no_desactivar_colision", true)
+	raiz_glb.add_child(cuerpo_terreno_sombra_v253)
+
+	var mallas_sombra_v253: Array[MeshInstance3D] = []
+	if raiz_glb is MeshInstance3D:
+		mallas_sombra_v253.append(raiz_glb as MeshInstance3D)
+	for nodo_sombra_v253 in raiz_glb.find_children("*", "MeshInstance3D", true, false):
+		var malla_sombra_v253 = nodo_sombra_v253 as MeshInstance3D
+		if malla_sombra_v253 != null and malla_sombra_v253.mesh != null and not mallas_sombra_v253.has(malla_sombra_v253):
+			mallas_sombra_v253.append(malla_sombra_v253)
+
+	var inversa_raiz_sombra_v253: Transform3D = raiz_glb.global_transform.affine_inverse()
+	var creadas_sombra_v253 = 0
+	for malla_sombra_v253 in mallas_sombra_v253:
+		if malla_sombra_v253.mesh == null:
+			continue
+		malla_sombra_v253.force_update_transform()
+		var transformacion_sombra_v253: Transform3D = inversa_raiz_sombra_v253 * malla_sombra_v253.global_transform
+		var caja_sombra_v253: AABB = transformacion_sombra_v253 * malla_sombra_v253.get_aabb()
+		# Conserva suelo, acantilados, caminos y construcciones; omite adornos diminutos.
+		if caja_sombra_v253.size.x < 1.5 or caja_sombra_v253.size.z < 1.5 or caja_sombra_v253.size.x * caja_sombra_v253.size.z < 8.0:
+			continue
+		var caras_sombra_v253 = malla_sombra_v253.mesh.get_faces()
+		if caras_sombra_v253.size() < 3:
+			continue
+		var vertices_sombra_v253 = PackedVector3Array()
+		for vertice_sombra_v253 in caras_sombra_v253:
+			vertices_sombra_v253.append(transformacion_sombra_v253 * vertice_sombra_v253)
+		var forma_sombra_v253 = ConcavePolygonShape3D.new()
+		forma_sombra_v253.set_faces(vertices_sombra_v253)
+		forma_sombra_v253.backface_collision = true
+		var colision_sombra_v253 = CollisionShape3D.new()
+		colision_sombra_v253.name = "Colision_Malla_Terreno_V253_%03d" % creadas_sombra_v253
+		colision_sombra_v253.shape = forma_sombra_v253
+		cuerpo_terreno_sombra_v253.add_child(colision_sombra_v253)
+		creadas_sombra_v253 += 1
+
+	if creadas_sombra_v253 == 0:
+		cuerpo_terreno_sombra_v253.queue_free()
+		push_warning("V253: el GLB no ofreció caras trianguladas grandes; queda activo el soporte físico invisible interior.")
+	return creadas_sombra_v253
+
+
+func _alinear_isla_sombra_al_mar_v253(isla_glb: Node3D, pos_isla: Vector3) -> void:
+	if isla_glb == null or not is_instance_valid(isla_glb):
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_instance_valid(isla_glb):
+		return
+
+	# Toma muestras en la franja de playa, no sobre el castillo ni sobre el pico de la roca.
+	var muestras_playa_v253: Array[Vector3] = [
+		Vector3(-62.0, 0.0, -18.0),
+		Vector3(-58.0, 0.0, 12.0),
+		Vector3(-50.0, 0.0, -34.0),
+		Vector3(-35.0, 0.0, 52.0),
+		Vector3(18.0, 0.0, -62.0)
+	]
+	var encontro_playa_v253 = false
+	var altura_playa_v253 = INF
+	for desplazamiento_playa_v253 in muestras_playa_v253:
+		var punto_playa_v253 = pos_isla + desplazamiento_playa_v253
+		var origen_playa_v253 = Vector3(punto_playa_v253.x, 700.0, punto_playa_v253.z)
+		var destino_playa_v253 = Vector3(punto_playa_v253.x, -80.0, punto_playa_v253.z)
+		var consulta_playa_v253 = PhysicsRayQueryParameters3D.create(origen_playa_v253, destino_playa_v253)
+		consulta_playa_v253.collision_mask = 4
+		var resultado_playa_v253 = get_world_3d().direct_space_state.intersect_ray(consulta_playa_v253)
+		if resultado_playa_v253.is_empty() or not resultado_playa_v253.has("position") or not resultado_playa_v253.has("normal"):
+			continue
+		var normal_playa_v253: Vector3 = resultado_playa_v253["normal"]
+		var punto_suelo_playa_v253: Vector3 = resultado_playa_v253["position"]
+		if normal_playa_v253.y < 0.48 or punto_suelo_playa_v253.y < -40.0 or punto_suelo_playa_v253.y > 300.0:
+			continue
+		if not encontro_playa_v253 or punto_suelo_playa_v253.y < altura_playa_v253:
+			encontro_playa_v253 = true
+			altura_playa_v253 = punto_suelo_playa_v253.y
+
+	if encontro_playa_v253:
+		var ajuste_vertical_v253 = 0.20 - altura_playa_v253
+		isla_glb.global_position.y += ajuste_vertical_v253
+		isla_glb.force_update_transform()
+		print("ECLIPSE V253: GLB apoyado en el mar | nivel de playa=0.20 | ajuste vertical=", ajuste_vertical_v253)
+	else:
+		push_warning("V253: no se pudo medir la playa del GLB; se mantiene su base atravesando la superficie del océano.")
 
 
 func _aplicar_tinte_isla_sombra_v245(raiz_isla: Node3D) -> int:
@@ -6447,7 +6559,7 @@ func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
 			var origen_rayo_v251 = Vector3(punto_rayo_v251.x, 700.0, punto_rayo_v251.z)
 			var destino_rayo_v251 = Vector3(punto_rayo_v251.x, -30.0, punto_rayo_v251.z)
 			var consulta_rayo_v251 = PhysicsRayQueryParameters3D.create(origen_rayo_v251, destino_rayo_v251)
-			consulta_rayo_v251.collision_mask = 1
+			consulta_rayo_v251.collision_mask = 4
 			consulta_rayo_v251.exclude = [mago.get_rid()]
 			var resultado_rayo_v251 = get_world_3d().direct_space_state.intersect_ray(consulta_rayo_v251)
 			if resultado_rayo_v251.is_empty() or not resultado_rayo_v251.has("position") or not resultado_rayo_v251.has("normal"):
@@ -6560,7 +6672,7 @@ func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
 	var origen_v243 = nodo.global_position + Vector3(0.0, 450.0, 0.0)
 	var destino_v243 = nodo.global_position + Vector3(0.0, -550.0, 0.0)
 	var consulta_v243 = PhysicsRayQueryParameters3D.create(origen_v243, destino_v243)
-	consulta_v243.collision_mask = 1
+	consulta_v243.collision_mask = 5
 	var exclusiones_v243: Array[RID] = []
 	if nodo is CollisionObject3D:
 		exclusiones_v243.append((nodo as CollisionObject3D).get_rid())
@@ -6696,8 +6808,11 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	if indice == 7:
 		_crear_isla_arcana_flotante_v246(pos)
 		return
-	# V252: la Isla de Sombras continúa por el generador de isla costera estándar,
-	# igual que las demás islas: playa y terreno a nivel del océano, sin escalera.
+	# V253: la Isla de Sombras usa el GLB descargado, asentado a nivel de costa.
+	if indice == 4:
+		if _crear_isla_sombra_glb_v243(pos, nombre):
+			return
+		push_warning("V253: no se pudo cargar el GLB de Sombras; se crea la isla costera de respaldo.")
 	# V183: Isla de Fuego asentada en el agua; se usa el volcán del GLB, no su cono flotante.
 	if indice == 5:
 		crear_isla_volcanica_costera_v183(pos)
