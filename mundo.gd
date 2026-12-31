@@ -1,6 +1,6 @@
 extends Node3D
 
-# V259: escalera y rampa se conectan al punto real de costa; mago de Sombras visible y ubicado en la entrada.
+# V260: visibilidad aplicada a VisualInstance3D, mago apoyado en la plataforma y escalera unida a la costa real.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6647,8 +6647,7 @@ func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 func _forzar_visibilidad_mago_sombra_v250(mago: CharacterBody3D) -> void:
 	if mago == null or not is_instance_valid(mago):
 		return
-	mago.visible = true
-	mago.modulate = Color.WHITE
+	# CharacterBody3D no tiene propiedades visuales: la visibilidad se aplica a cada VisualInstance3D.
 	for nodo_visual_v259 in mago.find_children("*", "VisualInstance3D", true, false):
 		var visual_v259 = nodo_visual_v259 as VisualInstance3D
 		if visual_v259 != null:
@@ -6673,6 +6672,11 @@ func _ubicar_mago_sombra_entrada_v259(mago_objetivo: CharacterBody3D = null) -> 
 				break
 	if mago_sombra_v259 == null or not is_instance_valid(mago_sombra_v259):
 		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_instance_valid(mago_sombra_v259):
+		return
+
 	var punto_costa_v259: Vector3 = get_meta("sombra_costa_punto_v259", Vector3(-822.0, 0.20, -900.0))
 	var direccion_costa_v259: Vector3 = get_meta("sombra_costa_direccion_v259", Vector3.RIGHT)
 	direccion_costa_v259.y = 0.0
@@ -6682,12 +6686,26 @@ func _ubicar_mago_sombra_entrada_v259(mago_objetivo: CharacterBody3D = null) -> 
 	# Lo coloca en tierra, delante del descanso superior y mirando a quienes llegan desde el mar.
 	var posicion_mago_v259 = punto_costa_v259 - direccion_costa_v259 * 7.0
 	var altura_suelo_mago_v259 = float(get_meta("sombra_costa_altura_v259", 0.20))
-	mago_sombra_v259.global_position = Vector3(posicion_mago_v259.x, altura_suelo_mago_v259 + 0.30, posicion_mago_v259.z)
+	var altura_final_mago_v259 = altura_suelo_mago_v259 + 0.12
+	# Primero busca el suelo exacto bajo el personaje. La plataforma superior también es colisionable.
+	var origen_mago_v259 = Vector3(posicion_mago_v259.x, altura_suelo_mago_v259 + 18.0, posicion_mago_v259.z)
+	var destino_mago_v259 = Vector3(posicion_mago_v259.x, altura_suelo_mago_v259 - 18.0, posicion_mago_v259.z)
+	var consulta_mago_v259 = PhysicsRayQueryParameters3D.create(origen_mago_v259, destino_mago_v259)
+	consulta_mago_v259.collision_mask = 5
+	consulta_mago_v259.exclude = [mago_sombra_v259.get_rid()]
+	var resultado_mago_v259 = get_world_3d().direct_space_state.intersect_ray(consulta_mago_v259)
+	if not resultado_mago_v259.is_empty() and resultado_mago_v259.has("position") and resultado_mago_v259.has("normal"):
+		var normal_suelo_mago_v259: Vector3 = resultado_mago_v259["normal"]
+		var punto_suelo_mago_v259: Vector3 = resultado_mago_v259["position"]
+		if normal_suelo_mago_v259.y > 0.45:
+			altura_final_mago_v259 = punto_suelo_mago_v259.y + 0.12
+
+	mago_sombra_v259.global_position = Vector3(posicion_mago_v259.x, altura_final_mago_v259, posicion_mago_v259.z)
 	mago_sombra_v259.look_at(mago_sombra_v259.global_position + direccion_costa_v259, Vector3.UP)
 	mago_sombra_v259.velocity = Vector3.ZERO
-	mago_sombra_v259.visible = true
+	mago_sombra_v259.force_update_transform()
 	_forzar_visibilidad_mago_sombra_v250(mago_sombra_v259)
-	print("ECLIPSE V259: Mago de Sombras reubicado delante de la escalera | posición=", mago_sombra_v259.global_position, " | GLB=", mago_sombra_v259.get_node_or_null("Modelo_Mago_Hielo_GLb_V159") != null)
+	print("ECLIPSE V260: Mago de Sombras colocado sobre el descanso superior | posición=", mago_sombra_v259.global_position, " | GLB hielo=", mago_sombra_v259.get_node_or_null("Modelo_Mago_Hielo_GLb_V159") != null)
 
 
 func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
