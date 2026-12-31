@@ -1,6 +1,6 @@
 extends Node3D
 
-# V235: techo continuo en cámaras laterales; minerales visibles y seleccionables; barra de vida mejorada.
+# V236: corregir bloque vacío de minerales; conserva techo cerrado, vetas visibles y barra de vida V235.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -7024,8 +7024,9 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 		crear_cono_visual(visual_mineral_v233, Vector3(-0.48, 0.57, -0.10), 0.20, 0.62, color.lightened(0.22))
 		crear_cono_visual(visual_mineral_v233, Vector3(0.30, 0.54, 0.20), 0.17, 0.48, color.lightened(0.30))
 	else:
-		# V235: el modelo GLB queda asentado apenas dentro de la roca, sin flotación.
-		# El racimo de color que siempre está presente evita que una veta parezca vacía.
+		# V235: el modelo GLB queda asentado apenas dentro de la roca.
+		# El racimo de color anterior permanece visible como detalle de apoyo.
+		pass
 
 	if recurso in ["Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
 		var brillo_mineral = OmniLight3D.new()
