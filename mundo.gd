@@ -1,6 +1,6 @@
 extends Node3D
 
-# V244: colisiones independientes del terreno de Sombras, plataforma de respaldo y rescate anti-caídas del mapa.
+# V245: escalera de acceso al mar, estética oscura y Mago de Sombras visible y ajustado al terreno.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -2769,7 +2769,7 @@ func crear_mundo():
 	crear_torre_arcana(Vector3(-900, 0, -900) + Vector3(8, 0, -8), Color("#8066a8"))
 	crear_torre_arcana(Vector3(-900, 0, 900) + Vector3(8, 0, -8), Color("#7bb7db"))
 	crear_torre_arcana(Vector3(900, 0, 900) + Vector3(8, 0, -8), Color("#9c80de"))
-	crear_mago(Vector3(-900, 0, -900) + Vector3(-22, 0, 22), "Mago de sombras", Color("#79589f"), 0)
+	crear_mago(Vector3(-900, 0, -900) + Vector3(-10, 0, 0), "Mago de sombras", Color("#79589f"), 0)
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
 	crear_mago(Vector3(900, 0, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
@@ -5070,7 +5070,12 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	# Se prioriza un modelo específico si se incorpora después; Wizard.glb ya existe en el proyecto como respaldo.
 	if modelo_glb_mago == null and (es_mago_sombra_v223 or es_archimago_v223):
 		var alias_mago_v223: Array = ["archmage", "grand-wizard", "high-wizard", "arcane-wizard", "mage-19", "mage"] if es_archimago_v223 else ["shadow-mage", "shadow-wizard", "dark-wizard", "necromancer", "mage-19", "mage"]
-		var ruta_mago_especial_v223 = _buscar_glb_por_alias_v196(alias_mago_v223, "magos")
+		var ruta_mago_especial_v223 = ""
+		# V245: para Sombras se carga primero el archivo exacto que ya colocaste en assets/models.
+		if es_mago_sombra_v223 and ResourceLoader.exists("res://assets/models/Wizard.glb"):
+			ruta_mago_especial_v223 = "res://assets/models/Wizard.glb"
+		else:
+			ruta_mago_especial_v223 = _buscar_glb_por_alias_v196(alias_mago_v223, "magos")
 		if ruta_mago_especial_v223.is_empty() and ResourceLoader.exists("res://assets/models/Wizard.glb"):
 			ruta_mago_especial_v223 = "res://assets/models/Wizard.glb"
 		if not ruta_mago_especial_v223.is_empty():
@@ -5093,15 +5098,55 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 			push_warning("ECLIPSE V223: no se encontró GLB compatible para " + nombre + ".")
 
 	if modelo_glb_mago == null:
-		# Respaldo procedural para los otros guardianes y si el GLB de hielo no carga.
-		caja(mago, Vector3(0.9, 1.55, 0.65), Vector3(0, 0.95, 0), color, true)
-		esfera(mago, Vector3(0, 1.95, -0.05), Vector3(0.62, 0.62, 0.62), Color("#c8a88e"))
-		esfera(mago, Vector3(0, 2.02, -0.33), Vector3(0.48, 0.20, 0.16), Color("#241f33"))
-		caja(mago, Vector3(0.12, 2.1, 0.12), Vector3(0.72, 1.0, 0), Color("#59452f"))
-		esfera(mago, Vector3(0.72, 2.2, 0), Vector3(0.42, 0.42, 0.42), color)
+		if es_mago_sombra_v223:
+			# Respaldo propio: túnica negra, capucha y orbe violeta.
+			caja(mago, Vector3(1.15, 1.85, 0.82), Vector3(0, 1.05, 0), Color("#21172d"), true)
+			esfera(mago, Vector3(0, 2.05, -0.04), Vector3(0.60, 0.70, 0.58), Color("#38254b"))
+			var capucha_sombra_v245 = CylinderMesh.new()
+			capucha_sombra_v245.top_radius = 0.06
+			capucha_sombra_v245.bottom_radius = 0.72
+			capucha_sombra_v245.height = 0.78
+			var capucha_visual_sombra_v245 = MeshInstance3D.new()
+			capucha_visual_sombra_v245.mesh = capucha_sombra_v245
+			var material_capucha_sombra_v245 = StandardMaterial3D.new()
+			material_capucha_sombra_v245.albedo_color = Color("#17111f")
+			material_capucha_sombra_v245.roughness = 0.95
+			capucha_visual_sombra_v245.material_override = material_capucha_sombra_v245
+			capucha_visual_sombra_v245.position = Vector3(0, 2.78, 0)
+			mago.add_child(capucha_visual_sombra_v245)
+			caja(mago, Vector3(0.10, 2.7, 0.10), Vector3(0.78, 1.35, 0), Color("#24162f"), true)
+			esfera(mago, Vector3(0.78, 2.78, 0), Vector3(0.42, 0.42, 0.42), Color("#9f54e8"))
+		else:
+			# Respaldo procedural para los otros guardianes y si sus GLB no cargan.
+			caja(mago, Vector3(0.9, 1.55, 0.65), Vector3(0, 0.95, 0), color, true)
+			esfera(mago, Vector3(0, 1.95, -0.05), Vector3(0.62, 0.62, 0.62), Color("#c8a88e"))
+			esfera(mago, Vector3(0, 2.02, -0.33), Vector3(0.48, 0.20, 0.16), Color("#241f33"))
+			caja(mago, Vector3(0.12, 2.1, 0.12), Vector3(0.72, 1.0, 0), Color("#59452f"))
+			esfera(mago, Vector3(0.72, 2.2, 0), Vector3(0.42, 0.42, 0.42), color)
+
+	if es_mago_sombra_v223:
+		# Marcador permanente para encontrar al guardián aunque el GLB sea oscuro.
+		var nombre_mago_sombra_v245 = Label3D.new()
+		nombre_mago_sombra_v245.name = "Nombre_Mago_Sombras_V245"
+		nombre_mago_sombra_v245.text = "MAGO DE LAS SOMBRAS"
+		nombre_mago_sombra_v245.position = Vector3(0, 4.65, 0)
+		nombre_mago_sombra_v245.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		nombre_mago_sombra_v245.font_size = 22
+		nombre_mago_sombra_v245.modulate = Color("#d7a8ff")
+		mago.add_child(nombre_mago_sombra_v245)
+		var luz_mago_sombra_v245 = OmniLight3D.new()
+		luz_mago_sombra_v245.name = "Luz_Mago_Sombras_V245"
+		luz_mago_sombra_v245.position = Vector3(0, 2.8, 0)
+		luz_mago_sombra_v245.light_color = Color("#9d55df")
+		luz_mago_sombra_v245.light_energy = 1.8
+		luz_mago_sombra_v245.omni_range = 13.0
+		mago.add_child(luz_mago_sombra_v245)
 
 	magos.append(mago)
 	objetos_mapa.append(pos)
+	if es_mago_sombra_v223:
+		call_deferred("_ajustar_mago_sombra_v245", mago)
+		print("ECLIPSE V245: Mago de Sombras creado en ", pos, " | GLB=", modelo_glb_mago != null)
 	if es_mago_fuego_v170 and not _resolver_isla_fuego_flotante_v178().is_empty():
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", mago, 0.05)
 
@@ -6031,6 +6076,8 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 
 	# V244: crea colisiones propias para TODAS las mallas grandes del GLB.
 	# No se considera suficiente que el archivo tenga alguna colisión decorativa importada.
+	var superficies_tenidas_sombra_v245 = _aplicar_tinte_modelo_v223(visual_isla_sombra_v243, Color(0.42, 0.25, 0.58, 1.0))
+	print("ECLIPSE V245: tinte de sombras aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
 	var colisiones_terreno_sombra_v244 = _crear_colisiones_terreno_isla_sombra_v244(visual_isla_sombra_v243)
 	# Plataforma física inferior de emergencia; no depende de la jerarquía ni de la escala del GLB.
 	var soporte_isla_sombra_v244 = StaticBody3D.new()
@@ -6052,10 +6099,201 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
 	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(82.0, 82.0)})
+	# Corredor de tierra estrecho bajo la escalera; el agua comienza al salir del último peldaño.
+	zonas_tierra_segura.append({"centro": pos + Vector3(98.0, 0.0, -6.0), "radio": Vector2(34.0, 7.5)})
 	var plataforma_inicio_sombra_v243 = crear_plataforma_inicio_isla_sombra_v242(pos)
 	call_deferred("_ajustar_plataforma_inicio_isla_sombra_v243", plataforma_inicio_sombra_v243)
-	print("ECLIPSE V243: isla de las Sombras conectada | ", ruta_isla_sombra_v243, " | spawn=", _posicion_spawn_isla_sombra_v242())
+	call_deferred("_crear_escalera_isla_sombra_v245", pos)
+	_crear_decoracion_isla_sombra_v245(pos)
+	var cartel_sombra_v245 = Label3D.new()
+	cartel_sombra_v245.name = "Cartel_Isla_Sombras_V245"
+	cartel_sombra_v245.text = "ISLA DE LAS SOMBRAS"
+	cartel_sombra_v245.position = pos + Vector3(0.0, 8.0, -48.0)
+	cartel_sombra_v245.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_sombra_v245.font_size = 30
+	cartel_sombra_v245.modulate = Color("#c9a4e8")
+	add_child(cartel_sombra_v245)
+	print("ECLIPSE V245: Isla de las Sombras | GLB=", ruta_isla_sombra_v243, " | colisiones de terreno=", colisiones_terreno_sombra_v244)
 	return true
+
+
+func _crear_decoracion_isla_sombra_v245(pos_isla: Vector3) -> void:
+	# Obeliscos de roca oscura, fragmentos de obsidiana y luz violeta: identidad visual de Sombras.
+	var angulos_obeliscos_v245: Array[float] = [0.78, 2.35, 3.92, 5.48]
+	for indice_obelisco_v245 in range(angulos_obeliscos_v245.size()):
+		var angulo_obelisco_v245 = angulos_obeliscos_v245[indice_obelisco_v245]
+		var altura_obelisco_v245 = 7.0 + float(indice_obelisco_v245 % 2) * 2.0
+		var obelisco_v245 = MeshInstance3D.new()
+		obelisco_v245.name = "Obelisco_Sombra_V245_%02d" % indice_obelisco_v245
+		var malla_obelisco_v245 = CylinderMesh.new()
+		malla_obelisco_v245.top_radius = 0.08
+		malla_obelisco_v245.bottom_radius = 1.05
+		malla_obelisco_v245.height = altura_obelisco_v245
+		malla_obelisco_v245.radial_segments = 6
+		obelisco_v245.mesh = malla_obelisco_v245
+		var material_obelisco_v245 = StandardMaterial3D.new()
+		material_obelisco_v245.albedo_color = Color("#21182b")
+		material_obelisco_v245.roughness = 0.96
+		obelisco_v245.material_override = material_obelisco_v245
+		obelisco_v245.position = pos_isla + Vector3(cos(angulo_obelisco_v245) * 52.0, altura_obelisco_v245 * 0.5, sin(angulo_obelisco_v245) * 52.0)
+		add_child(obelisco_v245)
+
+		var cristal_obelisco_v245 = MeshInstance3D.new()
+		cristal_obelisco_v245.name = "Cristal_Obelisco_Sombra_V245_%02d" % indice_obelisco_v245
+		var malla_cristal_obelisco_v245 = SphereMesh.new()
+		malla_cristal_obelisco_v245.radius = 0.52
+		malla_cristal_obelisco_v245.height = 1.15
+		cristal_obelisco_v245.mesh = malla_cristal_obelisco_v245
+		var material_cristal_obelisco_v245 = StandardMaterial3D.new()
+		material_cristal_obelisco_v245.albedo_color = Color("#67358d")
+		material_cristal_obelisco_v245.emission_enabled = true
+		material_cristal_obelisco_v245.emission = Color("#8d42c5")
+		material_cristal_obelisco_v245.emission_energy_multiplier = 1.25
+		cristal_obelisco_v245.material_override = material_cristal_obelisco_v245
+		cristal_obelisco_v245.position = obelisco_v245.position + Vector3(0.0, altura_obelisco_v245 * 0.5 + 0.45, 0.0)
+		add_child(cristal_obelisco_v245)
+		var luz_obelisco_v245 = OmniLight3D.new()
+		luz_obelisco_v245.position = cristal_obelisco_v245.position
+		luz_obelisco_v245.light_color = Color("#8d42c5")
+		luz_obelisco_v245.light_energy = 1.15
+		luz_obelisco_v245.omni_range = 12.0
+		add_child(luz_obelisco_v245)
+
+	# Cristales bajos color púrpura, diferentes a los cristales helados originales.
+	for indice_cristal_v245 in range(7):
+		var angulo_cristal_v245 = TAU * float(indice_cristal_v245) / 7.0
+		var cristal_bajo_v245 = MeshInstance3D.new()
+		cristal_bajo_v245.name = "Fragmento_Obsidiana_Sombra_V245_%02d" % indice_cristal_v245
+		var malla_baja_v245 = CylinderMesh.new()
+		malla_baja_v245.top_radius = 0.03
+		malla_baja_v245.bottom_radius = 0.55
+		malla_baja_v245.height = 2.3
+		malla_baja_v245.radial_segments = 5
+		cristal_bajo_v245.mesh = malla_baja_v245
+		var material_bajo_v245 = StandardMaterial3D.new()
+		material_bajo_v245.albedo_color = Color("#382044")
+		material_bajo_v245.emission_enabled = true
+		material_bajo_v245.emission = Color("#51276e")
+		material_bajo_v245.emission_energy_multiplier = 0.55
+		cristal_bajo_v245.material_override = material_bajo_v245
+		cristal_bajo_v245.position = pos_isla + Vector3(cos(angulo_cristal_v245) * 31.0, 1.15, sin(angulo_cristal_v245) * 31.0)
+		add_child(cristal_bajo_v245)
+
+
+func _crear_escalera_isla_sombra_v245(pos_isla: Vector3) -> void:
+	# Escalera ancha por el lateral este. Se mide la altura real de la orilla antes de crear peldaños.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var punto_muestreo_v245 = pos_isla + Vector3(68.0, 0.0, -6.0)
+	var altura_inicio_v245 = 0.55
+	var encontro_suelo_v245 = false
+	for ajuste_z_v245 in [0.0, -5.0, 5.0, -10.0, 10.0]:
+		var origen_muestra_v245 = punto_muestreo_v245 + Vector3(0.0, 320.0, ajuste_z_v245)
+		var destino_muestra_v245 = punto_muestreo_v245 + Vector3(0.0, -320.0, ajuste_z_v245)
+		var consulta_muestra_v245 = PhysicsRayQueryParameters3D.create(origen_muestra_v245, destino_muestra_v245)
+		consulta_muestra_v245.collision_mask = 1
+		var resultado_muestra_v245 = get_world_3d().direct_space_state.intersect_ray(consulta_muestra_v245)
+		if not resultado_muestra_v245.is_empty() and resultado_muestra_v245.has("position") and resultado_muestra_v245.has("normal"):
+			var normal_muestra_v245: Vector3 = resultado_muestra_v245["normal"]
+			var posicion_muestra_v245: Vector3 = resultado_muestra_v245["position"]
+			if normal_muestra_v245.y > 0.48 and posicion_muestra_v245.y > -1.0:
+				altura_inicio_v245 = posicion_muestra_v245.y
+				punto_muestreo_v245.z = pos_isla.z - 6.0 + ajuste_z_v245
+				encontro_suelo_v245 = true
+				break
+	if not encontro_suelo_v245:
+		push_warning("V245: no se midió la orilla de la isla; la escalera usa la altura segura de respaldo.")
+	altura_inicio_v245 = maxf(altura_inicio_v245, -0.02)
+	var altura_agua_v245 = -0.34
+	var desnivel_v245 = maxf(0.36, altura_inicio_v245 - altura_agua_v245)
+	var cantidad_peldanos_v245 = clampi(int(ceil(desnivel_v245 / 0.22)) + 1, 4, 48)
+	var avance_peldano_v245 = 1.25
+	var x_inicio_v245 = pos_isla.x + 68.0
+	var z_escalera_v245 = punto_muestreo_v245.z
+	var material_peldano_a_v245 = Color("#34283d")
+	var material_peldano_b_v245 = Color("#51405e")
+
+	# Descansillo superior para unir la escalera con la costa.
+	var descansillo_v245 = StaticBody3D.new()
+	descansillo_v245.name = "Descansillo_Escalera_Sombras_V245"
+	descansillo_v245.position = Vector3(x_inicio_v245 - 2.2, altura_inicio_v245 - 0.22, z_escalera_v245)
+	descansillo_v245.collision_layer = 1
+	descansillo_v245.collision_mask = 1
+	add_child(descansillo_v245)
+	caja(descansillo_v245, Vector3(5.0, 0.44, 8.0), Vector3.ZERO, material_peldano_a_v245, true)
+
+	for indice_peldano_v245 in range(cantidad_peldanos_v245):
+		var fraccion_peldano_v245 = float(indice_peldano_v245) / float(maxi(1, cantidad_peldanos_v245 - 1))
+		var altura_cima_peldano_v245 = lerpf(altura_inicio_v245, altura_agua_v245, fraccion_peldano_v245)
+		var escalon_sombra_v245 = StaticBody3D.new()
+		escalon_sombra_v245.name = "Escalon_Isla_Sombras_V245_%02d" % indice_peldano_v245
+		escalon_sombra_v245.position = Vector3(x_inicio_v245 + float(indice_peldano_v245) * avance_peldano_v245, altura_cima_peldano_v245 - 0.22, z_escalera_v245)
+		escalon_sombra_v245.collision_layer = 1
+		escalon_sombra_v245.collision_mask = 1
+		add_child(escalon_sombra_v245)
+		var color_escalon_v245 = material_peldano_a_v245 if indice_peldano_v245 % 2 == 0 else material_peldano_b_v245
+		caja(escalon_sombra_v245, Vector3(1.62, 0.44, 7.0), Vector3.ZERO, color_escalon_v245, true)
+		# Bordes laterales bajos, también sólidos, para que los escalones se lean como una escalera.
+		caja(escalon_sombra_v245, Vector3(1.62, 0.62, 0.28), Vector3(0.0, 0.10, -3.42), Color("#211927"), false)
+		caja(escalon_sombra_v245, Vector3(1.62, 0.62, 0.28), Vector3(0.0, 0.10, 3.42), Color("#211927"), false)
+
+	var punto_final_escalera_v245 = x_inicio_v245 + float(cantidad_peldanos_v245 - 1) * avance_peldano_v245
+	print("ECLIPSE V245: escalera de Sombras creada | peldaños=", cantidad_peldanos_v245, " | desnivel=", desnivel_v245, " | final X=", punto_final_escalera_v245)
+
+
+func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
+	if mago == null or not is_instance_valid(mago):
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_instance_valid(mago):
+		return
+	var origen_mago_v245 = mago.global_position + Vector3(0.0, 300.0, 0.0)
+	var destino_mago_v245 = mago.global_position + Vector3(0.0, -300.0, 0.0)
+	var consulta_mago_v245 = PhysicsRayQueryParameters3D.create(origen_mago_v245, destino_mago_v245)
+	consulta_mago_v245.collision_mask = 1
+	consulta_mago_v245.exclude = [mago.get_rid()]
+	var resultado_mago_v245 = get_world_3d().direct_space_state.intersect_ray(consulta_mago_v245)
+	if not resultado_mago_v245.is_empty() and resultado_mago_v245.has("position"):
+		var suelo_mago_v245: Vector3 = resultado_mago_v245["position"]
+		if suelo_mago_v245.y > -1.0:
+			mago.global_position.y = suelo_mago_v245.y + 0.08
+			mago.velocity = Vector3.ZERO
+			print("ECLIPSE V245: Mago de Sombras apoyado en el terreno | y=", mago.global_position.y)
+			return
+
+	# Si el GLB no ofrece suelo justo en su posición, un pedestal propio evita que desaparezca bajo la isla.
+	var pedestal_mago_v245 = StaticBody3D.new()
+	pedestal_mago_v245.name = "Pedestal_Mago_Sombras_V245"
+	pedestal_mago_v245.position = Vector3(mago.global_position.x, 0.25, mago.global_position.z)
+	pedestal_mago_v245.collision_layer = 1
+	pedestal_mago_v245.collision_mask = 1
+	add_child(pedestal_mago_v245)
+	var malla_pedestal_mago_v245 = CylinderMesh.new()
+	malla_pedestal_mago_v245.top_radius = 3.4
+	malla_pedestal_mago_v245.bottom_radius = 3.8
+	malla_pedestal_mago_v245.height = 0.5
+	malla_pedestal_mago_v245.radial_segments = 24
+	var visual_pedestal_mago_v245 = MeshInstance3D.new()
+	visual_pedestal_mago_v245.mesh = malla_pedestal_mago_v245
+	var material_pedestal_mago_v245 = StandardMaterial3D.new()
+	material_pedestal_mago_v245.albedo_color = Color("#30213e")
+	material_pedestal_mago_v245.roughness = 0.95
+	visual_pedestal_mago_v245.material_override = material_pedestal_mago_v245
+	visual_pedestal_mago_v245.position.y = 0.25
+	pedestal_mago_v245.add_child(visual_pedestal_mago_v245)
+	var col_pedestal_mago_v245 = CollisionShape3D.new()
+	var forma_pedestal_mago_v245 = CylinderShape3D.new()
+	forma_pedestal_mago_v245.radius = 3.4
+	forma_pedestal_mago_v245.height = 0.5
+	col_pedestal_mago_v245.shape = forma_pedestal_mago_v245
+	col_pedestal_mago_v245.position.y = 0.25
+	pedestal_mago_v245.add_child(col_pedestal_mago_v245)
+	mago.global_position.y = 0.58
+	mago.velocity = Vector3.ZERO
+	push_warning("V245: Mago de Sombras colocado en su pedestal de respaldo.")
+
 
 
 func _crear_colisiones_terreno_isla_sombra_v244(raiz_glb: Node3D) -> int:
