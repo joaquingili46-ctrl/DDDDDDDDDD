@@ -1,6 +1,6 @@
 extends Node3D
 
-# V277: Mago de Sombras detiene la carrera al frenar, túnica morada oscura selectiva y colisiones de piso reforzadas.
+# V278: selección de túnica por superficie, Run se detiene según movimiento físico y piso con colisiones reforzadas.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5016,6 +5016,14 @@ func _aplicar_morado_sombra_v277(raiz: Node3D) -> int:
 		var nombre_malla_v277 = malla_v277.name.to_lower()
 		var limites_malla_v277 = malla_v277.get_aabb()
 		for superficie_v277 in range(malla_v277.mesh.get_surface_count()):
+			var limites_superficie_v277: AABB = limites_malla_v277
+			var arrays_superficie_v277 = malla_v277.mesh.surface_get_arrays(superficie_v277)
+			if arrays_superficie_v277.size() > Mesh.ARRAY_VERTEX:
+				var vertices_superficie_v277: PackedVector3Array = arrays_superficie_v277[Mesh.ARRAY_VERTEX]
+				if vertices_superficie_v277.size() > 0:
+					limites_superficie_v277 = AABB(vertices_superficie_v277[0], Vector3.ZERO)
+					for vertice_superficie_v277 in vertices_superficie_v277:
+						limites_superficie_v277 = limites_superficie_v277.expand(vertice_superficie_v277)
 			var original_v277 = malla_v277.get_active_material(superficie_v277)
 			if not (original_v277 is StandardMaterial3D):
 				continue
@@ -5038,12 +5046,12 @@ func _aplicar_morado_sombra_v277(raiz: Node3D) -> int:
 			# Respaldo limitado a una pieza azul del tamaño de una prenda, no al cuerpo entero.
 			var color_original_v277 = material_original_v277.albedo_color
 			var es_tela_azul_de_tunica_v277 = (
-				limites_malla_v277.size.y >= 0.95
-				and limites_malla_v277.size.y <= 2.25
-				and limites_malla_v277.size.x >= 0.45
-				and limites_malla_v277.size.x <= 1.85
-				and limites_malla_v277.size.z >= 0.30
-				and limites_malla_v277.size.z <= 1.45
+				limites_superficie_v277.size.y >= 0.95
+				and limites_superficie_v277.size.y <= 2.25
+				and limites_superficie_v277.size.x >= 0.45
+				and limites_superficie_v277.size.x <= 1.85
+				and limites_superficie_v277.size.z >= 0.30
+				and limites_superficie_v277.size.z <= 1.45
 				and color_original_v277.b > color_original_v277.r * 1.18
 				and color_original_v277.g > color_original_v277.r * 1.05
 				and color_original_v277.b > 0.20
@@ -5341,10 +5349,12 @@ func _activar_animaciones_mago_sombra_v275(mago: Node3D) -> void:
 				clips_iniciados_v275 += 1
 		else:
 			reproductor_v275.stop()
+	# El controlador cambia clips directamente en AnimationPlayer; un AnimationTree activo
+	# podría mantener un estado Run aunque el cuerpo ya se haya detenido.
 	for nodo_tree_v275 in modelo.find_children("*", "AnimationTree", true, false):
 		var arbol_v275 = nodo_tree_v275 as AnimationTree
 		if arbol_v275 != null:
-			arbol_v275.active = true
+			arbol_v275.active = false
 	mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", false)
 	mago.set_meta("estado_movimiento_mago_hielo_v163", false)
 	print("ECLIPSE V275: animación de reposo iniciada para Mago de Sombras | reproductores=", reproductores_v275.size(), " | clips=", clips_iniciados_v275)
