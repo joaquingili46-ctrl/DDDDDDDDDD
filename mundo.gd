@@ -1,6 +1,6 @@
 extends Node3D
 
-# V225: permite usar un GLB Mage genérico descargado en la carpeta magos como modelo compartido para Sombras y Archimago.
+# V226: reforma visual de minas: roca irregular, minerales teñidos y antorchas visibles en todas las cámaras.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -970,7 +970,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 225,
+		"version_guardado": 226,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -6163,14 +6163,23 @@ func _colocar_antorcha_mina_v197(padre: Node3D, posicion: Vector3, giro: float =
 	if not ruta.is_empty():
 		visual = _poner_glb_visual_v144(padre, ruta, "Antorcha_GLb_V197", posicion, Vector3(0.34, 1.35, 0.34), giro)
 	if visual == null:
-		push_warning("V197: no se pudo cargar el GLB de antorcha; comprobá low-poly-medieval-torch.glb en assets/models/antorchas.")
-	else:
-		var luz = OmniLight3D.new()
-		luz.position = posicion + Vector3(0.0, 0.88, 0.0)
-		luz.light_color = Color("#ffad65")
-		luz.light_energy = 0.72
-		luz.omni_range = 8.0
-		padre.add_child(luz)
+		push_warning("V226: no se encontró el GLB de antorcha; se crea un soporte de madera con llama provisional.")
+		crear_cilindro_visual(padre, posicion + Vector3(0.0, -0.08, 0.0), 0.045, 0.075, 0.62, Color("#62432d"), 7)
+		crear_rama_visual(padre, posicion + Vector3(0.0, -0.12, 0.0), posicion + Vector3(0.0, 0.08, 0.16), 0.045, Color("#795235"))
+		var llama_v226 = crear_cilindro_visual(
+			padre, posicion + Vector3(0.0, 0.42, 0.0),
+			0.015, 0.15, 0.34, Color("#ff8c36"), 6
+		)
+		llama_v226.rotation.x = PI
+		esfera(padre, posicion + Vector3(0.0, 0.48, 0.0), Vector3(0.10, 0.16, 0.10), Color("#ffd36a"))
+	var luz = OmniLight3D.new()
+	luz.name = "Luz_Antorcha_Mina_V226"
+	luz.position = posicion + Vector3(0.0, 0.55, 0.0)
+	luz.light_color = Color("#ffad65")
+	luz.light_energy = 0.95
+	luz.omni_range = 10.0
+	luz.shadow_enabled = false
+	padre.add_child(luz)
 	return visual
 
 
@@ -6320,6 +6329,11 @@ func crear_interior_mina():
 		caja_cueva(sala, Vector3(1.35, 4.2, 7.8), Vector3(lado_mina * 21.0, 9.9, 0.0), Color("#484744"), true)
 	crear_galerias_ramificadas_mina(centro, 1)
 	caja_cueva(sala, Vector3(42.0, 1.0, 42.0), Vector3(0, 12.0, 0), Color("#292d31"), true)
+	_decorar_camara_mina_v226(sala, 42.0, 12.0, 42.0, 1)
+	# Antorchas físicas en las paredes del salón principal.
+	for x_antorcha_v226 in [-13.0, 13.0]:
+		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.45, -20.15), PI)
+		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.45, 20.15), 0.0)
 
 	var luz_mina = OmniLight3D.new()
 	luz_mina.light_color = Color("#e6a96b")
@@ -6398,6 +6412,11 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 		caja_cueva(sala, Vector3(1.35, 2.8, 7.8), Vector3(lado_mina * 19.0, 8.9, 0.0), Color("#45413d"), true)
 	crear_galerias_ramificadas_mina(centro, nivel)
 	caja_cueva(sala, Vector3(38.0, 1.0, 38.0), Vector3(0, 10.0, 0), Color("#202328"), true)
+	_decorar_camara_mina_v226(sala, 38.0, 10.0, 38.0, nivel)
+	# Antorchas visibles también en los niveles 2 y 3.
+	for x_antorcha_v226 in [-11.5, 11.5]:
+		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.25, -18.15), PI)
+		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.25, 18.15), 0.0)
 
 	var luz = OmniLight3D.new()
 	luz.position = Vector3(0, 7, 0)
@@ -6485,11 +6504,12 @@ void fragment() {
 	float grano = ruido_cueva(posicion_mundo_cueva * 4.8);
 	float estratos = sin(posicion_mundo_cueva.y * 8.0 + ruido_cueva(posicion_mundo_cueva * 1.4) * 3.0);
 	float humedad = smoothstep(0.62, 0.88, ruido_cueva(posicion_mundo_cueva * vec3(1.1, 0.45, 1.1)));
-	vec3 piedra_oscura = tono_base.rgb * 0.66;
-	vec3 piedra_clara = tono_base.rgb * 1.18;
+	vec3 piedra_oscura = tono_base.rgb * 0.54;
+	vec3 piedra_clara = tono_base.rgb * 1.34;
 	vec3 base = mix(piedra_oscura, piedra_clara, manchas);
-	base *= 0.91 + grano * 0.16;
-	base *= 0.96 + estratos * 0.035;
+	base *= 0.80 + grano * 0.36;
+	base *= 0.91 + estratos * 0.09;
+	base -= vec3(0.035) * smoothstep(0.72, 0.92, grano);
 	base = mix(base, vec3(0.12, 0.18, 0.19), humedad * 0.22);
 	ALBEDO = base;
 	ROUGHNESS = 0.98;
@@ -6500,6 +6520,60 @@ void fragment() {
 	material.set_shader_parameter("tono_base", color)
 	materiales_compartidos[clave] = material
 	return material
+
+
+# V226: rompe las superficies lisas de las cámaras con roca irregular, salientes y estalactitas.
+func _decorar_camara_mina_v226(padre: Node3D, ancho: float, alto: float, profundidad: float, nivel: int) -> void:
+	var rng_v226 = RandomNumberGenerator.new()
+	rng_v226.seed = 226000 + nivel * 7919
+	var roca_base_v226 = Color("#514b45") if nivel == 1 else (Color("#48434b") if nivel == 2 else Color("#40394f"))
+
+	# Salientes de roca incrustados en las dos paredes del fondo.
+	for lado_z_v226 in [-1.0, 1.0]:
+		for indice_roca_v226 in range(8):
+			var x_roca_v226 = -ancho * 0.40 + float(indice_roca_v226) * ancho * 0.114
+			var y_roca_v226 = rng_v226.randf_range(1.0, alto - 1.1)
+			var tono_roca_v226 = roca_base_v226.lerp(Color("#81796c"), rng_v226.randf_range(0.04, 0.22))
+			var roca_pared_v226 = esfera(
+				padre,
+				Vector3(x_roca_v226, y_roca_v226, lado_z_v226 * (profundidad * 0.5 - 0.22)),
+				Vector3(rng_v226.randf_range(1.0, 2.0), rng_v226.randf_range(0.65, 1.35), rng_v226.randf_range(0.42, 0.78)),
+				tono_roca_v226
+			)
+			roca_pared_v226.rotation = Vector3(
+				rng_v226.randf_range(-0.18, 0.18),
+				rng_v226.randf_range(-0.45, 0.45),
+				rng_v226.randf_range(-0.18, 0.18)
+			)
+
+	# Estalactitas de distintos tamaños para que el techo no parezca una placa plana.
+	for indice_estalactita_v226 in range(7):
+		var x_estalactita_v226 = rng_v226.randf_range(-ancho * 0.38, ancho * 0.38)
+		var z_estalactita_v226 = rng_v226.randf_range(-profundidad * 0.38, profundidad * 0.38)
+		var largo_estalactita_v226 = rng_v226.randf_range(0.65, 1.45)
+		var estalactita_v226 = crear_cilindro_visual(
+			padre,
+			Vector3(x_estalactita_v226, alto - 0.45, z_estalactita_v226),
+			0.025,
+			rng_v226.randf_range(0.20, 0.34),
+			largo_estalactita_v226,
+			roca_base_v226.lightened(0.12),
+			7
+		)
+		estalactita_v226.rotation.x = PI
+
+	# Piedras sueltas junto a las paredes, sin bloquear el camino central.
+	for indice_piedra_v226 in range(8):
+		var lado_piedra_v226 = -1.0 if indice_piedra_v226 % 2 == 0 else 1.0
+		var x_piedra_v226 = lado_piedra_v226 * rng_v226.randf_range(ancho * 0.30, ancho * 0.43)
+		var z_piedra_v226 = rng_v226.randf_range(-profundidad * 0.34, profundidad * 0.34)
+		var piedra_suelo_v226 = esfera(
+			padre,
+			Vector3(x_piedra_v226, 0.22, z_piedra_v226),
+			Vector3(rng_v226.randf_range(0.75, 1.35), rng_v226.randf_range(0.35, 0.62), rng_v226.randf_range(0.65, 1.15)),
+			roca_base_v226.darkened(rng_v226.randf_range(0.05, 0.20))
+		)
+		piedra_suelo_v226.rotation.y = rng_v226.randf_range(-PI, PI)
 
 
 func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
@@ -6832,17 +6906,27 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 		visual_mena_v153 = _poner_glb_visual_v144(nodo, ruta_mena_v153, "Mena_GLb_V153_" + recurso.replace(" ", "_"), Vector3.ZERO, Vector3(2.3, 2.0, 2.1), 0.0)
 		if visual_mena_v153 != null:
 			nodo.set_meta("modelo_mineral_glb_v223", ruta_mena_v153)
-			if recurso in ["Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
-				var tinte_mineral_v223 = Color(0.62, 0.54, 0.78, 1.0)
-				match recurso:
-					"Cristal dracónico":
-						tinte_mineral_v223 = Color(0.78, 0.56, 0.96, 1.0)
-					"Cristal lunar":
-						tinte_mineral_v223 = Color(0.52, 0.75, 0.98, 1.0)
-					"Esencia arcana":
-						tinte_mineral_v223 = Color(0.48, 0.90, 0.84, 1.0)
-				_aplicar_tinte_modelo_v223(visual_mena_v153, tinte_mineral_v223)
-			print("ECLIPSE V223: veta GLB | mineral=", recurso, " | modelo=", ruta_mena_v153)
+			var tinte_mineral_v226 = Color.WHITE
+			match recurso:
+				"Hierro":
+					tinte_mineral_v226 = Color("#c2cbd3")
+				"Oro":
+					tinte_mineral_v226 = Color("#e8bd4b")
+				"Cobre":
+					tinte_mineral_v226 = Color("#c77c48")
+				"Carbón", "Carbon":
+					tinte_mineral_v226 = Color("#454a50")
+				"Obsidiana":
+					tinte_mineral_v226 = Color("#66518e")
+				"Cristal dracónico":
+					tinte_mineral_v226 = Color("#c78ff5")
+				"Cristal lunar":
+					tinte_mineral_v226 = Color("#83c0ef")
+				"Esencia arcana":
+					tinte_mineral_v226 = Color("#6ed4bd")
+			if recurso in ["Hierro", "Oro", "Cobre", "Carbón", "Carbon", "Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
+				_aplicar_tinte_modelo_v223(visual_mena_v153, tinte_mineral_v226)
+			print("ECLIPSE V226: veta GLB con color de mineral | mineral=", recurso, " | modelo=", ruta_mena_v153)
 
 	if visual_mena_v153 == null:
 		push_warning("ECLIPSE V223: falta o no se pudo cargar GLB de " + recurso + ". Se usa el visual provisional hasta importar su veta.")
@@ -6870,9 +6954,9 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 	var etiqueta_mineral_v224 = Label3D.new()
 	etiqueta_mineral_v224.name = "Etiqueta_Mineral_V224"
 	etiqueta_mineral_v224.text = recurso.to_upper()
-	etiqueta_mineral_v224.position = Vector3(0.0, 2.35, 0.0)
+	etiqueta_mineral_v224.position = Vector3(0.0, 2.55, 0.0)
 	etiqueta_mineral_v224.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	etiqueta_mineral_v224.font_size = 20
+	etiqueta_mineral_v224.font_size = 26
 	etiqueta_mineral_v224.modulate = color.lightened(0.28)
 	etiqueta_mineral_v224.outline_size = 5
 	nodo.add_child(etiqueta_mineral_v224)
