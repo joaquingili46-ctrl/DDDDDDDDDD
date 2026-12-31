@@ -1,6 +1,6 @@
 extends Node3D
 
-# V251: la Isla de Sombras queda en el mar y el Mago se fuerza visible correctamente.
+# V252: Sombras usa el mismo terreno costero de las islas normales; sin escaleras ni plataforma.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -2769,7 +2769,7 @@ func crear_mundo():
 	crear_torre_arcana(Vector3(-900, 0, -900) + Vector3(8, 0, -8), Color("#8066a8"))
 	crear_torre_arcana(Vector3(-900, 0, 900) + Vector3(8, 0, -8), Color("#7bb7db"))
 	crear_torre_arcana(Vector3(900, 36, 900) + Vector3(8, 0, -8), Color("#9c80de"))
-	crear_mago(Vector3(-900, 0, -900) + Vector3(-48, 0.05, 0), "Mago de sombras", Color("#79589f"), 0)
+	crear_mago(Vector3(-900, 0, -900) + Vector3(-24, 0.22, -18), "Mago de sombras", Color("#79589f"), 0)
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
 	crear_mago(Vector3(900, 36, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
@@ -5162,10 +5162,10 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	magos.append(mago)
 	objetos_mapa.append(pos)
 	if es_mago_sombra_v223:
-		mago.global_position.y = 0.05
+		mago.global_position.y = 0.22
 		mago.velocity = Vector3.ZERO
-		call_deferred("_ajustar_mago_sombra_v245", mago)
-		print("ECLIPSE V247: Mago de Sombras visible en la zona principal: ", mago.global_position, " | Wizard.glb=", modelo_glb_mago != null)
+		_forzar_visibilidad_mago_sombra_v250(mago)
+		print("ECLIPSE V252: Mago de Sombras visible junto a la llegada de la playa: ", mago.global_position, " | Wizard.glb=", modelo_glb_mago != null)
 	if es_mago_fuego_v170 and not _resolver_isla_fuego_flotante_v178().is_empty():
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", mago, 0.05)
 
@@ -6109,7 +6109,7 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	var plataforma_inicio_sombra_v243 = crear_plataforma_inicio_isla_sombra_v242(pos)
 	# V247: la plataforma se alinea solo con una cara de suelo orientada hacia arriba.
 	call_deferred("_ajustar_plataforma_inicio_isla_sombra_v243", plataforma_inicio_sombra_v243)
-	_crear_escalera_isla_sombra_v246(pos)
+	# V252: no hay escalera; se llega desde el mar a la costa de la isla.
 	_crear_decoracion_isla_sombra_v245(pos)
 	var cartel_sombra_v245 = Label3D.new()
 	cartel_sombra_v245.name = "Cartel_Isla_Sombras_V245"
@@ -6696,9 +6696,8 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	if indice == 7:
 		_crear_isla_arcana_flotante_v246(pos)
 		return
-	# V243: intenta cargar el GLB de la Isla de las Sombras antes de generar el terreno provisional.
-	if indice == 4 and _crear_isla_sombra_glb_v243(pos, nombre):
-		return
+	# V252: la Isla de Sombras continúa por el generador de isla costera estándar,
+	# igual que las demás islas: playa y terreno a nivel del océano, sin escalera.
 	# V183: Isla de Fuego asentada en el agua; se usa el volcán del GLB, no su cono flotante.
 	if indice == 5:
 		crear_isla_volcanica_costera_v183(pos)
@@ -6799,10 +6798,7 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	cartel.modulate = Color("#fff2d2")
 	add_child(cartel)
 
-	# V242: punto de inicio permanente en el sector sudoeste de la Isla de las Sombras.
-	if indice == 4:
-		crear_plataforma_inicio_isla_sombra_v242(pos)
-
+	# V252: sin plataforma de llegada especial; se desembarca directamente en la playa.
 	# V161: Isla de Cristal con modelos propios del pack Winter Wonderland.
 	if indice == 6:
 		crear_decoracion_isla_hielo_v161(pos)
