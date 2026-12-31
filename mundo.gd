@@ -1,6 +1,6 @@
 extends Node3D
 
-# V274: Crystal Palace de Sombras bajado 28m e incrustado en un anclaje rocoso submarino más profundo.
+# V275: Crystal Palace bajado 44m e incrustado más profundamente en una base rocosa que llega hasta 63m bajo el mar.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6165,10 +6165,10 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		push_warning("V253: se encontró crystal-palace-island.glb, pero no se pudo instanciar.")
 		return false
 
-	# V274: hunde 28m la parte inferior del GLB dentro del nivel del mar y de la base rocosa.
-	# Esto baja notablemente el modelo y evita que quede suspendido sobre la islita de soporte.
+	# V275: hunde 44m la parte inferior del GLB para bajar aún más la masa de la isla hacia el nivel del mar.
+	# El modelo queda introducido en la base rocosa en lugar de apoyarse por encima de la islita.
 	var altura_costa_sombra_v266 = 0.84
-	visual_isla_sombra_v253.position.y += altura_costa_sombra_v266 - 28.0
+	visual_isla_sombra_v253.position.y += altura_costa_sombra_v266 - 44.0
 	var superficies_tenidas_sombra_v253 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
 	var colisiones_terreno_sombra_v253 = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
 	var cantidad_colisiones = colisiones_terreno_sombra_v253
@@ -6178,7 +6178,7 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
 	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(38.0, 38.0), "circular": true})
-	# Base costera real, como la Isla Volcánica: roca visible desde la playa hasta 17m bajo el mar.
+	# Base rocosa submarina: la parte superior queda a nivel de costa y el anclaje desciende hasta unos 63m bajo el mar.
 	var cuerpo_sombra_v266 = StaticBody3D.new()
 	cuerpo_sombra_v266.name = "Roca_Costera_Completa_Isla_Sombras_V266"
 	cuerpo_sombra_v266.position = pos
@@ -6192,23 +6192,23 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	var forma_roca_sombra_v266 = CylinderMesh.new()
 	forma_roca_sombra_v266.top_radius = 37.8
 	forma_roca_sombra_v266.bottom_radius = 31.0
-	forma_roca_sombra_v266.height = 44.0
+	forma_roca_sombra_v266.height = 64.0
 	forma_roca_sombra_v266.radial_segments = 64
 	roca_sombra_v266.mesh = forma_roca_sombra_v266
 	var material_roca_sombra_v266 = StandardMaterial3D.new()
 	material_roca_sombra_v266.albedo_color = Color("#302737")
 	material_roca_sombra_v266.roughness = 1.0
 	roca_sombra_v266.material_override = material_roca_sombra_v266
-	roca_sombra_v266.position.y = altura_costa_sombra_v266 - 22.0
+	roca_sombra_v266.position.y = altura_costa_sombra_v266 - 32.0
 	roca_sombra_v266.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cuerpo_sombra_v266.add_child(roca_sombra_v266)
 	var colision_roca_sombra_v266 = CollisionShape3D.new()
 	colision_roca_sombra_v266.name = "Colision_Roca_Hasta_Fondo_Sombras_V266"
 	var forma_colision_roca_sombra_v266 = CylinderShape3D.new()
 	forma_colision_roca_sombra_v266.radius = 37.7
-	forma_colision_roca_sombra_v266.height = 44.0
+	forma_colision_roca_sombra_v266.height = 64.0
 	colision_roca_sombra_v266.shape = forma_colision_roca_sombra_v266
-	colision_roca_sombra_v266.position.y = altura_costa_sombra_v266 - 22.0
+	colision_roca_sombra_v266.position.y = altura_costa_sombra_v266 - 32.0
 	cuerpo_sombra_v266.add_child(colision_roca_sombra_v266)
 	# Superficie plana de costa, pegada al GLB y con colisión para caminar sin caer entre triángulos.
 	var colision_cima_sombra_v266 = CollisionShape3D.new()
@@ -6233,7 +6233,7 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	add_child(cartel_sombra_v253)
 
 	call_deferred("_crear_escalera_costa_sombra_v270", pos)
-	print("ECLIPSE V266: Crystal Palace asentado en costa a y=0.84 | roca sumergida hasta -17m | colisiones GLB=", colisiones_terreno_sombra_v253, " | superficies violetas=", superficies_tenidas_sombra_v253, " | escalera costera corta.")
+	print("ECLIPSE V275: Crystal Palace hundido 44m dentro del anclaje rocoso | colisiones GLB=", colisiones_terreno_sombra_v253, " | superficies violetas=", superficies_tenidas_sombra_v253)
 	return true
 
 
