@@ -6643,6 +6643,10 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 		caja_cueva(estructura, Vector3(25.0, 1.0, 23.2), Vector3(x_sala, 7.55, 0), piedra_pared, true)
 		caja_cueva(estructura, Vector3(25.0, 8.2, 1.25), Vector3(x_sala, 3.8, -11.4), piedra_pared, true)
 		caja_cueva(estructura, Vector3(25.0, 8.2, 1.25), Vector3(x_sala, 3.8, 11.4), piedra_pared, true)
+		# V233: esquineros macizos que cubren las juntas entre pared lateral y pared de cierre.
+		for x_esquinero_v233 in [-11.5, 11.5]:
+			for z_esquinero_v233 in [-10.7, 10.7]:
+				caja_cueva(estructura, Vector3(1.9, 8.4, 1.9), Vector3(x_sala + x_esquinero_v233, 3.8, z_esquinero_v233), piedra_pared.lightened(0.05), true)
 		# Tapa exterior más ancha para que el final de la galería nunca quede abierto al cielo.
 		caja_cueva(estructura, Vector3(2.2, 8.2, 23.2), Vector3(lado * 66.0, 3.8, 0), piedra_pared, true)
 
@@ -7007,7 +7011,7 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 					tinte_mineral_v226 = Color("#6ed4bd")
 			if recurso in ["Hierro", "Oro", "Cobre", "Carbón", "Carbon", "Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
 				_aplicar_tinte_modelo_v223(visual_mena_v153, tinte_mineral_v226)
-			print("ECLIPSE V230: veta | mineral=", recurso, " | resistencia=", vida_mineral_v230, " | modelo=", ruta_mena_v153)
+			print("ECLIPSE V230: veta | mineral=", recurso, " | resistencia=", vida_mineral_v233, " | modelo=", ruta_mena_v153)
 
 	if visual_mena_v153 == null:
 		push_warning("ECLIPSE V233: no se pudo cargar GLB de " + recurso + "; se muestran vetas procedurales sobre la base.")
