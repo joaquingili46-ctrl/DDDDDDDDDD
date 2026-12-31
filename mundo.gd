@@ -1,6 +1,6 @@
 extends Node3D
 
-# V239: corregir línea de escalera de V238; conservar minerales por profundidad y barra porcentual.
+# V240: ampliar progresión de armas y armaduras fabricables con todos los minerales de mina.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -329,6 +329,7 @@ var inventario = {
 	"Bayas": 0,
 	"Agua": 0,
 	"Hierro": 0,
+	"Cobre": 0,
 	"Oro": 0,
 	"Cuero": 0,
 	"Plumas": 0,
@@ -360,18 +361,35 @@ var herramientas = ["Manos"]
 var armadura_equipo_v203: Dictionary = {"Casco": "", "Pechera": "", "Pantalones": "", "Botas": ""}
 var defensa_armadura_v203: int = 0
 var datos_armadura_v203: Dictionary = {
+	# Progresión de defensa: cobre < hierro < oro < dracónico < lunar < arcano < obsidiana.
+	"Casco de cobre": {"slot": "Casco", "defensa": 1},
+	"Pechera de cobre": {"slot": "Pechera", "defensa": 2},
+	"Pantalones de cobre": {"slot": "Pantalones", "defensa": 2},
+	"Botas de cobre": {"slot": "Botas", "defensa": 1},
 	"Casco de hierro": {"slot": "Casco", "defensa": 2},
 	"Pechera de hierro": {"slot": "Pechera", "defensa": 4},
 	"Pantalones de hierro": {"slot": "Pantalones", "defensa": 3},
 	"Botas de hierro": {"slot": "Botas", "defensa": 1},
-	"Casco de oro": {"slot": "Casco", "defensa": 1},
-	"Pechera de oro": {"slot": "Pechera", "defensa": 3},
-	"Pantalones de oro": {"slot": "Pantalones", "defensa": 2},
-	"Botas de oro": {"slot": "Botas", "defensa": 1},
-	"Casco de obsidiana": {"slot": "Casco", "defensa": 3},
-	"Pechera de obsidiana": {"slot": "Pechera", "defensa": 7},
-	"Pantalones de obsidiana": {"slot": "Pantalones", "defensa": 4},
-	"Botas de obsidiana": {"slot": "Botas", "defensa": 2}
+	"Casco de oro": {"slot": "Casco", "defensa": 3},
+	"Pechera de oro": {"slot": "Pechera", "defensa": 5},
+	"Pantalones de oro": {"slot": "Pantalones", "defensa": 3},
+	"Botas de oro": {"slot": "Botas", "defensa": 2},
+	"Casco de cristal dracónico": {"slot": "Casco", "defensa": 3},
+	"Pechera de cristal dracónico": {"slot": "Pechera", "defensa": 6},
+	"Pantalones de cristal dracónico": {"slot": "Pantalones", "defensa": 5},
+	"Botas de cristal dracónico": {"slot": "Botas", "defensa": 2},
+	"Casco de cristal lunar": {"slot": "Casco", "defensa": 4},
+	"Pechera de cristal lunar": {"slot": "Pechera", "defensa": 7},
+	"Pantalones de cristal lunar": {"slot": "Pantalones", "defensa": 5},
+	"Botas de cristal lunar": {"slot": "Botas", "defensa": 3},
+	"Casco arcano": {"slot": "Casco", "defensa": 5},
+	"Pechera arcana": {"slot": "Pechera", "defensa": 8},
+	"Pantalones arcanos": {"slot": "Pantalones", "defensa": 6},
+	"Botas arcanas": {"slot": "Botas", "defensa": 3},
+	"Casco de obsidiana": {"slot": "Casco", "defensa": 5},
+	"Pechera de obsidiana": {"slot": "Pechera", "defensa": 9},
+	"Pantalones de obsidiana": {"slot": "Pantalones", "defensa": 7},
+	"Botas de obsidiana": {"slot": "Botas", "defensa": 4}
 }
 var ultimo_golpe = -1000
 
@@ -389,9 +407,15 @@ var recetas = {
 	"Horno": {"Madera": 10, "Piedra": 18, "Hierro": 3},
 	"Arco": {"Madera": 8, "Fibra": 6},
 	"Flechas x5": {"Madera": 2, "Piedra": 2, "Plumas": 3},
-	"Espada de hierro": {"Madera": 2, "Hierro": 7},
-	"Espada de piedra": {"Madera": 3, "Piedra": 8},
 	"Espada de madera": {"Madera": 7, "Fibra": 2},
+	"Espada de piedra": {"Madera": 3, "Piedra": 8},
+	"Espada de cobre": {"Madera": 2, "Cobre": 8},
+	"Espada de hierro": {"Madera": 2, "Hierro": 7},
+	"Espada de oro": {"Madera": 2, "Oro": 8},
+	"Espada de cristal dracónico": {"Madera": 2, "Cristal dracónico": 6, "Hierro": 2},
+	"Espada de cristal lunar": {"Madera": 2, "Cristal lunar": 6, "Cristal dracónico": 2},
+	"Espada arcana": {"Madera": 2, "Esencia arcana": 8, "Cristal lunar": 2},
+	"Espada de obsidiana": {"Madera": 2, "Obsidiana": 8, "Esencia arcana": 1},
 	"Pala": {"Madera": 5, "Fibra": 4},
 	"Antorcha": {"Madera": 4, "Fibra": 2},
 	"Barco": {"Madera": 28, "Fibra": 12, "Hierro": 2},
@@ -399,6 +423,10 @@ var recetas = {
 	"Aletas": {"Fibra": 8, "Cuero": 3},
 	"Báculo arcano": {"Madera": 12, "Cristal dracónico": 2, "Esencia arcana": 4},
 	"Amuleto de protección": {"Cuero": 5, "Cristal lunar": 2, "Esencia arcana": 3},
+	"Casco de cobre": {"Cobre": 5, "Cuero": 2},
+	"Pechera de cobre": {"Cobre": 9, "Cuero": 4},
+	"Pantalones de cobre": {"Cobre": 6, "Cuero": 3},
+	"Botas de cobre": {"Cobre": 3, "Cuero": 2},
 	"Casco de hierro": {"Hierro": 5, "Cuero": 2},
 	"Pechera de hierro": {"Hierro": 10, "Cuero": 4},
 	"Pantalones de hierro": {"Hierro": 7, "Cuero": 3},
@@ -407,6 +435,18 @@ var recetas = {
 	"Pechera de oro": {"Oro": 10, "Cuero": 4},
 	"Pantalones de oro": {"Oro": 7, "Cuero": 3},
 	"Botas de oro": {"Oro": 4, "Cuero": 2},
+	"Casco de cristal dracónico": {"Cristal dracónico": 5, "Cuero": 3},
+	"Pechera de cristal dracónico": {"Cristal dracónico": 10, "Cuero": 5},
+	"Pantalones de cristal dracónico": {"Cristal dracónico": 7, "Cuero": 4},
+	"Botas de cristal dracónico": {"Cristal dracónico": 4, "Cuero": 3},
+	"Casco de cristal lunar": {"Cristal lunar": 5, "Cuero": 3},
+	"Pechera de cristal lunar": {"Cristal lunar": 10, "Cuero": 5},
+	"Pantalones de cristal lunar": {"Cristal lunar": 7, "Cuero": 4},
+	"Botas de cristal lunar": {"Cristal lunar": 4, "Cuero": 3},
+	"Casco arcano": {"Esencia arcana": 5, "Cristal lunar": 2, "Cuero": 3},
+	"Pechera arcana": {"Esencia arcana": 10, "Cristal lunar": 4, "Cuero": 5},
+	"Pantalones arcanos": {"Esencia arcana": 7, "Cristal lunar": 3, "Cuero": 4},
+	"Botas arcanas": {"Esencia arcana": 4, "Cristal lunar": 2, "Cuero": 3},
 	"Casco de obsidiana": {"Obsidiana": 5, "Cuero": 3},
 	"Pechera de obsidiana": {"Obsidiana": 10, "Cuero": 5},
 	"Pantalones de obsidiana": {"Obsidiana": 7, "Cuero": 4},
@@ -439,9 +479,15 @@ var danos = {
 	"Pico madera": 4,
 	"Pico piedra": 8,
 	"Pico hierro": 14,
-	"Espada de hierro": 24,
-	"Espada de piedra": 13,
 	"Espada de madera": 8,
+	"Espada de piedra": 13,
+	"Espada de cobre": 18,
+	"Espada de hierro": 24,
+	"Espada de oro": 27,
+	"Espada de cristal dracónico": 31,
+	"Espada de cristal lunar": 34,
+	"Espada arcana": 38,
+	"Espada de obsidiana": 42,
 	"Espada del guardián": 38,
 	"Arco": 18,
 	"Pala": 7,
@@ -10901,7 +10947,7 @@ func estacion_requerida(nombre: String) -> String:
 		return "Carpintería"
 	if nombre in ["Puerta", "Pared", "Suelo", "Fogata", "Horno", "Cuerda x2", "Escalera de madera", "Escalera de cuerda", "Puente de madera", "Puente colgante"]:
 		return "Construcción"
-	if nombre in ["Hacha piedra", "Hacha hierro", "Pico piedra", "Pico hierro", "Espada de piedra", "Espada de hierro", "Báculo arcano", "Amuleto de protección"] or datos_armadura_v203.has(nombre):
+	if nombre in ["Hacha piedra", "Hacha hierro", "Pico piedra", "Pico hierro", "Espada de piedra", "Espada de cobre", "Espada de hierro", "Espada de oro", "Espada de cristal dracónico", "Espada de cristal lunar", "Espada arcana", "Espada de obsidiana", "Báculo arcano", "Amuleto de protección"] or datos_armadura_v203.has(nombre):
 		return "Yunque"
 	return ""
 
@@ -12833,7 +12879,7 @@ func abrir_menu(nombre: String):
 			["MINERALES", ["Hierro", "Oro", "Cobre", "Carbón", "Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana", "Perlas"]],
 			["COMIDA Y BEBIDA", ["Carne", "Carne cocida", "Pescado", "Bayas", "Hongos", "Agua"]],
 			["CONSUMIBLES Y OBJETOS ESPECIALES", ["Poción curativa", "Hierbas medicinales", "Flores lunares", "Resina", "Antorcha"]],
-			["ARMADURAS", ["Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Botas de hierro", "Casco de oro", "Pechera de oro", "Pantalones de oro", "Botas de oro", "Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana", "Botas de obsidiana"]]
+			["ARMADURAS", ["Casco de cobre", "Pechera de cobre", "Pantalones de cobre", "Botas de cobre", "Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Botas de hierro", "Casco de oro", "Pechera de oro", "Pantalones de oro", "Botas de oro", "Casco de cristal dracónico", "Pechera de cristal dracónico", "Pantalones de cristal dracónico", "Botas de cristal dracónico", "Casco de cristal lunar", "Pechera de cristal lunar", "Pantalones de cristal lunar", "Botas de cristal lunar", "Casco arcano", "Pechera arcana", "Pantalones arcanos", "Botas arcanas", "Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana", "Botas de obsidiana"]]
 		]
 		var materiales_ya_mostrados_v200: Dictionary = {}
 		var hay_objetos_v200 = false
@@ -12986,7 +13032,7 @@ func abrir_menu(nombre: String):
 		elif nombre == "Carpintería":
 			explicacion_v200.text = "MESA DE CARPINTERÍA\nHerramientas de madera, antorchas, espadas sencillas y equipo de supervivencia."
 		elif nombre == "Yunque":
-			explicacion_v200.text = "YUNQUE\nHerramientas de piedra y hierro, espadas y objetos arcanos."
+			explicacion_v200.text = "YUNQUE\nHerramientas metálicas, espadas de minerales y cristales, armaduras completas y objetos arcanos."
 		else:
 			explicacion_v200.text = "MESA DE CONSTRUCCIÓN\nPiezas para levantar y ampliar tu refugio."
 		lista.add_child(explicacion_v200)
@@ -13005,9 +13051,10 @@ func abrir_menu(nombre: String):
 		elif nombre == "Yunque":
 			grupos_recetas_v200 = [
 				["HERRAMIENTAS DE PIEDRA Y HIERRO", ["Pico piedra", "Pico hierro", "Hacha piedra", "Hacha hierro"]],
-				["ESPADAS", ["Espada de piedra", "Espada de hierro"]],
+				["ESPADAS", ["Espada de piedra", "Espada de cobre", "Espada de hierro", "Espada de oro", "Espada de cristal dracónico", "Espada de cristal lunar", "Espada arcana", "Espada de obsidiana"]],
 				["OBJETOS ARCANOS", ["Báculo arcano", "Amuleto de protección"]],
-				["ARMADURAS", ["Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Botas de hierro", "Casco de oro", "Pechera de oro", "Pantalones de oro", "Botas de oro", "Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana", "Botas de obsidiana"]]
+				["ARMADURAS DE COBRE Y HIERRO", ["Casco de cobre", "Pechera de cobre", "Pantalones de cobre", "Botas de cobre", "Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Botas de hierro"]],
+				["ARMADURAS AVANZADAS", ["Casco de oro", "Pechera de oro", "Pantalones de oro", "Botas de oro", "Casco de cristal dracónico", "Pechera de cristal dracónico", "Pantalones de cristal dracónico", "Botas de cristal dracónico", "Casco de cristal lunar", "Pechera de cristal lunar", "Pantalones de cristal lunar", "Botas de cristal lunar", "Casco arcano", "Pechera arcana", "Pantalones arcanos", "Botas arcanas", "Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana", "Botas de obsidiana"]]
 			]
 		else:
 			grupos_recetas_v200 = [
