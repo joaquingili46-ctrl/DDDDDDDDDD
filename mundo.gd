@@ -1,6 +1,6 @@
 extends Node3D
 
-# V245: escalera de acceso al mar, estética oscura y Mago de Sombras visible y ajustado al terreno.
+# V246: Isla de Sombras asentada en el mar, escalera fija, mago visible y archipiélago del Archimago flotante.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -497,7 +497,7 @@ var danos = {
 
 
 func _posicion_spawn_isla_sombra_v242() -> Vector3:
-	# V244: llegada cerca del interior de la isla, alejada del borde exterior.
+	# V246: punto fijo sobre la plataforma de llegada, a nivel de mar.
 	return Vector3(-916.0, 2.2, -918.0)
 
 
@@ -2753,7 +2753,7 @@ func crear_mundo():
 	crear_isla(Vector3(-900, 0, -900), "Isla de las Sombras", Color("#655b78"), 4)
 	crear_isla(Vector3(900, 0, -900), "Isla Volcánica", Color("#a36a4b"), 5)
 	crear_isla(Vector3(-900, 0, 900), "Isla de Cristal", Color("#7891b7"), 6)
-	crear_isla(Vector3(900, 0, 900), "Isla Arcana", Color("#587e9b"), 7)
+	crear_isla(Vector3(900, 36, 900), "Isla del Archimago", Color("#587e9b"), 7)
 
 	# Cada isla tiene un comerciante especializado; sus objetos se pagan con oro minado.
 	crear_vendedor_isla(Vector3(-640, 0, 0) + Vector3(48, 0, -6), "Herbolario del Bosque", "boticario", Color("#668c50"))
@@ -2763,21 +2763,21 @@ func crear_mundo():
 	crear_vendedor_isla(Vector3(-900, 0, -900) + Vector3(48, 0, -6), "Mercader de las Sombras", "ocultista", Color("#655b78"))
 	crear_vendedor_isla(Vector3(900, 0, -900) + Vector3(28, 0, -10), "Forjador Volcánico", "forjador", Color("#a36a4b"))
 	crear_vendedor_isla(Vector3(-900, 0, 900) + Vector3(48, 0, -6), "Cristalero", "cristalero", Color("#7891b7"))
-	crear_vendedor_isla(Vector3(900, 0, 900) + Vector3(48, 0, -6), "Comerciante Arcano", "arcano", Color("#587e9b"))
+	crear_vendedor_isla(Vector3(900, 36, 900) + Vector3(48, 0, -6), "Comerciante Arcano", "arcano", Color("#587e9b"))
 
 	# Torres antiguas, magos guardianes y una zona volcánica peligrosa.
 	crear_torre_arcana(Vector3(-900, 0, -900) + Vector3(8, 0, -8), Color("#8066a8"))
 	crear_torre_arcana(Vector3(-900, 0, 900) + Vector3(8, 0, -8), Color("#7bb7db"))
-	crear_torre_arcana(Vector3(900, 0, 900) + Vector3(8, 0, -8), Color("#9c80de"))
-	crear_mago(Vector3(-900, 0, -900) + Vector3(-10, 0, 0), "Mago de sombras", Color("#79589f"), 0)
+	crear_torre_arcana(Vector3(900, 36, 900) + Vector3(8, 0, -8), Color("#9c80de"))
+	crear_mago(Vector3(-900, 0, -900) + Vector3(-4, 0.05, 12), "Mago de sombras", Color("#79589f"), 0)
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
-	crear_mago(Vector3(900, 0, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
+	crear_mago(Vector3(900, 36, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
 	if _resolver_isla_fuego_flotante_v178().is_empty():
 		crear_zona_lava(Vector3(900, 0.06, -900) + Vector3(25, 0, 20), Vector2(18, 13))
 
 	# Una fortaleza remota protege el acceso al archipiélago arcano.
-	crear_castillo(Vector3(900, 0, 900) + Vector3(-28, 0, -24), -0.45, 3)
+	crear_castillo(Vector3(900, 36, 900) + Vector3(-28, 0, -24), -0.45, 3)
 
 	# V210: cuatro copias EXACTAS de Castle with keep en los cuatro puntos cardinales.
 	# Se llama a la misma función para conservar idénticos GLB, escala, colisiones, trono y jefe.
@@ -4515,6 +4515,11 @@ func esta_en_mar(pos: Vector3) -> bool:
 	for centro_isla in centros_islas:
 		var distancia_isla = Vector2(pos.x - centro_isla.x, pos.z - centro_isla.z).length()
 		var radio_costa_v187 = 82.0
+		# V246: las costas circulares coinciden con las bases físicas; no deja franjas sin agua.
+		if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1:
+			radio_costa_v187 = 85.0
+		elif absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z - 900.0) < 0.1:
+			radio_costa_v187 = 74.0
 		# Isla de Fuego: el agua empieza justo al salir de la roca de 54m de radio.
 		if absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1:
 			radio_costa_v187 = 54.0
@@ -4633,8 +4638,13 @@ func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
 	for zona in zonas_tierra_segura:
 		var centro: Vector3 = zona["centro"]
 		var radio: Vector2 = zona["radio"]
-		if absf(pos.x - centro.x) <= radio.x and absf(pos.z - centro.z) <= radio.y:
-			return true
+		if bool(zona.get("circular", false)):
+			var radio_circular_v246 = float(zona.get("radio_circular", minf(radio.x, radio.y)))
+			if Vector2(pos.x - centro.x, pos.z - centro.z).length() <= radio_circular_v246:
+				return true
+		else:
+			if absf(pos.x - centro.x) <= radio.x and absf(pos.z - centro.z) <= radio.y:
+				return true
 	return false
 
 
@@ -5125,6 +5135,12 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 			esfera(mago, Vector3(0.72, 2.2, 0), Vector3(0.42, 0.42, 0.42), color)
 
 	if es_mago_sombra_v223:
+		# V246: figura propia y visible garantizada incluso si Wizard.glb trae materiales oscuros.
+		_crear_visual_mago_sombra_v246(mago)
+		if modelo_glb_mago != null:
+			modelo_glb_mago.visible = true
+			for malla_mago_v246 in modelo_glb_mago.find_children("*", "MeshInstance3D", true, false):
+				malla_mago_v246.visible = true
 		# Marcador permanente para encontrar al guardián aunque el GLB sea oscuro.
 		var nombre_mago_sombra_v245 = Label3D.new()
 		nombre_mago_sombra_v245.name = "Nombre_Mago_Sombras_V245"
@@ -5145,8 +5161,9 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	magos.append(mago)
 	objetos_mapa.append(pos)
 	if es_mago_sombra_v223:
-		call_deferred("_ajustar_mago_sombra_v245", mago)
-		print("ECLIPSE V245: Mago de Sombras creado en ", pos, " | GLB=", modelo_glb_mago != null)
+		mago.global_position.y = 0.05
+		mago.velocity = Vector3.ZERO
+		print("ECLIPSE V246: Mago de Sombras visible en la zona principal: ", mago.global_position, " | Wizard.glb=", modelo_glb_mago != null)
 	if es_mago_fuego_v170 and not _resolver_isla_fuego_flotante_v178().is_empty():
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", mago, 0.05)
 
@@ -6074,36 +6091,47 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		push_warning("V243: se encontró crystal-palace-island.glb, pero no se pudo instanciar. Se usará la isla provisional.")
 		return false
 
-	# V244: crea colisiones propias para TODAS las mallas grandes del GLB.
-	# No se considera suficiente que el archivo tenga alguna colisión decorativa importada.
+	# V246: base rocosa real, asentada a nivel del mar y extendida bajo el agua.
 	var superficies_tenidas_sombra_v245 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v243)
-	print("ECLIPSE V245: tinte de sombras aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
+	print("ECLIPSE V246: tinte oscuro aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
 	var colisiones_terreno_sombra_v244 = _crear_colisiones_terreno_isla_sombra_v244(visual_isla_sombra_v243)
-	# Plataforma física inferior de emergencia; no depende de la jerarquía ni de la escala del GLB.
-	var soporte_isla_sombra_v244 = StaticBody3D.new()
-	soporte_isla_sombra_v244.name = "Soporte_Fisico_Inferior_Isla_Sombras_V244"
-	soporte_isla_sombra_v244.position = pos + Vector3(0.0, -7.0, 0.0)
-	soporte_isla_sombra_v244.collision_layer = 1
-	soporte_isla_sombra_v244.collision_mask = 1
-	soporte_isla_sombra_v244.set_meta("ef_no_desactivar_colision", true)
-	add_child(soporte_isla_sombra_v244)
-	var col_soporte_isla_sombra_v244 = CollisionShape3D.new()
-	col_soporte_isla_sombra_v244.name = "Colision_Soporte_Inferior_V244"
-	var forma_soporte_isla_sombra_v244 = CylinderShape3D.new()
-	forma_soporte_isla_sombra_v244.radius = 82.0
-	forma_soporte_isla_sombra_v244.height = 1.0
-	col_soporte_isla_sombra_v244.shape = forma_soporte_isla_sombra_v244
-	soporte_isla_sombra_v244.add_child(col_soporte_isla_sombra_v244)
-	print("ECLIPSE V244: Crystal Palace Island | colisiones propias de terreno=", colisiones_terreno_sombra_v244, " | soporte inferior activo.")
+	var base_roca_sombra_v246 = StaticBody3D.new()
+	base_roca_sombra_v246.name = "Base_Rocosa_Asentada_En_Mar_Isla_Sombras_V246"
+	base_roca_sombra_v246.position = pos
+	base_roca_sombra_v246.collision_layer = 1
+	base_roca_sombra_v246.collision_mask = 1
+	base_roca_sombra_v246.set_meta("ef_no_desactivar_colision", true)
+	add_child(base_roca_sombra_v246)
+	var malla_base_roca_sombra_v246 = MeshInstance3D.new()
+	malla_base_roca_sombra_v246.name = "Roca_Submarina_Visible_V246"
+	var forma_base_roca_sombra_v246 = CylinderMesh.new()
+	forma_base_roca_sombra_v246.top_radius = 83.0
+	forma_base_roca_sombra_v246.bottom_radius = 98.0
+	forma_base_roca_sombra_v246.height = 18.0
+	forma_base_roca_sombra_v246.radial_segments = 48
+	malla_base_roca_sombra_v246.mesh = forma_base_roca_sombra_v246
+	var material_base_roca_sombra_v246 = StandardMaterial3D.new()
+	material_base_roca_sombra_v246.albedo_color = Color("#211a29")
+	material_base_roca_sombra_v246.roughness = 0.98
+	malla_base_roca_sombra_v246.material_override = material_base_roca_sombra_v246
+	malla_base_roca_sombra_v246.position.y = -9.0
+	base_roca_sombra_v246.add_child(malla_base_roca_sombra_v246)
+	var colision_base_roca_sombra_v246 = CollisionShape3D.new()
+	colision_base_roca_sombra_v246.name = "Colision_Base_Rocosa_Hasta_El_Mar_V246"
+	var forma_colision_base_roca_sombra_v246 = CylinderShape3D.new()
+	forma_colision_base_roca_sombra_v246.radius = 85.0
+	forma_colision_base_roca_sombra_v246.height = 18.0
+	colision_base_roca_sombra_v246.shape = forma_colision_base_roca_sombra_v246
+	colision_base_roca_sombra_v246.position.y = -9.0
+	base_roca_sombra_v246.add_child(colision_base_roca_sombra_v246)
+	print("ECLIPSE V246: Crystal Palace asentada en el agua | colisiones de terreno=", colisiones_terreno_sombra_v244, " | base sólida hasta -18m.")
 
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
-	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(82.0, 82.0)})
-	# Corredor de tierra estrecho bajo la escalera; el agua comienza al salir del último peldaño.
-	zonas_tierra_segura.append({"centro": pos + Vector3(98.0, 0.0, -6.0), "radio": Vector2(34.0, 7.5)})
+	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(85.0, 85.0), "circular": true})
 	var plataforma_inicio_sombra_v243 = crear_plataforma_inicio_isla_sombra_v242(pos)
-	call_deferred("_ajustar_plataforma_inicio_isla_sombra_v243", plataforma_inicio_sombra_v243)
-	call_deferred("_crear_escalera_isla_sombra_v245", pos)
+	# La plataforma de llegada queda a nivel fijo sobre la base rocosa: no se baja con raycasts de decoración.
+	_crear_escalera_isla_sombra_v246(pos)
 	_crear_decoracion_isla_sombra_v245(pos)
 	var cartel_sombra_v245 = Label3D.new()
 	cartel_sombra_v245.name = "Cartel_Isla_Sombras_V245"
@@ -6216,65 +6244,193 @@ func _crear_decoracion_isla_sombra_v245(pos_isla: Vector3) -> void:
 		add_child(cristal_bajo_v245)
 
 
-func _crear_escalera_isla_sombra_v245(pos_isla: Vector3) -> void:
-	# Escalera ancha por el lateral este. Se mide la altura real de la orilla antes de crear peldaños.
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	var punto_muestreo_v245 = pos_isla + Vector3(68.0, 0.0, -6.0)
-	var altura_inicio_v245 = 0.55
-	var encontro_suelo_v245 = false
-	for ajuste_z_v245 in [0.0, -5.0, 5.0, -10.0, 10.0]:
-		var origen_muestra_v245 = punto_muestreo_v245 + Vector3(0.0, 320.0, ajuste_z_v245)
-		var destino_muestra_v245 = punto_muestreo_v245 + Vector3(0.0, -320.0, ajuste_z_v245)
-		var consulta_muestra_v245 = PhysicsRayQueryParameters3D.create(origen_muestra_v245, destino_muestra_v245)
-		consulta_muestra_v245.collision_mask = 1
-		var resultado_muestra_v245 = get_world_3d().direct_space_state.intersect_ray(consulta_muestra_v245)
-		if not resultado_muestra_v245.is_empty() and resultado_muestra_v245.has("position") and resultado_muestra_v245.has("normal"):
-			var normal_muestra_v245: Vector3 = resultado_muestra_v245["normal"]
-			var posicion_muestra_v245: Vector3 = resultado_muestra_v245["position"]
-			if normal_muestra_v245.y > 0.48 and posicion_muestra_v245.y > -1.0:
-				altura_inicio_v245 = posicion_muestra_v245.y
-				punto_muestreo_v245.z = pos_isla.z - 6.0 + ajuste_z_v245
-				encontro_suelo_v245 = true
-				break
-	if not encontro_suelo_v245:
-		push_warning("V245: no se midió la orilla de la isla; la escalera usa la altura segura de respaldo.")
-	altura_inicio_v245 = maxf(altura_inicio_v245, -0.02)
-	var altura_agua_v245 = -0.34
-	var desnivel_v245 = maxf(0.36, altura_inicio_v245 - altura_agua_v245)
-	var cantidad_peldanos_v245 = clampi(int(ceil(desnivel_v245 / 0.22)) + 1, 4, 48)
-	var avance_peldano_v245 = 1.25
-	var x_inicio_v245 = pos_isla.x + 68.0
-	var z_escalera_v245 = punto_muestreo_v245.z
-	var material_peldano_a_v245 = Color("#34283d")
-	var material_peldano_b_v245 = Color("#51405e")
+func _crear_escalera_isla_sombra_v246(pos_isla: Vector3) -> void:
+	# Escalera fija y visible desde la roca de la costa hasta la superficie del mar (-0.34).
+	# No depende de raycasts ni de que el GLB tenga nombres de terreno concretos.
+	var x_inicio_escalera_v246 = pos_isla.x + 72.0
+	var z_escalera_v246 = pos_isla.z
+	var peldaños_v246 = 8
+	var avance_v246 = 4.0
+	var y_superior_v246 = 0.20
+	var y_mar_v246 = -0.34
+	var piedra_a_v246 = Color("#302638")
+	var piedra_b_v246 = Color("#4a3858")
 
-	# Descansillo superior para unir la escalera con la costa.
-	var descansillo_v245 = StaticBody3D.new()
-	descansillo_v245.name = "Descansillo_Escalera_Sombras_V245"
-	descansillo_v245.position = Vector3(x_inicio_v245 - 2.2, altura_inicio_v245 - 0.22, z_escalera_v245)
-	descansillo_v245.collision_layer = 1
-	descansillo_v245.collision_mask = 1
-	add_child(descansillo_v245)
-	caja(descansillo_v245, Vector3(5.0, 0.44, 8.0), Vector3.ZERO, material_peldano_a_v245, true)
+	var descansillo_v246 = StaticBody3D.new()
+	descansillo_v246.name = "Descansillo_Superior_Isla_Sombras_V246"
+	descansillo_v246.position = Vector3(x_inicio_escalera_v246 - 3.2, 0.0, z_escalera_v246)
+	descansillo_v246.collision_layer = 1
+	descansillo_v246.collision_mask = 1
+	add_child(descansillo_v246)
+	caja(descansillo_v246, Vector3(6.0, 0.42, 10.0), Vector3(0.0, -0.01, 0.0), piedra_a_v246, true)
 
-	for indice_peldano_v245 in range(cantidad_peldanos_v245):
-		var fraccion_peldano_v245 = float(indice_peldano_v245) / float(maxi(1, cantidad_peldanos_v245 - 1))
-		var altura_cima_peldano_v245 = lerpf(altura_inicio_v245, altura_agua_v245, fraccion_peldano_v245)
-		var escalon_sombra_v245 = StaticBody3D.new()
-		escalon_sombra_v245.name = "Escalon_Isla_Sombras_V245_%02d" % indice_peldano_v245
-		escalon_sombra_v245.position = Vector3(x_inicio_v245 + float(indice_peldano_v245) * avance_peldano_v245, altura_cima_peldano_v245 - 0.22, z_escalera_v245)
-		escalon_sombra_v245.collision_layer = 1
-		escalon_sombra_v245.collision_mask = 1
-		add_child(escalon_sombra_v245)
-		var color_escalon_v245 = material_peldano_a_v245 if indice_peldano_v245 % 2 == 0 else material_peldano_b_v245
-		caja(escalon_sombra_v245, Vector3(1.62, 0.44, 7.0), Vector3.ZERO, color_escalon_v245, true)
-		# Bordes laterales bajos, también sólidos, para que los escalones se lean como una escalera.
-		caja(escalon_sombra_v245, Vector3(1.62, 0.62, 0.28), Vector3(0.0, 0.10, -3.42), Color("#211927"), false)
-		caja(escalon_sombra_v245, Vector3(1.62, 0.62, 0.28), Vector3(0.0, 0.10, 3.42), Color("#211927"), false)
+	for i in range(peldaños_v246):
+		var t_v246 = float(i) / float(maxi(1, peldaños_v246 - 1))
+		var altura_cima_v246 = lerpf(y_superior_v246, y_mar_v246, t_v246)
+		var escalon_v246 = StaticBody3D.new()
+		escalon_v246.name = "Escalera_Sombras_Peldano_V246_%02d" % i
+		escalon_v246.position = Vector3(x_inicio_escalera_v246 + float(i) * avance_v246, altura_cima_v246 - 0.24, z_escalera_v246)
+		escalon_v246.collision_layer = 1
+		escalon_v246.collision_mask = 1
+		add_child(escalon_v246)
+		var tono_v246 = piedra_a_v246 if i % 2 == 0 else piedra_b_v246
+		caja(escalon_v246, Vector3(4.25, 0.48, 9.0), Vector3.ZERO, tono_v246, true)
+		# Línea violeta en el borde delantero para distinguir cada peldaño desde lejos.
+		var linea_v246 = MeshInstance3D.new()
+		var malla_linea_v246 = BoxMesh.new()
+		malla_linea_v246.size = Vector3(0.16, 0.08, 8.5)
+		linea_v246.mesh = malla_linea_v246
+		var mat_linea_v246 = StandardMaterial3D.new()
+		mat_linea_v246.albedo_color = Color("#a35bd2")
+		mat_linea_v246.emission_enabled = true
+		mat_linea_v246.emission = Color("#7d38aa")
+		mat_linea_v246.emission_energy_multiplier = 0.7
+		linea_v246.material_override = mat_linea_v246
+		linea_v246.position = Vector3(2.06, 0.21, 0.0)
+		escalon_v246.add_child(linea_v246)
+		for lado_v246 in [-1.0, 1.0]:
+			caja(escalon_v246, Vector3(4.15, 0.72, 0.28), Vector3(0.0, 0.08, lado_v246 * 4.48), Color("#211a2a"), false)
 
-	var punto_final_escalera_v245 = x_inicio_v245 + float(cantidad_peldanos_v245 - 1) * avance_peldano_v245
-	print("ECLIPSE V245: escalera de Sombras creada | peldaños=", cantidad_peldanos_v245, " | desnivel=", desnivel_v245, " | final X=", punto_final_escalera_v245)
+	# Dos postes luminosos marcan el inicio y el final sin tapar la salida al agua.
+	for indice_luz_v246 in range(2):
+		var poste_v246 = StaticBody3D.new()
+		poste_v246.name = "Poste_Escalera_Sombras_V246_%02d" % indice_luz_v246
+		var x_poste_v246 = x_inicio_escalera_v246 - 2.4 if indice_luz_v246 == 0 else x_inicio_escalera_v246 + float(peldaños_v246 - 1) * avance_v246 + 2.4
+		var y_poste_v246 = y_superior_v246 if indice_luz_v246 == 0 else y_mar_v246
+		poste_v246.position = Vector3(x_poste_v246, y_poste_v246 + 1.5, z_escalera_v246)
+		add_child(poste_v246)
+		crear_cilindro_visual(poste_v246, Vector3.ZERO, 0.12, 0.18, 3.0, Color("#33253e"), 8)
+		var luz_peldaño_v246 = OmniLight3D.new()
+		luz_peldaño_v246.position = Vector3(0.0, 1.35, 0.0)
+		luz_peldaño_v246.light_color = Color("#a65bda")
+		luz_peldaño_v246.light_energy = 1.4
+		luz_peldaño_v246.omni_range = 9.0
+		poste_v246.add_child(luz_peldaño_v246)
+	print("ECLIPSE V246: escalera fija de Sombras creada | peldaños=", peldaños_v246, " | final X=", x_inicio_escalera_v246 + float(peldaños_v246 - 1) * avance_v246)
+
+
+func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
+	if mago == null or not is_instance_valid(mago):
+		return
+	mago.visible = true
+	var figura_sombra_v246 = Node3D.new()
+	figura_sombra_v246.name = "Figura_Visible_Mago_Sombras_V246"
+	mago.add_child(figura_sombra_v246)
+
+	var tunica_v246 = MeshInstance3D.new()
+	tunica_v246.name = "Tunica_Oscura_V246"
+	var malla_tunica_v246 = CylinderMesh.new()
+	malla_tunica_v246.top_radius = 0.32
+	malla_tunica_v246.bottom_radius = 0.78
+	malla_tunica_v246.height = 1.95
+	malla_tunica_v246.radial_segments = 16
+	tunica_v246.mesh = malla_tunica_v246
+	var material_tunica_v246 = StandardMaterial3D.new()
+	material_tunica_v246.albedo_color = Color("#382345")
+	material_tunica_v246.roughness = 0.92
+	material_tunica_v246.emission_enabled = true
+	material_tunica_v246.emission = Color("#241036")
+	material_tunica_v246.emission_energy_multiplier = 0.35
+	tunica_v246.material_override = material_tunica_v246
+	tunica_v246.position = Vector3(0.0, 1.05, 0.0)
+	figura_sombra_v246.add_child(tunica_v246)
+
+	var cabeza_v246 = MeshInstance3D.new()
+	cabeza_v246.name = "Cabeza_Encapuchada_V246"
+	var malla_cabeza_v246 = SphereMesh.new()
+	malla_cabeza_v246.radius = 0.38
+	malla_cabeza_v246.height = 0.72
+	cabeza_v246.mesh = malla_cabeza_v246
+	var material_cabeza_v246 = StandardMaterial3D.new()
+	material_cabeza_v246.albedo_color = Color("#20172a")
+	material_cabeza_v246.roughness = 0.9
+	cabeza_v246.material_override = material_cabeza_v246
+	cabeza_v246.position = Vector3(0.0, 2.12, 0.0)
+	figura_sombra_v246.add_child(cabeza_v246)
+
+	var capucha_v246 = MeshInstance3D.new()
+	capucha_v246.name = "Capucha_V246"
+	var malla_capucha_v246 = CylinderMesh.new()
+	malla_capucha_v246.top_radius = 0.02
+	malla_capucha_v246.bottom_radius = 0.53
+	malla_capucha_v246.height = 0.72
+	malla_capucha_v246.radial_segments = 12
+	capucha_v246.mesh = malla_capucha_v246
+	var material_capucha_v246 = StandardMaterial3D.new()
+	material_capucha_v246.albedo_color = Color("#130f1b")
+	material_capucha_v246.roughness = 0.95
+	capucha_v246.material_override = material_capucha_v246
+	capucha_v246.position = Vector3(0.0, 2.48, 0.0)
+	figura_sombra_v246.add_child(capucha_v246)
+
+	for lado_ojos_v246 in [-1.0, 1.0]:
+		var ojo_v246 = MeshInstance3D.new()
+		var forma_ojo_v246 = SphereMesh.new()
+		forma_ojo_v246.radius = 0.075
+		forma_ojo_v246.height = 0.10
+		ojo_v246.mesh = forma_ojo_v246
+		var material_ojo_v246 = StandardMaterial3D.new()
+		material_ojo_v246.albedo_color = Color("#d69bff")
+		material_ojo_v246.emission_enabled = true
+		material_ojo_v246.emission = Color("#b45bea")
+		material_ojo_v246.emission_energy_multiplier = 2.0
+		ojo_v246.material_override = material_ojo_v246
+		ojo_v246.position = Vector3(lado_ojos_v246 * 0.15, 2.15, -0.34)
+		figura_sombra_v246.add_child(ojo_v246)
+
+	var baston_v246 = MeshInstance3D.new()
+	baston_v246.name = "Baston_Hechicero_V246"
+	var malla_baston_v246 = CylinderMesh.new()
+	malla_baston_v246.top_radius = 0.055
+	malla_baston_v246.bottom_radius = 0.085
+	malla_baston_v246.height = 2.5
+	malla_baston_v246.radial_segments = 8
+	baston_v246.mesh = malla_baston_v246
+	var material_baston_v246 = StandardMaterial3D.new()
+	material_baston_v246.albedo_color = Color("#241a2e")
+	material_baston_v246.roughness = 0.9
+	baston_v246.material_override = material_baston_v246
+	baston_v246.position = Vector3(0.92, 1.2, 0.05)
+	figura_sombra_v246.add_child(baston_v246)
+
+	var orbe_baston_v246 = MeshInstance3D.new()
+	orbe_baston_v246.name = "Orbe_Violeta_V246"
+	var malla_orbe_v246 = SphereMesh.new()
+	malla_orbe_v246.radius = 0.25
+	malla_orbe_v246.height = 0.50
+	orbe_baston_v246.mesh = malla_orbe_v246
+	var material_orbe_v246 = StandardMaterial3D.new()
+	material_orbe_v246.albedo_color = Color("#bf75f1")
+	material_orbe_v246.emission_enabled = true
+	material_orbe_v246.emission = Color("#9b45da")
+	material_orbe_v246.emission_energy_multiplier = 2.4
+	orbe_baston_v246.material_override = material_orbe_v246
+	orbe_baston_v246.position = Vector3(0.92, 2.55, 0.05)
+	figura_sombra_v246.add_child(orbe_baston_v246)
+
+	var luz_sombra_v246 = OmniLight3D.new()
+	luz_sombra_v246.name = "Luz_Propia_Mago_Sombras_V246"
+	luz_sombra_v246.position = Vector3(0.0, 2.3, 0.0)
+	luz_sombra_v246.light_color = Color("#a855e8")
+	luz_sombra_v246.light_energy = 2.2
+	luz_sombra_v246.omni_range = 12.0
+	figura_sombra_v246.add_child(luz_sombra_v246)
+
+	var aro_mago_v246 = MeshInstance3D.new()
+	aro_mago_v246.name = "Aro_Sombra_V246"
+	var malla_aro_mago_v246 = TorusMesh.new()
+	malla_aro_mago_v246.inner_radius = 1.05
+	malla_aro_mago_v246.outer_radius = 1.25
+	aro_mago_v246.mesh = malla_aro_mago_v246
+	var material_aro_mago_v246 = StandardMaterial3D.new()
+	material_aro_mago_v246.albedo_color = Color("#7b3ea5")
+	material_aro_mago_v246.emission_enabled = true
+	material_aro_mago_v246.emission = Color("#7b3ea5")
+	material_aro_mago_v246.emission_energy_multiplier = 0.8
+	aro_mago_v246.material_override = material_aro_mago_v246
+	aro_mago_v246.rotation.x = deg_to_rad(90.0)
+	aro_mago_v246.position.y = 0.16
+	figura_sombra_v246.add_child(aro_mago_v246)
 
 
 func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
@@ -6432,7 +6588,120 @@ func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
 	print("ECLIPSE V243: jugador ubicado sobre la superficie de la Isla de las Sombras: ", nodo.global_position)
 
 
+func _crear_isla_arcana_flotante_v246(pos: Vector3) -> void:
+	# La isla del Archimago se eleva 36m sobre el océano; es la única isla flotante.
+	var cuerpo_flotante_v246 = StaticBody3D.new()
+	cuerpo_flotante_v246.name = "Isla_Flotante_Archimago_V246"
+	cuerpo_flotante_v246.position = pos + Vector3(0.0, -8.0, 0.0)
+	cuerpo_flotante_v246.collision_layer = 1
+	cuerpo_flotante_v246.collision_mask = 1
+	cuerpo_flotante_v246.set_meta("ef_no_desactivar_colision", true)
+	add_child(cuerpo_flotante_v246)
+
+	var roca_flotante_v246 = MeshInstance3D.new()
+	roca_flotante_v246.name = "Roca_Inferior_Isla_Archimago_V246"
+	var malla_roca_flotante_v246 = CylinderMesh.new()
+	malla_roca_flotante_v246.top_radius = 74.0
+	malla_roca_flotante_v246.bottom_radius = 92.0
+	malla_roca_flotante_v246.height = 16.0
+	malla_roca_flotante_v246.radial_segments = 48
+	roca_flotante_v246.mesh = malla_roca_flotante_v246
+	var material_roca_flotante_v246 = StandardMaterial3D.new()
+	material_roca_flotante_v246.albedo_color = Color("#253044")
+	material_roca_flotante_v246.roughness = 0.95
+	roca_flotante_v246.material_override = material_roca_flotante_v246
+	cuerpo_flotante_v246.add_child(roca_flotante_v246)
+
+	var colision_roca_flotante_v246 = CollisionShape3D.new()
+	colision_roca_flotante_v246.name = "Colision_Isla_Flotante_Archimago_V246"
+	var forma_colision_roca_flotante_v246 = CylinderShape3D.new()
+	forma_colision_roca_flotante_v246.radius = 74.0
+	forma_colision_roca_flotante_v246.height = 16.0
+	colision_roca_flotante_v246.shape = forma_colision_roca_flotante_v246
+	cuerpo_flotante_v246.add_child(colision_roca_flotante_v246)
+
+	var suelo_flotante_v246 = MeshInstance3D.new()
+	suelo_flotante_v246.name = "Suelo_Arcano_Isla_Flotante_V246"
+	var malla_suelo_flotante_v246 = CylinderMesh.new()
+	malla_suelo_flotante_v246.top_radius = 72.0
+	malla_suelo_flotante_v246.bottom_radius = 72.0
+	malla_suelo_flotante_v246.height = 0.16
+	malla_suelo_flotante_v246.radial_segments = 64
+	suelo_flotante_v246.mesh = malla_suelo_flotante_v246
+	var material_suelo_flotante_v246 = StandardMaterial3D.new()
+	material_suelo_flotante_v246.albedo_color = Color("#344050")
+	material_suelo_flotante_v246.roughness = 0.85
+	suelo_flotante_v246.material_override = material_suelo_flotante_v246
+	suelo_flotante_v246.position.y = 8.08
+	cuerpo_flotante_v246.add_child(suelo_flotante_v246)
+	var col_suelo_flotante_v246 = CollisionShape3D.new()
+	var forma_suelo_flotante_v246 = CylinderShape3D.new()
+	forma_suelo_flotante_v246.radius = 72.0
+	forma_suelo_flotante_v246.height = 0.16
+	col_suelo_flotante_v246.shape = forma_suelo_flotante_v246
+	col_suelo_flotante_v246.position.y = 8.08
+	cuerpo_flotante_v246.add_child(col_suelo_flotante_v246)
+
+	# Gran estalactita de roca que se afina hacia el océano.
+	var punta_flotante_v246 = MeshInstance3D.new()
+	punta_flotante_v246.name = "Espina_Rocosa_Inferior_Archimago_V246"
+	var malla_punta_flotante_v246 = CylinderMesh.new()
+	malla_punta_flotante_v246.top_radius = 40.0
+	malla_punta_flotante_v246.bottom_radius = 2.0
+	malla_punta_flotante_v246.height = 24.0
+	malla_punta_flotante_v246.radial_segments = 10
+	punta_flotante_v246.mesh = malla_punta_flotante_v246
+	var material_punta_flotante_v246 = StandardMaterial3D.new()
+	material_punta_flotante_v246.albedo_color = Color("#171d2b")
+	material_punta_flotante_v246.roughness = 0.97
+	punta_flotante_v246.material_override = material_punta_flotante_v246
+	punta_flotante_v246.position = pos + Vector3(0.0, -28.0, 0.0)
+	add_child(punta_flotante_v246)
+
+	# Cristales flotantes azul-violeta alrededor de la isla.
+	for i in range(6):
+		var angulo_v246 = TAU * float(i) / 6.0
+		var cristal_flotante_v246 = MeshInstance3D.new()
+		cristal_flotante_v246.name = "Cristal_Flotante_Archimago_V246_%02d" % i
+		var forma_cristal_flotante_v246 = SphereMesh.new()
+		forma_cristal_flotante_v246.radius = 1.25
+		forma_cristal_flotante_v246.height = 3.4
+		cristal_flotante_v246.mesh = forma_cristal_flotante_v246
+		var material_cristal_flotante_v246 = StandardMaterial3D.new()
+		material_cristal_flotante_v246.albedo_color = Color("#8f7ce1")
+		material_cristal_flotante_v246.emission_enabled = true
+		material_cristal_flotante_v246.emission = Color("#6151bf")
+		material_cristal_flotante_v246.emission_energy_multiplier = 1.35
+		cristal_flotante_v246.material_override = material_cristal_flotante_v246
+		cristal_flotante_v246.position = pos + Vector3(cos(angulo_v246) * 62.0, 2.5 + sin(angulo_v246 * 2.0) * 1.2, sin(angulo_v246) * 62.0)
+		cristal_flotante_v246.rotation.z = 0.25 * sin(angulo_v246)
+		add_child(cristal_flotante_v246)
+		var luz_cristal_flotante_v246 = OmniLight3D.new()
+		luz_cristal_flotante_v246.position = cristal_flotante_v246.position
+		luz_cristal_flotante_v246.light_color = Color("#8272e8")
+		luz_cristal_flotante_v246.light_energy = 1.0
+		luz_cristal_flotante_v246.omni_range = 10.0
+		add_child(luz_cristal_flotante_v246)
+
+	centros_islas.append(pos)
+	objetos_mapa.append(pos)
+	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(74.0, 74.0), "circular": true})
+	var cartel_arcano_v246 = Label3D.new()
+	cartel_arcano_v246.name = "Cartel_Isla_Archimago_V246"
+	cartel_arcano_v246.text = "ISLA FLOTANTE DEL ARCHIMAGO"
+	cartel_arcano_v246.position = pos + Vector3(0.0, 4.0, -50.0)
+	cartel_arcano_v246.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_arcano_v246.font_size = 26
+	cartel_arcano_v246.modulate = Color("#c8c1ff")
+	add_child(cartel_arcano_v246)
+	print("ECLIPSE V246: Isla del Archimago flotante creada | altura=", pos.y, " | suelo=", pos.y + 0.16)
+
+
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
+	# V246: la Isla del Archimago es la única isla flotante del archipiélago.
+	if indice == 7:
+		_crear_isla_arcana_flotante_v246(pos)
+		return
 	# V243: intenta cargar el GLB de la Isla de las Sombras antes de generar el terreno provisional.
 	if indice == 4 and _crear_isla_sombra_glb_v243(pos, nombre):
 		return
@@ -10726,7 +10995,7 @@ func crear_jugador():
 		print("ECLIPSE V243: punto de inicio en Isla de las Sombras: ", jugador.position)
 		# No modifica posiciones restauradas de partidas guardadas.
 		if datos_carga_pendiente_v139.is_empty():
-			call_deferred("_ajustar_jugador_inicio_isla_sombra_v243", jugador)
+			jugador.global_position = _posicion_spawn_isla_sombra_v242()
 
 	colision_jugador_v206 = CollisionShape3D.new()
 	forma_jugador_v206 = CapsuleShape3D.new()
@@ -15172,7 +15441,7 @@ func reaparecer():
 
 	if jugador != null:
 		# V171: el modo de prueba mantiene al jugador en la Isla Volcánica al reaparecer.
-		jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else (punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else Vector3(0, 2, 0))
+		jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else (punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else _posicion_spawn_isla_sombra_v242())
 		jugador.velocity = Vector3.ZERO
 		jugador.rotation = Vector3.ZERO
 	if camara != null:
