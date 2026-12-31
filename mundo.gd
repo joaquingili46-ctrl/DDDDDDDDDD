@@ -1,6 +1,6 @@
 extends Node3D
 
-# V268: isla del Archimago pospuesta; el mundo inicia solo con las islas ya previstas antes de esa etapa.
+# V269: Archimago completamente pospuesto; su isla, castillo, vendedor y mago no se generan todavía.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5240,8 +5240,6 @@ func _crear_mago_por_indice_v202(indice: int) -> void:
 			crear_mago(Vector3(878, 0, -878), "Mago de fuego", Color("#c66b45"), 1)
 		2:
 			crear_mago(Vector3(-922, 0, 922), "Mago de hielo", Color("#71b6d3"), 2)
-		3:
-			crear_mago(Vector3(878, 0, 922), "Archimago", Color("#a78be8"), 3)
 
 
 func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
