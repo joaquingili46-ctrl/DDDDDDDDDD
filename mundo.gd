@@ -6076,7 +6076,7 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 
 	# V244: crea colisiones propias para TODAS las mallas grandes del GLB.
 	# No se considera suficiente que el archivo tenga alguna colisión decorativa importada.
-	var superficies_tenidas_sombra_v245 = _aplicar_tinte_modelo_v223(visual_isla_sombra_v243, Color(0.42, 0.25, 0.58, 1.0))
+	var superficies_tenidas_sombra_v245 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v243)
 	print("ECLIPSE V245: tinte de sombras aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
 	var colisiones_terreno_sombra_v244 = _crear_colisiones_terreno_isla_sombra_v244(visual_isla_sombra_v243)
 	# Plataforma física inferior de emergencia; no depende de la jerarquía ni de la escala del GLB.
@@ -6115,6 +6115,42 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	add_child(cartel_sombra_v245)
 	print("ECLIPSE V245: Isla de las Sombras | GLB=", ruta_isla_sombra_v243, " | colisiones de terreno=", colisiones_terreno_sombra_v244)
 	return true
+
+
+func _aplicar_tinte_isla_sombra_v245(raiz_isla: Node3D) -> int:
+	if raiz_isla == null or not is_instance_valid(raiz_isla):
+		return 0
+	var mallas_isla_v245: Array[MeshInstance3D] = []
+	if raiz_isla is MeshInstance3D:
+		mallas_isla_v245.append(raiz_isla as MeshInstance3D)
+	for nodo_isla_v245 in raiz_isla.find_children("*", "MeshInstance3D", true, false):
+		var malla_isla_v245 = nodo_isla_v245 as MeshInstance3D
+		if malla_isla_v245 != null and not mallas_isla_v245.has(malla_isla_v245):
+			mallas_isla_v245.append(malla_isla_v245)
+	var cantidad_tenida_v245 = 0
+	for malla_isla_v245 in mallas_isla_v245:
+		if malla_isla_v245.mesh == null:
+			continue
+		for superficie_isla_v245 in range(malla_isla_v245.mesh.get_surface_count()):
+			var material_original_isla_v245 = malla_isla_v245.get_active_material(superficie_isla_v245)
+			if material_original_isla_v245 is StandardMaterial3D:
+				var material_sombra_isla_v245 = (material_original_isla_v245 as StandardMaterial3D).duplicate() as StandardMaterial3D
+				var tono_original_isla_v245 = material_sombra_isla_v245.albedo_color
+				# Desatura los azules claros y lleva también los brillos helados al violeta oscuro.
+				material_sombra_isla_v245.albedo_color = Color(
+					tono_original_isla_v245.r * 0.40,
+					tono_original_isla_v245.g * 0.23,
+					tono_original_isla_v245.b * 0.56,
+					tono_original_isla_v245.a
+				)
+				material_sombra_isla_v245.roughness = maxf(material_sombra_isla_v245.roughness, 0.88)
+				material_sombra_isla_v245.metallic = minf(material_sombra_isla_v245.metallic, 0.12)
+				if material_sombra_isla_v245.emission_enabled:
+					material_sombra_isla_v245.emission = Color("#53276f")
+					material_sombra_isla_v245.emission_energy_multiplier = minf(material_sombra_isla_v245.emission_energy_multiplier, 0.65)
+				malla_isla_v245.set_surface_override_material(superficie_isla_v245, material_sombra_isla_v245)
+				cantidad_tenida_v245 += 1
+	return cantidad_tenida_v245
 
 
 func _crear_decoracion_isla_sombra_v245(pos_isla: Vector3) -> void:
