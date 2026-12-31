@@ -1,6 +1,6 @@
 extends Node3D
 
-# V273: Crystal Palace hundido más cerca del mar y escalera de acceso más larga, ancha y con más peldaños.
+# V274: Crystal Palace de Sombras bajado 28m e incrustado en un anclaje rocoso submarino más profundo.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6165,10 +6165,10 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		push_warning("V253: se encontró crystal-palace-island.glb, pero no se pudo instanciar.")
 		return false
 
-	# V273: hunde 14m la parte inferior del GLB dentro del nivel del mar y la roca de soporte.
-	# La entrada se buscará sobre el propio terreno del modelo, nunca en la islita inferior.
+	# V274: hunde 28m la parte inferior del GLB dentro del nivel del mar y de la base rocosa.
+	# Esto baja notablemente el modelo y evita que quede suspendido sobre la islita de soporte.
 	var altura_costa_sombra_v266 = 0.84
-	visual_isla_sombra_v253.position.y += altura_costa_sombra_v266 - 14.0
+	visual_isla_sombra_v253.position.y += altura_costa_sombra_v266 - 28.0
 	var superficies_tenidas_sombra_v253 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
 	var colisiones_terreno_sombra_v253 = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
 	var cantidad_colisiones = colisiones_terreno_sombra_v253
@@ -6192,23 +6192,23 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	var forma_roca_sombra_v266 = CylinderMesh.new()
 	forma_roca_sombra_v266.top_radius = 37.8
 	forma_roca_sombra_v266.bottom_radius = 31.0
-	forma_roca_sombra_v266.height = 18.0
+	forma_roca_sombra_v266.height = 44.0
 	forma_roca_sombra_v266.radial_segments = 64
 	roca_sombra_v266.mesh = forma_roca_sombra_v266
 	var material_roca_sombra_v266 = StandardMaterial3D.new()
 	material_roca_sombra_v266.albedo_color = Color("#302737")
 	material_roca_sombra_v266.roughness = 1.0
 	roca_sombra_v266.material_override = material_roca_sombra_v266
-	roca_sombra_v266.position.y = altura_costa_sombra_v266 - 9.0
+	roca_sombra_v266.position.y = altura_costa_sombra_v266 - 22.0
 	roca_sombra_v266.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cuerpo_sombra_v266.add_child(roca_sombra_v266)
 	var colision_roca_sombra_v266 = CollisionShape3D.new()
 	colision_roca_sombra_v266.name = "Colision_Roca_Hasta_Fondo_Sombras_V266"
 	var forma_colision_roca_sombra_v266 = CylinderShape3D.new()
 	forma_colision_roca_sombra_v266.radius = 37.7
-	forma_colision_roca_sombra_v266.height = 18.0
+	forma_colision_roca_sombra_v266.height = 44.0
 	colision_roca_sombra_v266.shape = forma_colision_roca_sombra_v266
-	colision_roca_sombra_v266.position.y = altura_costa_sombra_v266 - 9.0
+	colision_roca_sombra_v266.position.y = altura_costa_sombra_v266 - 22.0
 	cuerpo_sombra_v266.add_child(colision_roca_sombra_v266)
 	# Superficie plana de costa, pegada al GLB y con colisión para caminar sin caer entre triángulos.
 	var colision_cima_sombra_v266 = CollisionShape3D.new()
@@ -6420,8 +6420,8 @@ func _buscar_superficie_caminable_glb_sombras_v270(pos_isla: Vector3) -> Diction
 		for radio_v270 in radios_v270:
 			var punto_v270 = pos_isla + direccion_v270 * radio_v270
 			var consulta_v270 = PhysicsRayQueryParameters3D.create(
-				Vector3(punto_v270.x, 260.0, punto_v270.z),
-				Vector3(punto_v270.x, -20.0, punto_v270.z)
+				Vector3(punto_v270.x, 220.0, punto_v270.z),
+				Vector3(punto_v270.x, -50.0, punto_v270.z)
 			)
 			consulta_v270.collision_mask = 4
 			var impacto_v270 = espacio_v270.intersect_ray(consulta_v270)
@@ -6432,7 +6432,7 @@ func _buscar_superficie_caminable_glb_sombras_v270(pos_isla: Vector3) -> Diction
 				continue
 			var normal_v270: Vector3 = impacto_v270.get("normal")
 			var superficie_v270: Vector3 = impacto_v270.get("position")
-			if normal_v270.y < 0.58 or superficie_v270.y < 0.55 or superficie_v270.y > 105.0:
+			if normal_v270.y < 0.58 or superficie_v270.y < 0.20 or superficie_v270.y > 80.0:
 				continue
 			# Prioriza la superficie más baja, favoreciendo ligeramente una entrada cerca del borde.
 			var puntaje_v270 = superficie_v270.y + absf(radio_v270 - 28.0) * 0.055
