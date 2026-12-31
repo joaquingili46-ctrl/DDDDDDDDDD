@@ -7023,10 +7023,7 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 		esfera(visual_mineral_v233, Vector3(0.32, 0.34, 0.18), Vector3(0.4, 0.48, 0.4), color.lightened(0.15))
 		crear_cono_visual(visual_mineral_v233, Vector3(-0.48, 0.57, -0.10), 0.20, 0.62, color.lightened(0.22))
 		crear_cono_visual(visual_mineral_v233, Vector3(0.30, 0.54, 0.20), 0.17, 0.48, color.lightened(0.30))
-	else:
-		# V235: el modelo GLB queda asentado apenas dentro de la roca.
-		# El racimo de color anterior permanece visible como detalle de apoyo.
-		pass
+
 
 	if recurso in ["Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
 		var brillo_mineral = OmniLight3D.new()
