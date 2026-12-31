@@ -1,6 +1,6 @@
 extends Node3D
 
-# V255: escalera desde el mar hasta la isla de Sombras y mago delante de la entrada del castillo.
+# V256: escalera desde el mar hasta la isla de Sombras y mago delante de la entrada del castillo.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -4994,8 +4994,6 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.safe_margin = 0.035
 	mago.name = nombre.replace(" ", "_")
 	mago.position = pos
-	if es_mago_sombra_v223:
-		mago.rotation.y = PI / 2.0
 	mago.set_meta("mago", true)
 	mago.set_meta("enemigo", true)
 	mago.set_meta("indice_mago_v202", indice)
@@ -5003,6 +5001,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	var es_mago_fuego_v170 = nombre == "Mago de fuego"
 	var es_mago_sombra_v223 = nombre == "Mago de sombras"
 	var es_archimago_v223 = nombre == "Archimago"
+	if es_mago_sombra_v223:
+		mago.rotation.y = PI / 2.0
 	if es_mago_sombra_v223:
 		# El GLB de Sombras usa la misma capa de colisión que el jugador.
 		mago.collision_mask = 5
