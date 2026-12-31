@@ -1,6 +1,6 @@
 extends Node3D
 
-# V253: Isla de Sombras conserva su GLB sobre el mar, con colisiones de costa y Mago de Hielo teñido de morado.
+# V254: sin franja de caída en la costa; colisión del GLB y del mago conectadas al terreno.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -4517,7 +4517,7 @@ func esta_en_mar(pos: Vector3) -> bool:
 		var radio_costa_v187 = 82.0
 		# V246: las costas circulares coinciden con las bases físicas; no deja franjas sin agua.
 		if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1:
-			radio_costa_v187 = 85.0
+			radio_costa_v187 = 84.8
 		elif absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z - 900.0) < 0.1:
 			radio_costa_v187 = 74.0
 		# Isla de Fuego: el agua empieza justo al salir de la roca de 54m de radio.
@@ -4652,6 +4652,10 @@ func esta_en_agua(pos: Vector3) -> bool:
 	# V189: el borde circular de la isla de fuego no debe extenderse como un cuadrado.
 	var distancia_fuego_v189 = Vector2(pos.x - 900.0, pos.z + 900.0).length()
 	if not en_cueva and distancia_fuego_v189 > 54.0 and distancia_fuego_v189 < 180.0:
+		return true
+	# V254: el agua empieza justo fuera del perímetro físico de la Isla de Sombras.
+	var distancia_sombra_v254 = Vector2(pos.x + 900.0, pos.z + 900.0).length()
+	if not en_cueva and distancia_sombra_v254 > 84.8 and distancia_sombra_v254 < 180.0:
 		return true
 	# Las explanadas de castillos y sus alrededores nunca se consideran agua,
 	# aunque un lago o un tramo de río pase cerca de la estructura.
@@ -4997,6 +5001,9 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	var es_mago_fuego_v170 = nombre == "Mago de fuego"
 	var es_mago_sombra_v223 = nombre == "Mago de sombras"
 	var es_archimago_v223 = nombre == "Archimago"
+	if es_mago_sombra_v223:
+		# El GLB de Sombras usa la misma capa de colisión que el jugador.
+		mago.collision_mask = 5
 	# V170: fuego comparte el controlador, el rig y el movimiento del guardián de hielo.
 	# V163: guardianes resistentes; el Mago de Hielo gana más vida para el combate de prueba.
 	var vidas_magicas_v163: Array[int] = [900, 1050, 1650, 2450]
@@ -5644,7 +5651,7 @@ func cerca_de_tierra(posicion: Vector3) -> bool:
 		return true
 	for centro_isla in centros_islas:
 		var distancia = Vector2(posicion.x - centro_isla.x, posicion.z - centro_isla.z).length()
-		var radio_desembarco_v253 = 85.0 if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1 else 73.0
+		var radio_desembarco_v253 = 84.8 if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1 else 73.0
 		if distancia <= radio_desembarco_v253:
 			return true
 	return false
@@ -6114,7 +6121,7 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	var colision_soporte_sombra_v253 = CollisionShape3D.new()
 	colision_soporte_sombra_v253.name = "Colision_Soporte_Costa_V253"
 	var forma_soporte_sombra_v253 = CylinderShape3D.new()
-	forma_soporte_sombra_v253.radius = 76.0
+	forma_soporte_sombra_v253.radius = 85.0
 	forma_soporte_sombra_v253.height = 0.36
 	colision_soporte_sombra_v253.shape = forma_soporte_sombra_v253
 	colision_soporte_sombra_v253.position = Vector3(0.0, 0.0, 0.0)
@@ -6122,7 +6129,7 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
-	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(85.0, 85.0), "circular": true})
+	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(84.8, 84.8), "circular": true})
 
 	# Decoración de Sombras sobre la isla GLB, sin plataforma de llegada ni escaleras.
 	_crear_decoracion_isla_sombra_v245(pos)
