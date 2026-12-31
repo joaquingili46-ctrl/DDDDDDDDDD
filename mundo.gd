@@ -1,6 +1,6 @@
 extends Node3D
 
-# V260: visibilidad aplicada a VisualInstance3D, mago apoyado en la plataforma y escalera unida a la costa real.
+# V261: escalera también en la isla de respaldo; el mago se apoya en el descanso y fuerza visibilidad real.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5063,7 +5063,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	var modelo_glb_mago: Node3D = null
 	if es_mago_hielo_v163 or es_mago_sombra_v223:
 		var ruta_mago_hielo = _resolver_modelo_mago_hielo_v259()
-		if ResourceLoader.exists(ruta_mago_hielo):
+		if not ruta_mago_hielo.is_empty() and ResourceLoader.exists(ruta_mago_hielo):
 			modelo_glb_mago = _poner_glb_visual_v144(
 				mago,
 				ruta_mago_hielo,
@@ -5087,7 +5087,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				var animacion_reposo_v163 = _cambiar_animacion_mago_hielo_v163(mago, false)
 				print("ECLIPSE V253: GLB del Mago de Hielo cargado para ", nombre, " | escala vertical +22% | animación reposo=", animacion_reposo_v163)
 		else:
-			push_warning("ECLIPSE V163: no se encontró " + ruta_mago_hielo + ". Se usará el mago de respaldo.")
+			push_warning("ECLIPSE V261: no se encontró el GLB del Mago de Hielo por ruta o alias. Se mostrará el mago morado de respaldo.")
 
 	# V170: Fire Mage GLB de Vinish.dev. Comparte el rig de 17 huesos y clips Idle/Walk/Run.
 	if es_mago_fuego_v170:
@@ -7133,6 +7133,9 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	crear_cobertura_bioma(pos, Vector2(148.0, 148.0), color, 990 + indice, 250)
 	if indice == 1 or indice == 3:
 		crear_recurso_especial(pos + Vector3(35, 0.20, 30), "Cristal dracónico", Color("#a77be8"))
+	# V261: si no existe el GLB de Sombras, la isla costera de respaldo también recibe la escalera.
+	if indice == 4:
+		call_deferred("_crear_escalera_isla_sombra_v246", pos)
 
 
 # V196: buscador GLB flexible. Reconoce el nombre del archivo o una carpeta que contenga LOD0.glb.
