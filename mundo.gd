@@ -1,6 +1,6 @@
 extends Node3D
 
-# V228: corrige sensores sólidos invisibles de entrada/salida y agrega soportes visibles de respaldo.
+# V229: antorchas con mango y soporte siempre visibles; refuerza uniones de paredes, techo y galerías para cerrar rendijas.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -970,7 +970,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 228,
+		"version_guardado": 229,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -6162,21 +6162,44 @@ func _colocar_antorcha_mina_v197(padre: Node3D, posicion: Vector3, giro: float =
 	var visual: Node3D = null
 	if not ruta.is_empty():
 		visual = _poner_glb_visual_v144(padre, ruta, "Antorcha_GLb_V197", posicion, Vector3(0.34, 1.35, 0.34), giro)
+		print("ECLIPSE V229: antorcha GLB cargada | ", ruta)
+	else:
+		push_warning("V229: no se encontró un GLB de antorcha; se usa llama y soporte procedural.")
+
+	# El mango y el brazo de madera se crean SIEMPRE, incluso cuando existe un GLB.
+	# Así una malla que solo tenga la llama nunca queda flotando sin palo.
+	var madera_antorcha_v229 = Color("#593a27")
+	var direccion_soporte_v229 = Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, giro)
+	crear_cilindro_visual(
+		padre, posicion + Vector3(0.0, 0.38, 0.0),
+		0.065, 0.085, 0.82, madera_antorcha_v229, 7
+	)
+	crear_rama_visual(
+		padre,
+		posicion + Vector3(0.0, 0.22, 0.0),
+		posicion + Vector3(0.0, 0.22, 0.0) + direccion_soporte_v229 * 0.38,
+		0.075, Color("#765034")
+	)
+	crear_rama_visual(
+		padre,
+		posicion + Vector3(-0.11, 0.73, 0.0),
+		posicion + Vector3(0.11, 0.73, 0.0),
+		0.045, Color("#68452d")
+	)
+
 	if visual == null:
-		push_warning("V226: no se encontró el GLB de antorcha; se crea un soporte de madera con llama provisional.")
-		crear_cilindro_visual(padre, posicion + Vector3(0.0, -0.08, 0.0), 0.045, 0.075, 0.62, Color("#62432d"), 7)
-		crear_rama_visual(padre, posicion + Vector3(0.0, -0.12, 0.0), posicion + Vector3(0.0, 0.08, 0.16), 0.045, Color("#795235"))
-		var llama_v226 = crear_cilindro_visual(
-			padre, posicion + Vector3(0.0, 0.42, 0.0),
-			0.015, 0.15, 0.34, Color("#ff8c36"), 6
+		var llama_v229 = crear_cono_visual(
+			padre, posicion + Vector3(0.0, 1.02, 0.0),
+			0.18, 0.42, Color("#ff8738")
 		)
-		llama_v226.rotation.x = PI
-		esfera(padre, posicion + Vector3(0.0, 0.48, 0.0), Vector3(0.10, 0.16, 0.10), Color("#ffd36a"))
+		llama_v229.name = "Llama_Antorcha_V229"
+		esfera(padre, posicion + Vector3(0.0, 1.08, 0.0), Vector3(0.095, 0.18, 0.095), Color("#ffd56a"))
+
 	var luz = OmniLight3D.new()
-	luz.name = "Luz_Antorcha_Mina_V226"
-	luz.position = posicion + Vector3(0.0, 0.55, 0.0)
+	luz.name = "Luz_Antorcha_Mina_V229"
+	luz.position = posicion + Vector3(0.0, 0.95, 0.0)
 	luz.light_color = Color("#ffad65")
-	luz.light_energy = 0.95
+	luz.light_energy = 1.0
 	luz.omni_range = 10.0
 	luz.shadow_enabled = false
 	padre.add_child(luz)
@@ -6321,22 +6344,24 @@ func crear_interior_mina():
 	sala.name = "Interior_Mina"
 	sala.position = centro
 	add_child(sala)
-	caja_cueva(sala, Vector3(42, 1.0, 42), Vector3.ZERO, Color("#383b3d"), true)
-	caja_cueva(sala, Vector3(42, 12, 1.0), Vector3(0, 6, -21), Color("#484744"), true)
-	caja_cueva(sala, Vector3(42, 12, 1.0), Vector3(0, 6, 21), Color("#484744"), true)
+	caja_cueva(sala, Vector3(42.6, 1.0, 42.6), Vector3.ZERO, Color("#383b3d"), true)
+	# Muros perimetrales con juntas solapadas: no quedan rendijas entre esquinas, techo y suelo.
+	caja_cueva(sala, Vector3(42.6, 12.4, 1.45), Vector3(0, 6.0, -20.8), Color("#484744"), true)
+	caja_cueva(sala, Vector3(42.6, 12.4, 1.45), Vector3(0, 6.0, 20.8), Color("#484744"), true)
 	# V198: las dos aberturas laterales miden lo mismo que el túnel (7.6 m).
 	# Los dinteles cierran la franja superior; paredes y techo tienen colisión.
 	for lado_mina in [-1.0, 1.0]:
 		for lado_z in [-1.0, 1.0]:
-			caja_cueva(sala, Vector3(1.35, 12.8, 17.2), Vector3(lado_mina * 21.0, 6.0, lado_z * 12.4), Color("#484744"), true)
-		caja_cueva(sala, Vector3(1.35, 4.2, 7.8), Vector3(lado_mina * 21.0, 9.9, 0.0), Color("#484744"), true)
+			caja_cueva(sala, Vector3(1.55, 12.8, 17.5), Vector3(lado_mina * 21.0, 6.0, lado_z * 12.4), Color("#484744"), true)
+		# Dintel solapado con la cubierta del túnel para que no se vea el exterior por arriba.
+		caja_cueva(sala, Vector3(1.55, 4.55, 8.1), Vector3(lado_mina * 21.0, 10.02, 0.0), Color("#484744"), true)
 	crear_galerias_ramificadas_mina(centro, 1)
 	caja_cueva(sala, Vector3(42.0, 1.0, 42.0), Vector3(0, 12.0, 0), Color("#292d31"), true)
 	_decorar_camara_mina_v226(sala, 42.0, 12.0, 42.0, 1)
 	# Antorchas físicas en las paredes del salón principal.
 	for x_antorcha_v226 in [-13.0, 13.0]:
-		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.45, -20.15), PI)
-		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.45, 20.15), 0.0)
+		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.45, -19.72), PI)
+		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.45, 19.72), 0.0)
 
 	var luz_mina = OmniLight3D.new()
 	luz_mina.light_color = Color("#e6a96b")
@@ -6409,21 +6434,22 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 	sala.name = "Interior_Mina_Nivel_%d" % nivel
 	sala.position = centro
 	add_child(sala)
-	caja_cueva(sala, Vector3(38, 1.0, 38), Vector3.ZERO, Color("#303438") if nivel == 2 else Color("#262a30"), true)
-	caja_cueva(sala, Vector3(38, 10, 1.0), Vector3(0, 5, -19), Color("#45413d"), true)
-	caja_cueva(sala, Vector3(38, 10, 1.0), Vector3(0, 5, 19), Color("#45413d"), true)
+	caja_cueva(sala, Vector3(38.5, 1.0, 38.5), Vector3.ZERO, Color("#303438") if nivel == 2 else Color("#262a30"), true)
+	# Paredes y techo con solape para cerrar pequeñas fisuras entre piezas.
+	caja_cueva(sala, Vector3(38.5, 10.4, 1.45), Vector3(0, 5.0, -18.85), Color("#45413d"), true)
+	caja_cueva(sala, Vector3(38.5, 10.4, 1.45), Vector3(0, 5.0, 18.85), Color("#45413d"), true)
 	# V198: huecos laterales del tamaño exacto de los túneles; dintel superior y techo sólidos.
 	for lado_mina in [-1.0, 1.0]:
 		for lado_z in [-1.0, 1.0]:
-			caja_cueva(sala, Vector3(1.35, 10.6, 15.2), Vector3(lado_mina * 19.0, 5.0, lado_z * 11.4), Color("#45413d"), true)
-		caja_cueva(sala, Vector3(1.35, 2.8, 7.8), Vector3(lado_mina * 19.0, 8.9, 0.0), Color("#45413d"), true)
+			caja_cueva(sala, Vector3(1.55, 10.8, 15.5), Vector3(lado_mina * 19.0, 5.0, lado_z * 11.4), Color("#45413d"), true)
+		caja_cueva(sala, Vector3(1.55, 3.15, 8.1), Vector3(lado_mina * 19.0, 9.02, 0.0), Color("#45413d"), true)
 	crear_galerias_ramificadas_mina(centro, nivel)
 	caja_cueva(sala, Vector3(38.0, 1.0, 38.0), Vector3(0, 10.0, 0), Color("#202328"), true)
 	_decorar_camara_mina_v226(sala, 38.0, 10.0, 38.0, nivel)
 	# Antorchas visibles también en los niveles 2 y 3.
 	for x_antorcha_v226 in [-11.5, 11.5]:
-		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.25, -18.15), PI)
-		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.25, 18.15), 0.0)
+		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.25, -17.75), PI)
+		_colocar_antorcha_mina_v197(sala, Vector3(x_antorcha_v226, 2.25, 17.75), 0.0)
 
 	var luz = OmniLight3D.new()
 	luz.position = Vector3(0, 7, 0)
@@ -6588,18 +6614,19 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 	for lado in [-1.0, 1.0]:
 		var x_tunel = lado * 32.5
 		# V198: corredor de 7.6 m de ancho y 7.2 m de alto, con suelo, paredes y techo sólidos.
-		caja_cueva(estructura, Vector3(30.0, 0.85, 7.6), Vector3(x_tunel, 0.20, 0), piedra_suelo, true)
-		caja_cueva(estructura, Vector3(30.0, 0.85, 7.6), Vector3(x_tunel, 7.55, 0), piedra_pared, true)
-		caja_cueva(estructura, Vector3(30.0, 7.8, 0.95), Vector3(x_tunel, 3.8, -3.8), piedra_pared, true)
-		caja_cueva(estructura, Vector3(30.0, 7.8, 0.95), Vector3(x_tunel, 3.8, 3.8), piedra_pared, true)
+		caja_cueva(estructura, Vector3(30.4, 0.95, 8.0), Vector3(x_tunel, 0.18, 0), piedra_suelo, true)
+		caja_cueva(estructura, Vector3(30.4, 1.0, 8.0), Vector3(x_tunel, 7.55, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(30.4, 8.2, 1.25), Vector3(x_tunel, 3.8, -3.8), piedra_pared, true)
+		caja_cueva(estructura, Vector3(30.4, 8.2, 1.25), Vector3(x_tunel, 3.8, 3.8), piedra_pared, true)
 
 		# Cámara lateral cerrada, con un extremo de unión abierto hacia el corredor.
 		var x_sala = lado * 54.5
-		caja_cueva(estructura, Vector3(24.5, 0.85, 22.8), Vector3(x_sala, 0.20, 0), piedra_suelo, true)
-		caja_cueva(estructura, Vector3(24.5, 0.85, 22.8), Vector3(x_sala, 7.55, 0), piedra_pared, true)
-		caja_cueva(estructura, Vector3(24.5, 7.8, 0.95), Vector3(x_sala, 3.8, -11.4), piedra_pared, true)
-		caja_cueva(estructura, Vector3(24.5, 7.8, 0.95), Vector3(x_sala, 3.8, 11.4), piedra_pared, true)
-		caja_cueva(estructura, Vector3(0.95, 7.8, 22.8), Vector3(lado * 66.0, 3.8, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(25.0, 0.95, 23.2), Vector3(x_sala, 0.18, 0), piedra_suelo, true)
+		caja_cueva(estructura, Vector3(25.0, 1.0, 23.2), Vector3(x_sala, 7.55, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(25.0, 8.2, 1.25), Vector3(x_sala, 3.8, -11.4), piedra_pared, true)
+		caja_cueva(estructura, Vector3(25.0, 8.2, 1.25), Vector3(x_sala, 3.8, 11.4), piedra_pared, true)
+		# Tapa exterior más ancha para que el final de la galería nunca quede abierto al cielo.
+		caja_cueva(estructura, Vector3(1.55, 8.2, 23.2), Vector3(lado * 66.0, 3.8, 0), piedra_pared, true)
 
 		# V196: si el pack trae un marco de soporte GLB, se usa en lugar de los postes básicos.
 		var ruta_soporte_mina_v196 = _buscar_glb_por_alias_v196(
