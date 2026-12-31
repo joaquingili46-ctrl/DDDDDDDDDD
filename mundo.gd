@@ -1,6 +1,6 @@
 extends Node3D
 
-# V263: Isla de Sombras anclada bajo el mar y llegada con plataforma sólida; evita caída al océano.
+# V264: Isla de Sombras anclada bajo el mar; spawn seguro y desembarco ajustado a su costa real.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5698,7 +5698,7 @@ func cerca_de_tierra(posicion: Vector3) -> bool:
 			return true
 	for centro_isla in centros_islas:
 		var distancia = Vector2(posicion.x - centro_isla.x, posicion.z - centro_isla.z).length()
-		var radio_desembarco_v253 = 84.8 if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1 else 73.0
+		var radio_desembarco_v253 = 38.0 if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1 else 73.0
 		if distancia <= radio_desembarco_v253:
 			return true
 	return false
