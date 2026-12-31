@@ -1,6 +1,6 @@
 extends Node3D
 
-# V232: mina corregida: antorchas de pared limpias, suelo continuo, rocas visibles y vetas apoyadas en el piso.
+# V233: minas corregidas: vetas visibles con base propia, vida mineral revisada, sin bloque secreto en nivel 3 y juntas de roca reforzadas.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6358,8 +6358,12 @@ func crear_interior_mina():
 		caja_cueva(sala, Vector3(1.85, 0.95, 8.35), Vector3(lado_mina * 21.0, 7.35, 0.0), Color("#514d48"), true)
 		for z_marco_v232 in [-3.85, 3.85]:
 			caja_cueva(sala, Vector3(1.85, 7.5, 0.72), Vector3(lado_mina * 21.0, 3.45, z_marco_v232), Color("#514d48"), true)
+	# V233: cuatro machones de roca maciza cubren las juntas de esquina de la cámara.
+	for x_esquina_v233 in [-20.5, 20.5]:
+		for z_esquina_v233 in [-20.5, 20.5]:
+			caja_cueva(sala, Vector3(2.2, 12.8, 2.2), Vector3(x_esquina_v233, 6.0, z_esquina_v233), Color("#514d48"), true)
 	crear_galerias_ramificadas_mina(centro, 1)
-	caja_cueva(sala, Vector3(42.0, 1.0, 42.0), Vector3(0, 12.0, 0), Color("#292d31"), true)
+	caja_cueva(sala, Vector3(43.0, 1.0, 43.0), Vector3(0, 12.0, 0), Color("#292d31"), true)
 	_decorar_camara_mina_v226(sala, 42.0, 12.0, 42.0, 1)
 	# V232: cuatro antorchas individuales, sujetas a las paredes y sin duplicar el GLB.
 	for x_antorcha_v232 in [-13.0, 13.0]:
@@ -6451,8 +6455,12 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 		caja_cueva(sala, Vector3(1.85, 0.85, 8.35), Vector3(lado_mina * 19.0, 7.18, 0.0), Color("#4c4845"), true)
 		for z_marco_v232 in [-3.85, 3.85]:
 			caja_cueva(sala, Vector3(1.85, 7.0, 0.72), Vector3(lado_mina * 19.0, 3.35, z_marco_v232), Color("#4c4845"), true)
+	# V233: machones en las cuatro esquinas para tapar juntas visibles entre paños.
+	for x_esquina_v233 in [-18.4, 18.4]:
+		for z_esquina_v233 in [-18.4, 18.4]:
+			caja_cueva(sala, Vector3(2.1, 10.8, 2.1), Vector3(x_esquina_v233, 5.0, z_esquina_v233), Color("#4c4845"), true)
 	crear_galerias_ramificadas_mina(centro, nivel)
-	caja_cueva(sala, Vector3(38.0, 1.0, 38.0), Vector3(0, 10.0, 0), Color("#202328"), true)
+	caja_cueva(sala, Vector3(39.0, 1.0, 39.0), Vector3(0, 10.0, 0), Color("#202328"), true)
 	_decorar_camara_mina_v226(sala, 38.0, 10.0, 38.0, nivel)
 	# V232: antorchas alineadas a las paredes de la cámara; ningún modelo queda en medio del paso.
 	for x_antorcha_v232 in [-11.5, 11.5]:
@@ -6770,7 +6778,8 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 	if nivel == 2:
 		crear_pared_secreta_mina(centro + Vector3(-60.0, 1.6, 0.0), -1, 2)
 	elif nivel == 3:
-		crear_pared_secreta_mina(centro + Vector3(60.0, 1.6, 0.0), 1, 3)
+		# V233: no colocar el bloque de pared secreta en el tercer nivel;
+		# quedaba delante de la antorcha y tapaba la esquina de la cámara.
 
 
 func crear_pared_secreta_mina(pos: Vector3, lado: int, profundidad: int):
@@ -6912,35 +6921,43 @@ func crear_guardian_mina(pos: Vector3):
 func crear_mina(pos: Vector3, recurso: String, color: Color):
 	var nodo = StaticBody3D.new()
 	nodo.name = "Veta_" + recurso.replace(" ", "_")
-	# V232: el origen de cada veta coincide con la cara superior del piso (Y local 0.655).
-	# Los GLB del helper apoyan su base en Y=0; así no flotan ni quedan enterrados.
-	nodo.position = pos - Vector3(0.0, 0.345, 0.0)
+	# V233: el cuerpo conserva su altura original para que el raycast/collider no se hunda.
+	# La parte visual usa un pivote separado que baja su origen hasta la cara del piso.
+	nodo.position = pos
 	# La resistencia sigue la rareza y dureza del mineral; obsidiana es el nivel máximo.
-	var vida_mineral_v230 = 18
+	var vida_mineral_v233 = 24
 	match recurso:
 		"Carbón", "Carbon":
-			vida_mineral_v230 = 14
-		"Hierro":
-			vida_mineral_v230 = 18
+			vida_mineral_v233 = 12
 		"Cobre":
-			vida_mineral_v230 = 22
+			vida_mineral_v233 = 18
+		"Hierro":
+			vida_mineral_v233 = 24
 		"Oro":
-			vida_mineral_v230 = 28
+			vida_mineral_v233 = 32
 		"Cristal dracónico":
-			vida_mineral_v230 = 34
+			vida_mineral_v233 = 40
 		"Cristal lunar":
-			vida_mineral_v230 = 38
+			vida_mineral_v233 = 46
 		"Esencia arcana":
-			vida_mineral_v230 = 42
+			vida_mineral_v233 = 52
 		"Obsidiana":
-			vida_mineral_v230 = 50
-	nodo.set_meta("vida", vida_mineral_v230)
-	nodo.set_meta("vida_max", vida_mineral_v230)
+			vida_mineral_v233 = 60
+	nodo.set_meta("vida", vida_mineral_v233)
+	nodo.set_meta("vida_max", vida_mineral_v233)
 	nodo.set_meta("tipo", "mina")
 	nodo.set_meta("recurso", recurso)
 	var cantidad_mineral = 3 if recurso == "Hierro" else (2 if recurso in ["Oro", "Obsidiana"] else 1)
 	nodo.set_meta("cantidad", cantidad_mineral)
 	add_child(nodo)
+
+	# V233: el origen visual está exactamente en el suelo, separado del origen de colisión.
+	var visual_mineral_v233 = Node3D.new()
+	visual_mineral_v233.name = "Visual_Mineral_Apoyado_V233"
+	visual_mineral_v233.position = Vector3(0.0, -0.345, 0.0)
+	nodo.add_child(visual_mineral_v233)
+	# Base baja y visible: nunca desaparece aunque falte el GLB o el importador no lo renderice.
+	esfera(visual_mineral_v233, Vector3(0.0, 0.14, 0.0), Vector3(1.75, 0.28, 1.5), Color("#55585a"))
 
 	# V154: modelos de menas GLB opcionales. Si faltan, queda el mineral procedural original.
 	var candidatos_mena_v153: Array[String] = []
@@ -6967,7 +6984,7 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 		ruta_mena_v153 = _resolver_glb_aldea_v153(candidatos_mena_v153)
 	var visual_mena_v153: Node3D = null
 	if not ruta_mena_v153.is_empty():
-		visual_mena_v153 = _poner_glb_visual_v144(nodo, ruta_mena_v153, "Mena_GLb_V153_" + recurso.replace(" ", "_"), Vector3.ZERO, Vector3(2.3, 2.0, 2.1), 0.0)
+		visual_mena_v153 = _poner_glb_visual_v144(visual_mineral_v233, ruta_mena_v153, "Mena_GLb_V233_" + recurso.replace(" ", "_"), Vector3(0.0, 0.12, 0.0), Vector3(2.3, 2.0, 2.1), 0.0)
 		if visual_mena_v153 != null:
 			nodo.set_meta("modelo_mineral_glb_v223", ruta_mena_v153)
 			var tinte_mineral_v226 = Color.WHITE
@@ -6993,12 +7010,15 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 			print("ECLIPSE V230: veta | mineral=", recurso, " | resistencia=", vida_mineral_v230, " | modelo=", ruta_mena_v153)
 
 	if visual_mena_v153 == null:
-		push_warning("ECLIPSE V223: falta o no se pudo cargar GLB de " + recurso + ". Se usa el visual provisional hasta importar su veta.")
-		esfera(nodo, Vector3(0, 0.5, 0), Vector3(1.5, 1.0, 1.25), Color("#55585a"))
-		esfera(nodo, Vector3(-0.38, 0.9, -0.12), Vector3(0.45, 0.75, 0.42), color)
-		esfera(nodo, Vector3(0.32, 0.88, 0.18), Vector3(0.4, 0.6, 0.4), color.lightened(0.15))
-		crear_cono_visual(nodo, Vector3(-0.48, 1.22, -0.10), 0.20, 0.62, color.lightened(0.22))
-		crear_cono_visual(nodo, Vector3(0.30, 1.15, 0.20), 0.17, 0.48, color.lightened(0.30))
+		push_warning("ECLIPSE V233: no se pudo cargar GLB de " + recurso + "; se muestran vetas procedurales sobre la base.")
+		esfera(visual_mineral_v233, Vector3(-0.38, 0.37, -0.12), Vector3(0.45, 0.55, 0.42), color)
+		esfera(visual_mineral_v233, Vector3(0.32, 0.34, 0.18), Vector3(0.4, 0.48, 0.4), color.lightened(0.15))
+		crear_cono_visual(visual_mineral_v233, Vector3(-0.48, 0.57, -0.10), 0.20, 0.62, color.lightened(0.22))
+		crear_cono_visual(visual_mineral_v233, Vector3(0.30, 0.54, 0.20), 0.17, 0.48, color.lightened(0.30))
+	else:
+		# Cristales pequeños delante de la base para que cada veta conserve color y lectura visual.
+		esfera(visual_mineral_v233, Vector3(-0.50, 0.30, 0.18), Vector3(0.20, 0.36, 0.18), color.lightened(0.12))
+		esfera(visual_mineral_v233, Vector3(0.45, 0.26, -0.16), Vector3(0.16, 0.28, 0.16), color.lightened(0.22))
 
 	if recurso in ["Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
 		var brillo_mineral = OmniLight3D.new()
