@@ -1,6 +1,6 @@
 extends Node3D
 
-# V272: corregido el orden de cálculo de altura para construir la escalera al Crystal Palace GLB sin identificadores sin declarar.
+# V273: Crystal Palace hundido más cerca del mar y escalera de acceso más larga, ancha y con más peldaños.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6165,10 +6165,10 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		push_warning("V253: se encontró crystal-palace-island.glb, pero no se pudo instanciar.")
 		return false
 
-	# V270: hunde 8m la parte inferior del GLB dentro de la roca de soporte para que no quede una pieza suspendida sobre la islita.
-	# La escalera se conectará después al primer terreno caminable REAL del GLB, no al techo del cilindro de soporte.
+	# V273: hunde 14m la parte inferior del GLB dentro del nivel del mar y la roca de soporte.
+	# La entrada se buscará sobre el propio terreno del modelo, nunca en la islita inferior.
 	var altura_costa_sombra_v266 = 0.84
-	visual_isla_sombra_v253.position.y += altura_costa_sombra_v266 - 8.0
+	visual_isla_sombra_v253.position.y += altura_costa_sombra_v266 - 14.0
 	var superficies_tenidas_sombra_v253 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
 	var colisiones_terreno_sombra_v253 = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
 	var cantidad_colisiones = colisiones_terreno_sombra_v253
@@ -6471,7 +6471,8 @@ func _crear_escalera_costa_sombra_v270(pos_isla: Vector3) -> void:
 		print("ECLIPSE V270: superficie real del GLB encontrada | altura=", punto_final_v270.y, " | radio=", radio_final_v270)
 	punto_final_v270.y += 0.08
 	var altura_subida_v270 = maxf(0.0, punto_final_v270.y - 0.16)
-	var radio_inicio_v270 = maxf(62.0, radio_final_v270 + maxf(38.0, altura_subida_v270 * 1.25))
+	# Aleja más el muelle para dar recorrido a la subida y una escalera claramente más larga.
+	var radio_inicio_v270 = maxf(90.0, radio_final_v270 + maxf(58.0, altura_subida_v270 * 1.55))
 	var punto_inicio_v270 = pos_isla + direccion_exterior_v270 * radio_inicio_v270 + Vector3.UP * 0.16
 	var delta_horizontal_v270 = Vector2(
 		punto_final_v270.x - punto_inicio_v270.x,
@@ -6479,11 +6480,11 @@ func _crear_escalera_costa_sombra_v270(pos_isla: Vector3) -> void:
 	)
 	var distancia_horizontal_v270 = maxf(1.0, delta_horizontal_v270.length())
 	var cantidad_peldanos_v270 = clampi(
-		maxi(int(ceil(altura_subida_v270 / 0.36)), int(ceil(distancia_horizontal_v270 / 1.55))),
-		12,
-		220
+		maxi(int(ceil(altura_subida_v270 / 0.28)), int(ceil(distancia_horizontal_v270 / 1.20))),
+		24,
+		420
 	)
-	var profundidad_peldano_v270 = maxf(0.85, distancia_horizontal_v270 / float(cantidad_peldanos_v270) * 1.38)
+	var profundidad_peldano_v270 = maxf(1.0, distancia_horizontal_v270 / float(cantidad_peldanos_v270) * 1.48)
 	var direccion_camino_v270 = Vector3(delta_horizontal_v270.x, 0.0, delta_horizontal_v270.y).normalized()
 	var giro_peldanos_v270 = atan2(direccion_camino_v270.x, direccion_camino_v270.z)
 	var raiz_v270 = Node3D.new()
@@ -6497,7 +6498,7 @@ func _crear_escalera_costa_sombra_v270(pos_isla: Vector3) -> void:
 	cuerpo_rampa_v270.collision_mask = 1
 	cuerpo_rampa_v270.set_meta("ef_no_desactivar_colision", true)
 	raiz_v270.add_child(cuerpo_rampa_v270)
-	var lateral_rampa_v270 = Vector3(-direccion_camino_v270.z, 0.0, direccion_camino_v270.x) * 4.05
+	var lateral_rampa_v270 = Vector3(-direccion_camino_v270.z, 0.0, direccion_camino_v270.x) * 4.55
 	var inicio_local_rampa_v270 = punto_inicio_v270 - pos_isla
 	var fin_local_rampa_v270 = punto_final_v270 - pos_isla
 	var grosor_rampa_v270 = Vector3.UP * -0.48
@@ -6529,14 +6530,14 @@ func _crear_escalera_costa_sombra_v270(pos_isla: Vector3) -> void:
 		raiz_v270.add_child(peldaño_v270)
 		caja(
 			peldaño_v270,
-			Vector3(8.0, 0.38, profundidad_peldano_v270),
+			Vector3(9.0, 0.38, profundidad_peldano_v270),
 			Vector3.ZERO,
 			Color("#49394f") if indice_peldano_v270 % 2 == 0 else Color("#382b40"),
 			false
 		)
 		var colision_peldano_v270 = CollisionShape3D.new()
 		var forma_peldano_v270 = BoxShape3D.new()
-		forma_peldano_v270.size = Vector3(8.0, 0.38, profundidad_peldano_v270)
+		forma_peldano_v270.size = Vector3(9.0, 0.38, profundidad_peldano_v270)
 		colision_peldano_v270.shape = forma_peldano_v270
 		peldaño_v270.add_child(colision_peldano_v270)
 	# Muelle de desembarco al nivel del mar, conectado con el primer peldaño.
@@ -6548,7 +6549,7 @@ func _crear_escalera_costa_sombra_v270(pos_isla: Vector3) -> void:
 	muelle_v270.collision_mask = 1
 	muelle_v270.set_meta("ef_no_desactivar_colision", true)
 	raiz_v270.add_child(muelle_v270)
-	caja(muelle_v270, Vector3(10.0, 0.38, 6.0), Vector3.ZERO, Color("#393444"), true)
+	caja(muelle_v270, Vector3(12.0, 0.38, 7.0), Vector3.ZERO, Color("#393444"), true)
 	# La ruta completa queda marcada como suelo seco, incluso sobre el agua.
 	set_meta("sombra_escalera_inicio_v259", punto_inicio_v270)
 	set_meta("sombra_escalera_fin_v259", punto_final_v270)
