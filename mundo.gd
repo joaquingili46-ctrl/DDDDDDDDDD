@@ -6941,6 +6941,26 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		visual.material_override = material
 		visual.position.y = -0.80
 		cuerpo.add_child(visual)
+		# Base cónica sumergida: la isla de respaldo también queda anclada hasta el fondo.
+		var roca_sumergida = MeshInstance3D.new()
+		roca_sumergida.name = "Roca_Anclaje_Sumergida_Sombras_V263"
+		var malla_roca_sumergida = CylinderMesh.new()
+		malla_roca_sumergida.top_radius = 38.0
+		malla_roca_sumergida.bottom_radius = 22.0
+		malla_roca_sumergida.height = 38.0
+		malla_roca_sumergida.radial_segments = 48
+		roca_sumergida.mesh = malla_roca_sumergida
+		roca_sumergida.material_override = material
+		roca_sumergida.position.y = -19.2
+		roca_sumergida.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cuerpo.add_child(roca_sumergida)
+		var colision_roca_sumergida = CollisionShape3D.new()
+		var forma_roca_sumergida = CylinderShape3D.new()
+		forma_roca_sumergida.radius = 37.8
+		forma_roca_sumergida.height = 38.0
+		colision_roca_sumergida.shape = forma_roca_sumergida
+		colision_roca_sumergida.position.y = -19.2
+		cuerpo.add_child(colision_roca_sumergida)
 		centros_islas.append(pos)
 		objetos_mapa.append(pos)
 		zonas_tierra_segura.append({"centro": pos, "radio": Vector2(38, 38), "circular": true})
