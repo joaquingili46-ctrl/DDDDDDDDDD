@@ -6603,7 +6603,7 @@ func _decorar_camara_mina_v226(padre: Node3D, ancho: float, alto: float, profund
 		# V232: elevadas sobre la cara superior de la losa; antes quedaban enterradas bajo el piso.
 		var piedra_suelo_v226 = esfera(
 			padre,
-			Vector3(x_piedra_v226, 0.86, z_piedra_v226),
+			Vector3(x_piedra_v226, 0.82, z_piedra_v226),
 			Vector3(rng_v226.randf_range(0.75, 1.35), rng_v226.randf_range(0.35, 0.62), rng_v226.randf_range(0.65, 1.15)),
 			roca_base_v226.darkened(rng_v226.randf_range(0.05, 0.20))
 		)
@@ -6636,7 +6636,7 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 		caja_cueva(estructura, Vector3(25.0, 8.2, 1.25), Vector3(x_sala, 3.8, -11.4), piedra_pared, true)
 		caja_cueva(estructura, Vector3(25.0, 8.2, 1.25), Vector3(x_sala, 3.8, 11.4), piedra_pared, true)
 		# Tapa exterior más ancha para que el final de la galería nunca quede abierto al cielo.
-		caja_cueva(estructura, Vector3(1.55, 8.2, 23.2), Vector3(lado * 66.0, 3.8, 0), piedra_pared, true)
+		caja_cueva(estructura, Vector3(2.2, 8.2, 23.2), Vector3(lado * 66.0, 3.8, 0), piedra_pared, true)
 
 		# V196: si el pack trae un marco de soporte GLB, se usa en lugar de los postes básicos.
 		var ruta_soporte_mina_v196 = _buscar_glb_por_alias_v196(
@@ -6644,7 +6644,7 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 			"minas"
 		)
 		for avance in [23.0, 31.0, 39.0]:
-			var posicion_soporte_v198 = Vector3(lado * avance, 0.0, 0.0)
+			var posicion_soporte_v198 = Vector3(lado * avance, 0.655, 0.0)
 			var soporte_glb_v198: Node3D = null
 			if not ruta_soporte_mina_v196.is_empty():
 				soporte_glb_v198 = _poner_glb_visual_v144(
@@ -6655,20 +6655,20 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 				push_warning("V228: falta Timber Support Frame.glb; se crea un soporte de madera visible de respaldo.")
 				# Respaldo visual: los postes y el dintel se ven y coinciden con sus colisiones.
 				for z_poste_v228 in [-3.0, 3.0]:
-					caja(estructura, Vector3(0.48, 6.5, 0.48), Vector3(lado * avance, 3.25, z_poste_v228), madera_soporte, false)
+					caja(estructura, Vector3(0.48, 6.5, 0.48), Vector3(lado * avance, 3.905, z_poste_v228), madera_soporte, false)
 					_agregar_colision_caja_mina_v198(
 						estructura, "Colision_Poste_Soporte_V228",
 						Vector3(0.48, 6.5, 0.48),
-						Vector3(lado * avance, 3.25, z_poste_v228)
+						Vector3(lado * avance, 3.905, z_poste_v228)
 					)
-				caja(estructura, Vector3(0.52, 0.48, 6.45), Vector3(lado * avance, 6.45, 0.0), madera_soporte, false)
+				caja(estructura, Vector3(0.52, 0.48, 6.45), Vector3(lado * avance, 6.90, 0.0), madera_soporte, false)
 			else:
 				# Si el GLB existe, las colisiones solo ocupan los postes visibles; queda libre el centro.
 				for z_poste_v198 in [-3.0, 3.0]:
 					_agregar_colision_caja_mina_v198(
 						estructura, "Colision_Poste_Soporte_V198",
 						Vector3(0.44, 6.6, 0.44),
-						Vector3(lado * avance, 3.3, z_poste_v198)
+						Vector3(lado * avance, 3.905, z_poste_v198)
 					)
 		# Rieles rectos GLB, 6 módulos por galería, alineados con el eje X del túnel.
 		var ruta_riel_v197 = _buscar_glb_por_alias_v196(["straight-mine-rail", "mine-rail-straight", "straight-rail"], "minas")
@@ -6677,7 +6677,7 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 				var x_riel_v197 = lado * (21.0 + float(indice_riel_v197) * 4.8)
 				_poner_glb_visual_v144(
 					estructura, ruta_riel_v197, "Riel_Mina_GLb_V197",
-					Vector3(x_riel_v197, 0.24, 0.0), Vector3(4.8, 0.24, 1.6), 0.0
+					Vector3(x_riel_v197, 0.68, 0.0), Vector3(4.8, 0.24, 1.6), 0.0
 				)
 		else:
 			push_warning("ECLIPSE V224: falta Straight Mine Rail.glb; instalá el pack de minas en assets/models/minas/.")
@@ -6686,25 +6686,25 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 		for punto_roca in [Vector2(-7.0, -7.0), Vector2(6.0, -6.0), Vector2(-6.0, 7.0), Vector2(7.0, 6.0)]:
 			var estalactita = crear_cono_visual(estructura, Vector3(x_sala + punto_roca.x, 7.1, punto_roca.y), 0.52, 1.15, piedra_pared.lightened(0.12))
 			estalactita.rotation.x = PI
-			crear_cono_visual(estructura, Vector3(x_sala + punto_roca.x + 1.4, 0.55, punto_roca.y + 1.1), 0.42, 0.85, piedra_pared.darkened(0.08))
+			crear_cono_visual(estructura, Vector3(x_sala + punto_roca.x + 1.4, 0.98, punto_roca.y + 1.1), 0.42, 0.85, piedra_pared.darkened(0.08))
 
 		# V224: detalles GLB del pack de minas para dar variedad real a cada cámara.
 		var ruta_roca_grande_v224 = _buscar_glb_por_alias_v196(["large-cave-boulder", "large-boulder", "cave-boulder-large"], "minas")
 		if not ruta_roca_grande_v224.is_empty():
 			_poner_glb_visual_v144(estructura, ruta_roca_grande_v224, "Roca_Cueva_Grande_GLb_V224",
-				Vector3(x_sala - 7.2, 0.0, -7.5), Vector3(2.5, 1.8, 2.3), 0.25)
+				Vector3(x_sala - 7.2, 0.655, -7.5), Vector3(2.5, 1.8, 2.3), 0.25)
 		var ruta_roca_pequena_v224 = _buscar_glb_por_alias_v196(["small-cave-boulder", "small-boulder", "cave-boulder-small"], "minas")
 		if not ruta_roca_pequena_v224.is_empty():
 			_poner_glb_visual_v144(estructura, ruta_roca_pequena_v224, "Roca_Cueva_Pequena_GLb_V224",
-				Vector3(x_sala + 7.4, 0.0, -7.0), Vector3(1.7, 1.2, 1.5), -0.35)
+				Vector3(x_sala + 7.4, 0.655, -7.0), Vector3(1.7, 1.2, 1.5), -0.35)
 		var ruta_estalagmitas_v224 = _buscar_glb_por_alias_v196(["stalagmite-cluster", "stalagmite", "stalagmites"], "minas")
 		if not ruta_estalagmitas_v224.is_empty():
 			_poner_glb_visual_v144(estructura, ruta_estalagmitas_v224, "Estalagmitas_GLb_V224",
-				Vector3(x_sala - 7.0, 0.0, 7.0), Vector3(2.0, 2.4, 2.0), 0.15)
+				Vector3(x_sala - 7.0, 0.655, 7.0), Vector3(2.0, 2.4, 2.0), 0.15)
 		var ruta_columna_roca_v224 = _buscar_glb_por_alias_v196(["natural-rock-column", "rock-column", "cave-column"], "minas")
 		if not ruta_columna_roca_v224.is_empty():
 			_poner_glb_visual_v144(estructura, ruta_columna_roca_v224, "Columna_Roca_GLb_V224",
-				Vector3(x_sala + 7.8, 0.0, 7.2), Vector3(1.6, 3.6, 1.6), 0.0)
+				Vector3(x_sala + 7.8, 0.655, 7.2), Vector3(1.6, 3.6, 1.6), 0.0)
 
 		var luz_galeria = OmniLight3D.new()
 		luz_galeria.position = Vector3(lado * 46.0, 5.8, 0)
@@ -6722,20 +6722,20 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 		if not ruta_carro_mina_v196.is_empty():
 			carro_glb_v196 = _poner_glb_visual_v144(
 				estructura, ruta_carro_mina_v196, "Carro_Mina_GLb_V196",
-				Vector3(x_sala, 0.0, 7.6), Vector3(1.9, 1.55, 1.65), 0.0
+				Vector3(x_sala, 0.655, 7.6), Vector3(1.9, 1.55, 1.65), 0.0
 			)
 		if carro_glb_v196 == null:
 			push_warning("ECLIPSE V224: falta Minecart.glb; instalá el pack de minas en assets/models/minas/.")
 		else:
 			_agregar_colision_caja_mina_v198(
 				estructura, "Colision_Vagoneta_V198",
-				Vector3(1.65, 1.05, 1.35), Vector3(x_sala, 0.55, 7.6)
+				Vector3(1.65, 1.05, 1.35), Vector3(x_sala, 1.18, 7.6)
 			)
 		# Boulder GLB del pack: rocas grandes colocadas al borde de cada cámara.
 		var ruta_roca_mina_v197 = _buscar_glb_por_alias_v196(["large-cave-boulder", "large-boulder", "cave-boulder"], "minas")
 		if not ruta_roca_mina_v197.is_empty():
 			for punto_roca_v198 in [Vector3(-9.2, 0.0, -7.8), Vector3(8.8, 0.0, -7.0), Vector3(-8.5, 0.0, 7.7), Vector3(8.2, 0.0, 7.9)]:
-				var posicion_roca_v198 = Vector3(x_sala + punto_roca_v198.x, punto_roca_v198.y, punto_roca_v198.z)
+				var posicion_roca_v198 = Vector3(x_sala + punto_roca_v198.x, 0.655, punto_roca_v198.z)
 				var roca_glb_v198 = _poner_glb_visual_v144(
 					estructura, ruta_roca_mina_v197, "Roca_Cueva_GLb_V198",
 					posicion_roca_v198, Vector3(2.8, 2.5, 2.8), 0.0
