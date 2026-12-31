@@ -5138,7 +5138,6 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 		# V246: figura propia y visible garantizada incluso si Wizard.glb trae materiales oscuros.
 		_crear_visual_mago_sombra_v246(mago)
 		if modelo_glb_mago != null:
-			modelo_glb_mago.visible = true
 			for malla_mago_v246 in modelo_glb_mago.find_children("*", "MeshInstance3D", true, false):
 				malla_mago_v246.visible = true
 		# Marcador permanente para encontrar al guardián aunque el GLB sea oscuro.
@@ -6312,7 +6311,6 @@ func _crear_escalera_isla_sombra_v246(pos_isla: Vector3) -> void:
 func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 	if mago == null or not is_instance_valid(mago):
 		return
-	mago.visible = true
 	var figura_sombra_v246 = Node3D.new()
 	figura_sombra_v246.name = "Figura_Visible_Mago_Sombras_V246"
 	mago.add_child(figura_sombra_v246)
