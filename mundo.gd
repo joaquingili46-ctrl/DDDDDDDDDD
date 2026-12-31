@@ -1,6 +1,6 @@
 extends Node3D
 
-# V262: Isla de Sombras compacta, costa al nivel del mar, escalera conectada y mago en tierra firme.
+# V263: Isla de Sombras anclada bajo el mar y llegada con plataforma sólida; evita caída al océano.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -498,7 +498,7 @@ var danos = {
 
 func _posicion_spawn_isla_sombra_v242() -> Vector3:
 	# V246: punto fijo sobre la plataforma de llegada, a nivel de mar.
-	return Vector3(-916.0, 2.2, -918.0)
+	return Vector3(-916.0, 1.55, -918.0)
 
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
@@ -4517,7 +4517,7 @@ func esta_en_mar(pos: Vector3) -> bool:
 		var radio_costa_v187 = 82.0
 		# V246: las costas circulares coinciden con las bases físicas; no deja franjas sin agua.
 		if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1:
-			radio_costa_v187 = 84.8
+			radio_costa_v187 = 38.0
 		elif absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z - 900.0) < 0.1:
 			radio_costa_v187 = 74.0
 		# Isla de Fuego: el agua empieza justo al salir de la roca de 54m de radio.
@@ -6162,7 +6162,39 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
 	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(38.0, 38.0), "circular": true})
-	# No se agrega un cilindro invisible sobre el terreno: la costa real manda.
+	# V263: anclaje rocoso sumergido, unido al fondo de la isla y con colisión física.
+	var anclaje_sombra_v263 = StaticBody3D.new()
+	anclaje_sombra_v263.name = "Anclaje_Rocoso_Sumergido_Sombras_V263"
+	anclaje_sombra_v263.position = pos
+	anclaje_sombra_v263.collision_layer = 4
+	anclaje_sombra_v263.collision_mask = 1
+	anclaje_sombra_v263.set_meta("ef_no_desactivar_colision", true)
+	add_child(anclaje_sombra_v263)
+	var roca_anclaje_v263 = MeshInstance3D.new()
+	roca_anclaje_v263.name = "Roca_Continua_Hasta_Fondo_V263"
+	var malla_anclaje_v263 = CylinderMesh.new()
+	malla_anclaje_v263.top_radius = 37.0
+	malla_anclaje_v263.bottom_radius = 22.0
+	malla_anclaje_v263.height = 38.0
+	malla_anclaje_v263.radial_segments = 48
+	roca_anclaje_v263.mesh = malla_anclaje_v263
+	var material_anclaje_v263 = StandardMaterial3D.new()
+	material_anclaje_v263.albedo_color = Color("#302737")
+	material_anclaje_v263.roughness = 1.0
+	roca_anclaje_v263.material_override = material_anclaje_v263
+	roca_anclaje_v263.position.y = -19.2
+	roca_anclaje_v263.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	anclaje_sombra_v263.add_child(roca_anclaje_v263)
+	var colision_anclaje_v263 = CollisionShape3D.new()
+	var forma_anclaje_v263 = CylinderShape3D.new()
+	forma_anclaje_v263.radius = 36.8
+	forma_anclaje_v263.height = 38.0
+	colision_anclaje_v263.shape = forma_anclaje_v263
+	colision_anclaje_v263.position.y = -19.2
+	anclaje_sombra_v263.add_child(colision_anclaje_v263)
+	# La plataforma de llegada se crea siempre, antes de que aparezca el jugador.
+	if get_node_or_null("Plataforma_Inicio_Isla_Sombras_V242") == null:
+		crear_plataforma_inicio_isla_sombra_v242(pos)
 
 	var cartel_sombra_v253 = Label3D.new()
 	cartel_sombra_v253.name = "Cartel_Isla_Sombras_V253"
@@ -6747,9 +6779,7 @@ func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
 	var exclusiones_v243: Array[RID] = []
 	if nodo is CollisionObject3D:
 		exclusiones_v243.append((nodo as CollisionObject3D).get_rid())
-	var plataforma_v243 = get_node_or_null("Plataforma_Inicio_Isla_Sombras_V242")
-	if plataforma_v243 is CollisionObject3D:
-		exclusiones_v243.append((plataforma_v243 as CollisionObject3D).get_rid())
+	# No excluimos la plataforma de llegada: también sirve como suelo de respaldo real.
 	consulta_v243.exclude = exclusiones_v243
 	var resultado_v243 = get_world_3d().direct_space_state.intersect_ray(consulta_v243)
 	if resultado_v243.is_empty() or not resultado_v243.has("position") or not resultado_v243.has("normal"):
@@ -6759,7 +6789,10 @@ func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
 	var normal_spawn_v247: Vector3 = resultado_v243["normal"]
 	# Elige el suelo o el soporte horizontal, nunca un muro ni la parte inferior del modelo.
 	if superficie_v243.y > -2.0 and normal_spawn_v247.y > 0.45:
-		nodo.global_position.y = superficie_v243.y + 2.2
+		nodo.global_position.y = superficie_v243.y + ALTURA_JUGADOR_NORMAL_V206 * 0.5 + 0.10
+	else:
+		# Centro de cápsula sobre la plataforma fija de llegada (superficie y=0.50).
+		nodo.global_position.y = 1.50
 	if nodo is CharacterBody3D:
 		(nodo as CharacterBody3D).velocity = Vector3.ZERO
 	print("ECLIPSE V243: jugador ubicado sobre la superficie de la Isla de las Sombras: ", nodo.global_position)
@@ -7060,8 +7093,10 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	crear_cobertura_bioma(pos, Vector2(148.0, 148.0), color, 990 + indice, 250)
 	if indice == 1 or indice == 3:
 		crear_recurso_especial(pos + Vector3(35, 0.20, 30), "Cristal dracónico", Color("#a77be8"))
-	# V261: si no existe el GLB de Sombras, la isla costera de respaldo también recibe la escalera.
+	# V263: la versión de respaldo también garantiza un suelo sólido bajo el spawn.
 	if indice == 4:
+		if get_node_or_null("Plataforma_Inicio_Isla_Sombras_V242") == null:
+			crear_plataforma_inicio_isla_sombra_v242(pos)
 		call_deferred("_crear_escalera_isla_sombra_v246", pos)
 
 
