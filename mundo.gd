@@ -6291,7 +6291,7 @@ func crear_boca_mina_abierta_v129(entrada: StaticBody3D):
 
 	# V197: entrada de mina con cartel y antorcha GLB del mismo pack/estética.
 	crear_escalera_abierta_mina_v129(entrada, 2.35, 9, 0.78, 0.18, -1.0, false)
-	_colocar_antorcha_mina_v197(entrada, Vector3(2.75, 1.05, 0.05), 0.0)
+	_colocar_antorcha_mina_v197(entrada, Vector3(1.85, 1.15, 0.32), -PI * 0.5)
 	_colocar_prop_mina_v197(
 		entrada,
 		["mine-warning-sign", "mine-warning", "warning-sign", "mine-sign"],
