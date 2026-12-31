@@ -1,6 +1,6 @@
 extends Node3D
 
-# V266: Crystal Palace de Sombras asentado en el mar, base sumergida y escalera costera corta.
+# V267: Crystal Palace de Sombras apoyado en una isla costera con roca submarina y acceso desde el mar.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -4519,10 +4519,13 @@ func esta_en_mar(pos: Vector3) -> bool:
 			if distancia_isla <= 74.0 and pos.y >= 28.0:
 				return false
 			continue
-		var radio_costa_v187 = 82.0
 		if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1:
-			radio_costa_v187 = 38.0
-		elif absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z - 900.0) < 0.1:
+			# Sobre la corona de roca es tierra; por debajo de su superficie se conserva el agua.
+			if distancia_isla <= 38.0 and pos.y >= 0.60:
+				return false
+			continue
+		var radio_costa_v187 = 82.0
+		if absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z - 900.0) < 0.1:
 			radio_costa_v187 = 74.0
 		# Isla de Fuego: el agua empieza justo al salir de la roca de 54m de radio.
 		if absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1:
@@ -4650,6 +4653,9 @@ func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
 		var centro: Vector3 = zona["centro"]
 		var radio: Vector2 = zona["radio"]
 		if bool(zona.get("circular", false)):
+			# Bajo el agua, la huella de la Isla de Sombras no se considera suelo seco.
+			if absf(centro.x + 900.0) < 0.1 and absf(centro.z + 900.0) < 0.1 and pos.y < 0.60:
+				continue
 			# La Isla del Archimago solo es suelo a la altura de su plataforma superior.
 			if absf(centro.x - 900.0) < 0.1 and absf(centro.z - 900.0) < 0.1 and pos.y < 28.0:
 				continue
@@ -6454,89 +6460,7 @@ func _crear_escalera_costa_sombra_v266(pos_isla: Vector3) -> void:
 	set_meta("sombra_costa_direccion_v259", Vector3(0.0, 0.0, 1.0))
 	set_meta("sombra_costa_altura_v259", y_ultimo)
 	call_deferred("_ubicar_mago_sombra_entrada_v259")
-	print("ECLIPSE V266: escalera corta conectada a la costa de Sombras | desde y=", y_primero, " hasta y=", y_ultimo, " | 8 peldaños.")
-
-func _crear_escalera_isla_sombra_v246(pos_isla: Vector3) -> void:
-	var anterior = get_node_or_null("Escalera_Sombras_Entrada_V257")
-	if anterior != null:
-		remove_child(anterior)
-		anterior.queue_free()
-	# Buscar una costa real, no un radio supuesto. El extremo superior queda dentro de la isla.
-	var dir = Vector3.RIGHT
-	var costa = Vector3.ZERO
-	var encontrado = false
-	for ang in [0.0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.62, -2.62, PI]:
-		var d = Vector3(cos(ang), 0, sin(ang))
-		for radio in range(42, 7, -1):
-			var p = pos_isla + d * float(radio)
-			var hit = _suelo_sombra_v262(p)
-			if hit.is_empty():
-				continue
-			var h: Vector3 = hit["position"]
-			var normal: Vector3 = hit["normal"]
-			if normal.y < 0.65 or h.y < -0.5 or h.y > 4.0:
-				continue
-			# Verificar que hay suelo varios metros hacia el interior.
-			var interior = _suelo_sombra_v262(h - d * 5.0)
-			if interior.is_empty():
-				continue
-			var hi: Vector3 = interior["position"]
-			if absf(hi.y - h.y) > 2.0:
-				continue
-			costa = h
-			dir = d
-			encontrado = true
-			break
-		if encontrado:
-			break
-	if not encontrado:
-		push_warning("V262: no se encontró costa caminable; revisar colisiones del GLB.")
-		return
-	var arriba = costa - dir * 5.0
-	var hit_arriba = _suelo_sombra_v262(arriba)
-	if not hit_arriba.is_empty():
-		arriba.y = hit_arriba["position"].y + 0.10
-	else:
-		arriba.y = costa.y + 0.10
-	var abajo = costa + dir * 12.0
-	abajo.y = -0.12
-	var largo = Vector2(abajo.x-arriba.x, abajo.z-arriba.z).length()
-	var raiz = Node3D.new()
-	raiz.name = "Escalera_Sombras_Entrada_V257"
-	add_child(raiz)
-	raiz.global_position = Vector3((arriba.x+abajo.x)*0.5, 0, (arriba.z+abajo.z)*0.5)
-	raiz.rotation.y = atan2(-dir.z, dir.x)
-	set_meta("sombra_escalera_inicio_v259", arriba)
-	set_meta("sombra_escalera_fin_v259", abajo)
-	set_meta("sombra_escalera_ancho_v259", 3.4)
-	set_meta("sombra_costa_punto_v259", costa)
-	set_meta("sombra_costa_direccion_v259", dir)
-	set_meta("sombra_costa_altura_v259", arriba.y)
-	var rampa = StaticBody3D.new()
-	rampa.collision_layer = 1
-	rampa.set_meta("ef_no_desactivar_colision", true)
-	rampa.position.y = (arriba.y+abajo.y)*0.5 - 0.12
-	rampa.rotation.z = atan2(abajo.y-arriba.y, largo)
-	raiz.add_child(rampa)
-	var forma = BoxShape3D.new()
-	forma.size = Vector3(sqrt(largo*largo + pow(abajo.y-arriba.y, 2.0)) + 0.5, 0.24, 6.0)
-	var col = CollisionShape3D.new()
-	col.shape = forma
-	rampa.add_child(col)
-	var pasos = 24
-	var tramo = largo / float(pasos)
-	for i in range(pasos):
-		var t = (float(i)+0.5)/float(pasos)
-		var nivel = lerpf(arriba.y, abajo.y, t)
-		caja(raiz, Vector3(tramo+0.16, 0.28, 6.0), Vector3(-largo*0.5+tramo*(float(i)+0.5), nivel-0.14, 0), Color("#49364f") if i%2 == 0 else Color("#38283f"), false)
-	# Descanso superior solapado con el terreno, sin poner al mago sobre la escalera.
-	var descanso = StaticBody3D.new()
-	descanso.collision_layer = 1
-	descanso.set_meta("ef_no_desactivar_colision", true)
-	descanso.position = Vector3(-largo*0.5-1.0, arriba.y-0.16, 0)
-	raiz.add_child(descanso)
-	caja(descanso, Vector3(4.0, 0.32, 6.0), Vector3.ZERO, Color("#49364f"), true)
-	call_deferred("_ubicar_mago_sombra_entrada_v259")
+	print("ECLIPSE V267: escalera costera conectada a la isla de Sombras | playa a y=", y_primero, " | suelo a y=", y_ultimo, " | 8 peldaños.")
 
 func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 	if mago == null or not is_instance_valid(mago):
@@ -6850,7 +6774,8 @@ func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
 	var origen_v243 = nodo.global_position + Vector3(0.0, 450.0, 0.0)
 	var destino_v243 = nodo.global_position + Vector3(0.0, -550.0, 0.0)
 	var consulta_v243 = PhysicsRayQueryParameters3D.create(origen_v243, destino_v243)
-	consulta_v243.collision_mask = 5
+	# El nacimiento se apoya en la plataforma y la roca costera, nunca en adornos del GLB.
+	consulta_v243.collision_mask = 1
 	var exclusiones_v243: Array[RID] = []
 	if nodo is CollisionObject3D:
 		exclusiones_v243.append((nodo as CollisionObject3D).get_rid())
@@ -6999,23 +6924,23 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		cuerpo.set_meta("ef_no_desactivar_colision", true)
 		add_child(cuerpo)
 		var forma = CylinderShape3D.new()
-		forma.radius = 38.0
-		forma.height = 1.2
+		forma.radius = 37.7
+		forma.height = 18.0
 		var col = CollisionShape3D.new()
 		col.shape = forma
-		col.position.y = -0.80
+		col.position.y = -8.16
 		cuerpo.add_child(col)
 		var visual = MeshInstance3D.new()
 		var malla = CylinderMesh.new()
-		malla.top_radius = 38.0
-		malla.bottom_radius = 39.0
-		malla.height = 1.2
+		malla.top_radius = 37.8
+		malla.bottom_radius = 31.0
+		malla.height = 18.0
 		malla.radial_segments = 48
 		visual.mesh = malla
 		var material = StandardMaterial3D.new()
 		material.albedo_color = Color("#35273e")
 		visual.material_override = material
-		visual.position.y = -0.80
+		visual.position.y = -8.16
 		cuerpo.add_child(visual)
 		# Base cónica sumergida: la isla de respaldo también queda anclada hasta el fondo.
 		var roca_sumergida = MeshInstance3D.new()
