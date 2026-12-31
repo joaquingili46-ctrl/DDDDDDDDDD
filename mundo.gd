@@ -1,6 +1,6 @@
 extends Node3D
 
-# V249: Isla de Sombras asentada directamente en el mar sin base añadida; Mago visible y ajustado al terreno.
+# V250: la Isla de Sombras queda en el mar y el Mago se fuerza visible correctamente.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -6093,13 +6093,13 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 		push_warning("V243: se encontró crystal-palace-island.glb, pero no se pudo instanciar. Se usará la isla provisional.")
 		return false
 
-	# V249: no se crea una segunda base debajo del GLB. La propia isla se hunde apenas
+	# V250: no se crea una segunda base debajo del GLB. La propia isla se hunde apenas
 	# en el plano del océano (y=-0.34), para que emerja del agua y no quede suspendida.
 	visual_isla_sombra_v243.position.y = -0.70
 	var superficies_tenidas_sombra_v245 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v243)
-	print("ECLIPSE V249: tinte oscuro aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
+	print("ECLIPSE V250: tinte oscuro aplicado a ", superficies_tenidas_sombra_v245, " superficies.")
 	var colisiones_terreno_sombra_v244 = _crear_colisiones_terreno_isla_sombra_v244(visual_isla_sombra_v243)
-	print("ECLIPSE V249: Crystal Palace colocada directamente en el mar | sin cilindro ni plataforma rocosa añadida | colisiones GLB=", colisiones_terreno_sombra_v244, ".")
+	print("ECLIPSE V250: Crystal Palace colocada directamente en el mar | sin cilindro ni plataforma rocosa añadida | colisiones GLB=", colisiones_terreno_sombra_v244, ".")
 
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
@@ -6410,10 +6410,23 @@ func _crear_visual_mago_sombra_v246(mago: CharacterBody3D) -> void:
 	figura_sombra_v246.add_child(aro_mago_v246)
 
 
+func _forzar_visibilidad_mago_sombra_v250(mago: CharacterBody3D) -> void:
+	if mago == null or not is_instance_valid(mago):
+		return
+	for nodo_malla_v250 in mago.find_children("*", "MeshInstance3D", true, false):
+		var malla_v250 = nodo_malla_v250 as MeshInstance3D
+		if malla_v250 != null:
+			malla_v250.visible = true
+	for nodo_etiqueta_v250 in mago.find_children("*", "Label3D", true, false):
+		var etiqueta_v250 = nodo_etiqueta_v250 as Label3D
+		if etiqueta_v250 != null:
+			etiqueta_v250.visible = true
+
+
 func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
 	if mago == null or not is_instance_valid(mago):
 		return
-	# V249: espera a que las colisiones del GLB estén registradas en el espacio físico.
+	# V250: espera a que las colisiones del GLB estén registradas en el espacio físico.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -6454,16 +6467,16 @@ func _ajustar_mago_sombra_v245(mago: CharacterBody3D) -> void:
 	if encontro_suelo_v249:
 		mago.global_position = mejor_punto_suelo_v249 + Vector3(0.0, 0.12, 0.0)
 		mago.velocity = Vector3.ZERO
-		mago.visible = true
-		print("ECLIPSE V249: Mago de Sombras colocado sobre suelo real de la isla | posición=", mago.global_position)
+		_forzar_visibilidad_mago_sombra_v250(mago)
+		print("ECLIPSE V250: Mago de Sombras colocado sobre suelo real de la isla | posición=", mago.global_position)
 		return
 
 	# Último respaldo: a la altura del agua más unos metros, no debajo del mapa.
 	mago.global_position.y = 2.8
 	mago.velocity = Vector3.ZERO
-	mago.visible = true
-	push_warning("V249: no se detectó una cara superior del GLB cerca del Mago de Sombras; se dejó visible sobre el nivel del océano.")
-	print("ECLIPSE V249: respaldo visible para el Mago de Sombras | posición=", mago.global_position)
+	_forzar_visibilidad_mago_sombra_v250(mago)
+	push_warning("V250: no se detectó una cara superior del GLB cerca del Mago de Sombras; se dejó visible sobre el nivel del océano.")
+	print("ECLIPSE V250: respaldo visible para el Mago de Sombras | posición=", mago.global_position)
 
 
 
