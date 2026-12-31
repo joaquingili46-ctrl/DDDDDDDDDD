@@ -1,6 +1,6 @@
 extends Node3D
 
-# V240: ampliar progresión de armas y armaduras fabricables con todos los minerales de mina.
+# V241: diferenciar visualmente el filo de cada espada según su mineral; ampliar recetas de V240.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -11056,8 +11056,26 @@ func equipar(nombre: String):
 		if nombre.contains("madera"):
 			metal = Color("#996d42")
 		if nombre.begins_with("Espada"):
-			var color_filo_v199 = Color("#986b3f") if nombre == "Espada de madera" else Color("#b9c3ce")
-			caja(mano, Vector3(0.12, 0.10, 0.78), Vector3(0, 0.03, -0.48), color_filo_v199)
+			# V241: cada espada fabricada muestra el color propio de su mineral.
+			var color_filo_v241 = Color("#b9c3ce")
+			match nombre:
+				"Espada de madera":
+					color_filo_v241 = Color("#986b3f")
+				"Espada de cobre":
+					color_filo_v241 = Color("#c77c48")
+				"Espada de hierro":
+					color_filo_v241 = Color("#b9c3ce")
+				"Espada de oro":
+					color_filo_v241 = Color("#e8bd4b")
+				"Espada de cristal dracónico":
+					color_filo_v241 = Color("#c78ff5")
+				"Espada de cristal lunar":
+					color_filo_v241 = Color("#83c0ef")
+				"Espada arcana":
+					color_filo_v241 = Color("#6ed4bd")
+				"Espada de obsidiana":
+					color_filo_v241 = Color("#66518e")
+			caja(mano, Vector3(0.12, 0.10, 0.78), Vector3(0, 0.03, -0.48), color_filo_v241)
 			caja(mano, Vector3(0.38, 0.10, 0.12), Vector3(0, 0.02, -0.12), Color("#785638"))
 		elif nombre == "Arco":
 			esfera(mano, Vector3(0, 0, -0.38), Vector3(0.12, 0.62, 0.12), Color("#a87843"))
