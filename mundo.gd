@@ -1,6 +1,6 @@
 extends Node3D
 
-# V257: escalera continua con rampa física sin huecos desde el mar hasta la isla de Sombras.
+# V258: la escalera es un paso seco desde el mar; el nado no fuerza al jugador a bajar de la rampa.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5653,6 +5653,10 @@ func cerca_de_tierra(posicion: Vector3) -> bool:
 		return true
 	for centro_isla in centros_islas:
 		var distancia = Vector2(posicion.x - centro_isla.x, posicion.z - centro_isla.z).length()
+		if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1:
+			var local_sombra_v258 = posicion - centro_isla
+			if local_sombra_v258.x >= 74.0 and local_sombra_v258.x <= 120.0 and absf(local_sombra_v258.z) <= 5.4:
+				return true
 		var radio_desembarco_v253 = 84.8 if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1 else 73.0
 		if distancia <= radio_desembarco_v253:
 			return true
@@ -6132,6 +6136,8 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	centros_islas.append(pos)
 	objetos_mapa.append(pos)
 	zonas_tierra_segura.append({"centro": pos, "radio": Vector2(84.8, 84.8), "circular": true})
+	# V258: corredor seco sobre la escalera para que el estado de nado no empuje al jugador fuera de ella.
+	zonas_tierra_segura.append({"centro": pos + Vector3(97.0, 0.0, 0.0), "radio": Vector2(22.5, 5.4)})
 
 	# Decoración de Sombras sobre la isla GLB, sin plataforma de llegada ni escaleras.
 	_crear_decoracion_isla_sombra_v245(pos)
