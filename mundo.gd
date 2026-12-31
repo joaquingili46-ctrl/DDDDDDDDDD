@@ -6206,7 +6206,7 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	add_child(cartel_sombra_v253)
 
 	call_deferred("_alinear_isla_sombra_al_mar_v253", visual_isla_sombra_v253, pos)
-	print("ECLIPSE V253: GLB Crystal Palace conservado sobre el océano | colisiones GLB=", colisiones_terreno_sombra_v253, " | superficies violetas=", superficies_tenidas_sombra_v253, " | sin escalera ni plataforma visible.")
+	print("ECLIPSE V263: GLB de Sombras compacto y apoyado en base rocosa sumergida | colisiones GLB=", colisiones_terreno_sombra_v253, " | superficies violetas=", superficies_tenidas_sombra_v253, " | plataforma segura creada.")
 	return true
 
 
@@ -6927,7 +6927,7 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		forma.height = 1.2
 		var col = CollisionShape3D.new()
 		col.shape = forma
-		col.position.y = -0.45
+		col.position.y = -0.80
 		cuerpo.add_child(col)
 		var visual = MeshInstance3D.new()
 		var malla = CylinderMesh.new()
@@ -6939,11 +6939,14 @@ func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 		var material = StandardMaterial3D.new()
 		material.albedo_color = Color("#35273e")
 		visual.material_override = material
-		visual.position.y = -0.45
+		visual.position.y = -0.80
 		cuerpo.add_child(visual)
 		centros_islas.append(pos)
 		objetos_mapa.append(pos)
 		zonas_tierra_segura.append({"centro": pos, "radio": Vector2(38, 38), "circular": true})
+		# Suelo de llegada fijo: evita que el spawn dependa de los triángulos del modelo descargado.
+		if get_node_or_null("Plataforma_Inicio_Isla_Sombras_V242") == null:
+			crear_plataforma_inicio_isla_sombra_v242(pos)
 		call_deferred("_alinear_respaldo_sombra_v262", pos)
 		return
 	# V183: Isla de Fuego asentada en el agua; se usa el volcán del GLB, no su cono flotante.
