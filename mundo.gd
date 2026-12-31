@@ -1,6 +1,6 @@
 extends Node3D
 
-# V227: ajusta el relieve de roca para que sobresalga de las paredes y evita luces de antorcha duplicadas.
+# V228: corrige sensores sólidos invisibles de entrada/salida y agrega soportes visibles de respaldo.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
 # Conserva V199: Man-at-arms GLB, antorcha con luz, retiro del pack Yeti/Dino y 10% de báculo arcano.
@@ -970,7 +970,7 @@ func guardar_partida_v139(slot: int) -> bool:
 		return false
 
 	var datos = {
-		"version_guardado": 227,
+		"version_guardado": 228,
 		"fecha": Time.get_datetime_string_from_system(),
 		"semilla_mundo": semilla_mundo_v139,
 		"posicion_jugador": [jugador.global_position.x, jugador.global_position.y, jugador.global_position.z],
@@ -6287,6 +6287,9 @@ func crear_cueva(pos: Vector3, nombre: String):
 	var entrada = StaticBody3D.new()
 	entrada.name = nombre.replace(" ", "_")
 	entrada.position = pos
+	# Sensor de interacción, no pared física invisible.
+	entrada.collision_layer = 2
+	entrada.collision_mask = 0
 	entrada.set_meta("cueva_entrada", true)
 	add_child(entrada)
 	registrar_culling_visual(entrada, 185.0)
@@ -6352,6 +6355,10 @@ func crear_interior_mina():
 	var salida = StaticBody3D.new()
 	salida.name = "Salida_Mina"
 	salida.position = Vector3(0, 0.0, 15)
+	# Sensor solo para el raycast: la capa 2 es detectable por objetivo() (máscara 3)
+	# pero no bloquea al jugador (máscara 5).
+	salida.collision_layer = 2
+	salida.collision_mask = 0
 	salida.set_meta("salida_cueva", true)
 	sala.add_child(salida)
 	crear_escalera_abierta_mina_v129(salida, 2.5, 8, 0.08, 0.22, 1.0, true)
@@ -6608,14 +6615,24 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 					posicion_soporte_v198, Vector3(6.0, 7.0, 6.1), 0.0
 				)
 			if soporte_glb_v198 == null:
-				push_warning("ECLIPSE V224: falta Timber Support Frame.glb; instalá el pack de minas en assets/models/minas/.")
-			# Los dos postes son sólidos; el espacio central de paso queda libre.
-			for z_poste_v198 in [-3.0, 3.0]:
-				_agregar_colision_caja_mina_v198(
-					estructura, "Colision_Poste_Soporte_V198",
-					Vector3(0.44, 6.6, 0.44),
-					Vector3(lado * avance, 3.3, z_poste_v198)
-				)
+				push_warning("V228: falta Timber Support Frame.glb; se crea un soporte de madera visible de respaldo.")
+				# Respaldo visual: los postes y el dintel se ven y coinciden con sus colisiones.
+				for z_poste_v228 in [-3.0, 3.0]:
+					caja(estructura, Vector3(0.48, 6.5, 0.48), Vector3(lado * avance, 3.25, z_poste_v228), madera_soporte, false)
+					_agregar_colision_caja_mina_v198(
+						estructura, "Colision_Poste_Soporte_V228",
+						Vector3(0.48, 6.5, 0.48),
+						Vector3(lado * avance, 3.25, z_poste_v228)
+					)
+				caja(estructura, Vector3(0.52, 0.48, 6.45), Vector3(lado * avance, 6.45, 0.0), madera_soporte, false)
+			else:
+				# Si el GLB existe, las colisiones solo ocupan los postes visibles; queda libre el centro.
+				for z_poste_v198 in [-3.0, 3.0]:
+					_agregar_colision_caja_mina_v198(
+						estructura, "Colision_Poste_Soporte_V198",
+						Vector3(0.44, 6.6, 0.44),
+						Vector3(lado * avance, 3.3, z_poste_v198)
+					)
 		# Rieles rectos GLB, 6 módulos por galería, alineados con el eje X del túnel.
 		var ruta_riel_v197 = _buscar_glb_por_alias_v196(["straight-mine-rail", "mine-rail-straight", "straight-rail"], "minas")
 		if not ruta_riel_v197.is_empty():
