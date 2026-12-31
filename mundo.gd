@@ -1,6 +1,6 @@
 extends Node3D
 
-# V275: Crystal Palace bajado 44m e incrustado más profundamente en una base rocosa que llega hasta 63m bajo el mar.
+# V276: Mago de Sombras recupera movimiento y animaciones; solo la túnica usa el morado oscuro.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -4997,29 +4997,53 @@ func _aplicar_tinte_modelo_v223(raiz: Node3D, tinte: Color) -> int:
 	return superficies_tenidas_v223
 
 
-func _aplicar_morado_sombra_v262(raiz: Node3D) -> int:
-	var cantidad = 0
-	var mallas: Array[MeshInstance3D] = []
+func _aplicar_morado_sombra_v275(raiz: Node3D) -> int:
+	# Solo colorea materiales/superficies de ropa. La cara, piel, pelo, capucha y bastón
+	# conservan sus materiales originales. Prioriza nombres de prendas y, como respaldo,
+	# superficies grandes con el azul frío típico de la túnica del mago de hielo.
+	if raiz == null or not is_instance_valid(raiz):
+		return 0
+	var cantidad_tunicas_v275 = 0
+	var mallas_v275: Array[MeshInstance3D] = []
 	if raiz is MeshInstance3D:
-		mallas.append(raiz as MeshInstance3D)
-	for nodo in raiz.find_children("*", "MeshInstance3D", true, false):
-		mallas.append(nodo as MeshInstance3D)
-	for malla in mallas:
-		if malla == null or malla.mesh == null:
+		mallas_v275.append(raiz as MeshInstance3D)
+	for nodo_v275 in raiz.find_children("*", "MeshInstance3D", true, false):
+		var malla_v275 = nodo_v275 as MeshInstance3D
+		if malla_v275 != null and not mallas_v275.has(malla_v275):
+			mallas_v275.append(malla_v275)
+	for malla_v275 in mallas_v275:
+		if malla_v275 == null or malla_v275.mesh == null:
 			continue
-		for i in range(malla.mesh.get_surface_count()):
-			var original = malla.get_active_material(i)
-			var mat = StandardMaterial3D.new()
-			var brillo = 0.5
-			if original is StandardMaterial3D:
-				var c: Color = (original as StandardMaterial3D).albedo_color
-				brillo = clampf(c.get_luminance(), 0.25, 0.85)
-			mat.albedo_color = Color("#67308a").lerp(Color("#351344"), 1.0-brillo)
-			mat.roughness = 0.95
-			malla.set_surface_override_material(i, mat)
-			cantidad += 1
-	return cantidad
-
+		var nombre_malla_v275 = malla_v275.name.to_lower()
+		var limites_malla_v275 = malla_v275.get_aabb()
+		for superficie_v275 in range(malla_v275.mesh.get_surface_count()):
+			var original_v275 = malla_v275.get_active_material(superficie_v275)
+			if not (original_v275 is StandardMaterial3D):
+				continue
+			var material_original_v275 = original_v275 as StandardMaterial3D
+			var nombre_material_v275 = (material_original_v275.resource_name + " " + material_original_v275.resource_path).to_lower()
+			var descriptor_v275 = nombre_malla_v275 + " " + nombre_material_v275
+			var es_prenda_por_nombre_v275 = false
+			for palabra_prenda_v275 in ["robe", "tunic", "tunica", "cloak", "mantle", "coat", "cloth", "fabric", "garment", "outfit", "dress", "jacket", "vest", "ropa", "manto"]:
+				if palabra_prenda_v275 in descriptor_v275:
+					es_prenda_por_nombre_v275 = true
+					break
+			var color_original_v275 = material_original_v275.albedo_color
+			var es_tela_azul_v275 = (
+				limites_malla_v275.size.y >= 0.85
+				and color_original_v275.b > color_original_v275.r * 1.12
+				and color_original_v275.g > color_original_v275.r * 1.02
+				and color_original_v275.b > 0.18
+			)
+			if not es_prenda_por_nombre_v275 and not es_tela_azul_v275:
+				continue
+			var material_tunica_v275 = material_original_v275.duplicate() as StandardMaterial3D
+			# Morado oscuro solo sobre la tela; se conservan textura y propiedades del material.
+			material_tunica_v275.albedo_color = Color("#4b205e")
+			material_tunica_v275.roughness = maxf(material_tunica_v275.roughness, 0.82)
+			malla_v275.set_surface_override_material(superficie_v275, material_tunica_v275)
+			cantidad_tunicas_v275 += 1
+	return cantidad_tunicas_v275
 
 func _resolver_modelo_mago_hielo_v259() -> String:
 	var rutas_directas_v259: Array[String] = [
@@ -5114,10 +5138,12 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				mago.set_meta("modelo_visual_mago_elemental_v170", modelo_glb_mago)
 				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
 				if es_mago_sombra_v223:
-					var superficies_mago_sombra_v253 = _aplicar_morado_sombra_v262(modelo_glb_mago)
+					var superficies_mago_sombra_v253 = _aplicar_morado_sombra_v275(modelo_glb_mago)
 					print("ECLIPSE V253: Mago de Sombras reutiliza mago-hielo.glb teñido de morado | superficies=", superficies_mago_sombra_v253)
 				var animacion_reposo_v163 = _cambiar_animacion_mago_hielo_v163(mago, false)
-				print("ECLIPSE V253: GLB del Mago de Hielo cargado para ", nombre, " | escala vertical +22% | animación reposo=", animacion_reposo_v163)
+				if es_mago_sombra_v223:
+					call_deferred("_activar_animaciones_mago_sombra_v275", mago)
+				print("ECLIPSE V275: GLB cargado para ", nombre, " | escala vertical +22% | animación reposo=", animacion_reposo_v163)
 		else:
 			push_warning("ECLIPSE V261: no se encontró el GLB del Mago de Hielo por ruta o alias. Se mostrará el mago morado de respaldo.")
 
@@ -5224,7 +5250,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 		mago.velocity = Vector3.ZERO
 		_forzar_visibilidad_mago_sombra_v250(mago)
 		call_deferred("_ubicar_mago_sombra_entrada_v259", mago)
-		print("ECLIPSE V259: Mago de Sombras con GLB morado/figura visible creado | GLB cargado=", modelo_glb_mago != null)
+		print("ECLIPSE V275: Mago de Sombras con túnica morada y animaciones activadas | GLB cargado=", modelo_glb_mago != null)
 	if es_mago_fuego_v170 and not _resolver_isla_fuego_flotante_v178().is_empty():
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", mago, 0.05)
 
@@ -5262,6 +5288,50 @@ func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bo
 						mago.set_meta("clip_animacion_mago_hielo_v163", str(clip))
 						return true
 	return false
+
+
+
+func _activar_animaciones_mago_sombra_v275(mago: Node3D) -> void:
+	# Espera a que el GLB y sus AnimationPlayer estén completamente dentro del árbol.
+	await get_tree().process_frame
+	if mago == null or not is_instance_valid(mago):
+		return
+	var modelo = mago.get_meta("modelo_visual_mago_elemental_v170", mago.get_meta("modelo_visual_mago_hielo_v163", null)) as Node3D
+	if modelo == null or not is_instance_valid(modelo):
+		return
+	var reproductores_v275: Array[AnimationPlayer] = []
+	recopilar_animadores_fauna_v123(modelo, reproductores_v275)
+	var clips_iniciados_v275 = 0
+	for reproductor_v275 in reproductores_v275:
+		var clip_idle_v275 = ""
+		var primer_clip_util_v275 = ""
+		for clip_v275 in reproductor_v275.get_animation_list():
+			var nombre_clip_v275 = str(clip_v275).to_lower()
+			if nombre_clip_v275 in ["reset", "rest_pose", "t-pose", "tpose"]:
+				continue
+			if primer_clip_util_v275.is_empty():
+				primer_clip_util_v275 = str(clip_v275)
+			if ("idle" in nombre_clip_v275 or "stand" in nombre_clip_v275 or "breath" in nombre_clip_v275 or "rest" in nombre_clip_v275 or "reposo" in nombre_clip_v275) and not ("hit" in nombre_clip_v275 or "death" in nombre_clip_v275):
+				clip_idle_v275 = str(clip_v275)
+				if nombre_clip_v275 == "idle" or nombre_clip_v275.ends_with("|idle"):
+					break
+		if clip_idle_v275.is_empty():
+			clip_idle_v275 = primer_clip_util_v275
+		if not clip_idle_v275.is_empty():
+			var animacion_v275 = reproductor_v275.get_animation(clip_idle_v275)
+			if animacion_v275 != null:
+				animacion_v275.loop_mode = Animation.LOOP_LINEAR
+				reproductor_v275.play(clip_idle_v275, 0.18)
+				clips_iniciados_v275 += 1
+	for nodo_tree_v275 in modelo.find_children("*", "AnimationTree", true, false):
+		var arbol_v275 = nodo_tree_v275 as AnimationTree
+		if arbol_v275 != null:
+			arbol_v275.active = true
+	mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", false)
+	mago.set_meta("estado_movimiento_mago_hielo_v163", false)
+	print("ECLIPSE V275: animación de reposo iniciada para Mago de Sombras | reproductores=", reproductores_v275.size(), " | clips=", clips_iniciados_v275)
+	if clips_iniciados_v275 == 0:
+		push_warning("V275: el GLB del Mago de Sombras no expone clips AnimationPlayer; se mantiene la respiración visual de respaldo.")
 
 
 func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distancia: float) -> void:
@@ -5317,13 +5387,14 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 		mago.set_meta("estado_movimiento_mago_hielo_v163", estado_movimiento)
 	if modelo != null and is_instance_valid(modelo) and not bool(mago.get_meta("tiene_animacion_movimiento_mago_hielo_v163", false)):
 		var base: Vector3 = mago.get_meta("posicion_base_modelo_elemental_v170", mago.get_meta("posicion_base_modelo_hielo_v163", modelo.position))
+		var fase = float(Time.get_ticks_msec()) * 0.012
 		if estado_movimiento:
-			var fase = float(Time.get_ticks_msec()) * 0.012
-			modelo.position = base + Vector3(0.0, absf(sin(fase)) * 0.065, 0.0)
-			modelo.rotation.z = sin(fase * 0.5) * 0.025
+			modelo.position = base + Vector3(0.0, absf(sin(fase)) * 0.085, 0.0)
+			modelo.rotation.z = sin(fase * 0.5) * 0.035
 		else:
-			modelo.position = base
-			modelo.rotation.z = 0.0
+			# Respaldo sutil de respiración si el GLB no ofrece un clip Idle.
+			modelo.position = base + Vector3(0.0, sin(fase * 0.42) * 0.025, 0.0)
+			modelo.rotation.z = sin(fase * 0.32) * 0.012
 
 
 func crear_proyectil_magico(mago: Node3D):
@@ -5386,9 +5457,10 @@ func actualizar_magia(delta: float):
 		var elemento_magico_v170 = str(mago.get_meta("elemento_magico_v159", ""))
 		var es_hielo_v163 = elemento_magico_v170 == "hielo"
 		var es_fuego_v170 = elemento_magico_v170 == "fuego"
+		var es_sombra_v275 = elemento_magico_v170 == "sombras"
 		var distancia = mago.global_position.distance_to(jugador.global_position)
-		# V170: hielo y fuego persiguen y orbitan con el mismo controlador físico.
-		if (es_hielo_v163 or es_fuego_v170) and distancia < 58.0 and distancia > 3.0:
+		# Hielo, fuego y Sombras comparten persecución física; antes Sombras estaba excluido.
+		if (es_hielo_v163 or es_fuego_v170 or es_sombra_v275) and distancia < 58.0 and distancia > 3.0:
 			_actualizar_movimiento_mago_hielo_v163(mago, delta, distancia)
 		var reloj = maxf(0.0, float(mago.get_meta("reloj_lanzamiento", 0.0)) - delta)
 		var alcance = 48.0 if (es_hielo_v163 or es_fuego_v170) else 30.0
