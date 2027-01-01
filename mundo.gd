@@ -5045,10 +5045,8 @@ func _aplicar_morado_sombra_v279(raiz: Node3D) -> int:
 			if es_parte_prohibida_v279 and not es_tunica_por_nombre_v279:
 				continue
 			var color_original_v279 = Color.WHITE
-			var tiene_textura_v279 = false
 			if material_original_v279 != null:
 				color_original_v279 = material_original_v279.albedo_color
-				tiene_textura_v279 = material_original_v279.albedo_texture != null
 			var azul_o_celeste_v279 = (
 				color_original_v279.b > 0.14
 				and color_original_v279.b > color_original_v279.r * 1.10
@@ -5067,7 +5065,7 @@ func _aplicar_morado_sombra_v279(raiz: Node3D) -> int:
 				and centro_y_v279 <= 3.2
 				and tamano_v279.y >= minf(tamano_v279.x, tamano_v279.z) * 0.42
 			)
-			var es_superficie_ropa_azul_v279 = azul_o_celeste_v279 and forma_prenda_v279 and not tiene_textura_v279
+			var es_superficie_ropa_azul_v279 = azul_o_celeste_v279 and forma_prenda_v279
 			if not es_tunica_por_nombre_v279 and not es_superficie_ropa_azul_v279:
 				continue
 			var material_tunica_v279: StandardMaterial3D
@@ -5105,7 +5103,8 @@ func _reparar_piso_visual_isla_sombra_v279(raiz_glb: Node3D) -> int:
 		if malla_piso_v279.mesh == null:
 			continue
 		var nombre_piso_v279 = malla_piso_v279.name.to_lower()
-		var limites_piso_v279 = malla_piso_v279.get_aabb()
+		malla_piso_v279.force_update_transform()
+		var limites_piso_v279: AABB = malla_piso_v279.global_transform * malla_piso_v279.get_aabb()
 		var es_piso_por_nombre_v279 = false
 		for palabra_piso_v279 in ["floor", "ground", "terrain", "platform", "walkway", "path", "shore", "coast", "piso", "suelo", "plataforma", "camino"]:
 			if palabra_piso_v279 in nombre_piso_v279:
@@ -5224,8 +5223,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
 				if es_mago_sombra_v223:
 					var superficies_mago_sombra_v279 = _aplicar_morado_sombra_v279(modelo_glb_mago)
-					var mallas_piso_mago_sombra_v279 = _reparar_piso_visual_isla_sombra_v279(modelo_glb_mago)
-					print("ECLIPSE V279: Mago de Sombras | superficies moradas=", superficies_mago_sombra_v279, " | mallas de piso ajustadas=", mallas_piso_mago_sombra_v279)
+					print("ECLIPSE V279: Mago de Sombras | superficies moradas=", superficies_mago_sombra_v279)
 				var animacion_reposo_v163 = _cambiar_animacion_mago_hielo_v163(mago, false)
 				if es_mago_sombra_v223:
 					call_deferred("_activar_animaciones_mago_sombra_v275", mago)
@@ -6332,6 +6330,7 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	var altura_costa_sombra_v266 = 0.84
 	visual_isla_sombra_v253.position.y += altura_costa_sombra_v266 - 44.0
 	var superficies_tenidas_sombra_v253 = _aplicar_tinte_isla_sombra_v245(visual_isla_sombra_v253)
+	var mallas_piso_sombra_v279 = _reparar_piso_visual_isla_sombra_v279(visual_isla_sombra_v253)
 	var colisiones_terreno_sombra_v253 = _crear_colisiones_terreno_isla_sombra_v253(visual_isla_sombra_v253)
 	var cantidad_colisiones = colisiones_terreno_sombra_v253
 	if cantidad_colisiones == 0:
@@ -6397,7 +6396,7 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	add_child(cartel_sombra_v253)
 
 	call_deferred("_crear_escalera_costa_sombra_v270", pos)
-	print("ECLIPSE V275: Crystal Palace hundido 44m dentro del anclaje rocoso | colisiones GLB=", colisiones_terreno_sombra_v253, " | superficies violetas=", superficies_tenidas_sombra_v253)
+	print("ECLIPSE V279: Crystal Palace | colisiones GLB=", colisiones_terreno_sombra_v253, " | superficies violetas=", superficies_tenidas_sombra_v253, " | mallas de piso sin rayas de sombra=", mallas_piso_sombra_v279)
 	return true
 
 
