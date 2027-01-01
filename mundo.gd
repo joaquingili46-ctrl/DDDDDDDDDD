@@ -1,6 +1,6 @@
 extends Node3D
 
-# V280: túnica morado oscuro, piso de Sombras sin superficies superpuestas ni rayas, y colisiones filtradas.
+# V281: Mago de Sombras activo a corta distancia: retrocede, orbita y lanza magia sin distancia mínima.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5432,50 +5432,72 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 	var hacia_jugador = jugador.global_position - mago.global_position
 	hacia_jugador.y = 0.0
 	var distancia_horizontal = hacia_jugador.length()
-	var direccion_hacia = hacia_jugador.normalized() if distancia_horizontal > 0.001 else Vector3.ZERO
+	var direccion_hacia = hacia_jugador.normalized() if distancia_horizontal > 0.001 else Vector3.FORWARD.rotated(Vector3.UP, mago.global_rotation.y)
 	var direccion_lateral = Vector3(-direccion_hacia.z, 0.0, direccion_hacia.x)
 	var lado = float(mago.get_meta("lado_orbita_mago_hielo_v163", 1.0))
 	var direccion_movimiento = Vector3.ZERO
 	var velocidad = 0.0
 
-	# A más de 6m persigue; entre 4.5 y 6m se mueve lateralmente.
-	# Al acercarse a 4.5m se detiene para atacar, no corre en el mismo lugar ni retrocede.
-	if distancia_horizontal > 6.0:
+	# V281: nunca se queda quieto frente al jugador:
+	# muy cerca retrocede, a media distancia orbita y lejos vuelve a perseguir.
+	if distancia_horizontal < 2.3:
+		direccion_movimiento = (-direccion_hacia * 0.88 + direccion_lateral * lado * 0.48).normalized()
+		velocidad = 6.2
+	elif distancia_horizontal < 6.2:
+		direccion_movimiento = (-direccion_hacia * 0.78 + direccion_lateral * lado * 0.62).normalized()
+		velocidad = 4.8
+	elif distancia_horizontal < 10.5:
+		direccion_movimiento = (-direccion_hacia * 0.12 + direccion_lateral * lado * 0.99).normalized()
+		velocidad = 2.8
+	else:
 		direccion_movimiento = direccion_hacia
-		velocidad = 4.4
-	elif distancia_horizontal > 4.5:
-		direccion_movimiento = (direccion_hacia * 0.25 + direccion_lateral * lado * 0.75).normalized()
-		velocidad = 1.6
+		velocidad = 4.1
 
-	var cuerpo_mago_v277 = mago as CharacterBody3D
-	var velocidad_real_v277 = Vector3.ZERO
-	if cuerpo_mago_v277 != null:
-		cuerpo_mago_v277.velocity = direccion_movimiento * velocidad
-		cuerpo_mago_v277.velocity.y = 0.0
-		# move_and_slide se ejecuta también al detenerse para limpiar la velocidad anterior.
-		cuerpo_mago_v277.move_and_slide()
-		velocidad_real_v277 = cuerpo_mago_v277.get_real_velocity()
-		velocidad_real_v277.y = 0.0
+	var cuerpo_mago_v281 = mago as CharacterBody3D
+	var velocidad_real_v281 = Vector3.ZERO
+	if cuerpo_mago_v281 != null:
+		cuerpo_mago_v281.velocity.x = direccion_movimiento.x * velocidad
+		cuerpo_mago_v281.velocity.z = direccion_movimiento.z * velocidad
+		if not cuerpo_mago_v281.is_on_floor():
+			cuerpo_mago_v281.velocity.y -= 9.8 * delta
+		else:
+			cuerpo_mago_v281.velocity.y = 0.0
+		cuerpo_mago_v281.move_and_slide()
+		velocidad_real_v281 = cuerpo_mago_v281.get_real_velocity()
+		velocidad_real_v281.y = 0.0
 		mago.rotation.y = 0.0
+
+		# Si una pared o el jugador lo bloquean, invierte el sentido de órbita para destrabarse.
+		var posicion_anterior_v281: Vector3 = mago.get_meta("ultima_posicion_movimiento_mago_v281", mago.global_position)
+		var avance_real_v281 = mago.global_position.distance_to(posicion_anterior_v281)
+		var reloj_atrapado_v281 = float(mago.get_meta("reloj_atrapado_mago_v281", 0.0))
+		if velocidad > 0.0 and avance_real_v281 < 0.012:
+			reloj_atrapado_v281 += delta
+			if reloj_atrapado_v281 >= 0.48:
+				lado *= -1.0
+				mago.set_meta("lado_orbita_mago_hielo_v163", lado)
+				reloj_atrapado_v281 = 0.0
+		else:
+			reloj_atrapado_v281 = 0.0
+		mago.set_meta("reloj_atrapado_mago_v281", reloj_atrapado_v281)
+		mago.set_meta("ultima_posicion_movimiento_mago_v281", mago.global_position)
 
 	var modelo = mago.get_meta("modelo_visual_mago_elemental_v170", mago.get_meta("modelo_visual_mago_hielo_v163", null)) as Node3D
 	if modelo != null and is_instance_valid(modelo) and direccion_hacia.length_squared() > 0.001:
 		var yaw_visual_objetivo = atan2(-direccion_hacia.x, -direccion_hacia.z) + PI
 		modelo.global_rotation.y = lerp_angle(modelo.global_rotation.y, yaw_visual_objetivo, clampf(delta * 7.0, 0.0, 1.0))
 
-	# La animación se decide por el desplazamiento físico real, no por la intención de moverse.
-	var estado_movimiento = velocidad_real_v277.length() > 0.35
+	# Durante el lanzamiento conserva la animación de conjuro; después retoma Idle/Run.
+	var reloj_lanzamiento_animacion_v281 = maxf(0.0, float(mago.get_meta("reloj_animacion_lanzamiento_v281", 0.0)) - delta)
+	mago.set_meta("reloj_animacion_lanzamiento_v281", reloj_lanzamiento_animacion_v281)
+	var estado_movimiento = velocidad_real_v281.length() > 0.35
 	var estado_anterior = bool(mago.get_meta("estado_movimiento_mago_hielo_v163", false))
-	if estado_movimiento != estado_anterior:
+	if reloj_lanzamiento_animacion_v281 <= 0.0 and estado_movimiento != estado_anterior:
 		var tiene_clip = _cambiar_animacion_mago_hielo_v163(mago, estado_movimiento)
 		mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", tiene_clip)
 		mago.set_meta("estado_movimiento_mago_hielo_v163", estado_movimiento)
-	elif not estado_movimiento and estado_anterior:
-		_cambiar_animacion_mago_hielo_v163(mago, false)
-		mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", false)
-		mago.set_meta("estado_movimiento_mago_hielo_v163", false)
 
-	if modelo != null and is_instance_valid(modelo) and not bool(mago.get_meta("tiene_animacion_movimiento_mago_hielo_v163", false)):
+	if modelo != null and is_instance_valid(modelo) and not bool(mago.get_meta("tiene_animacion_movimiento_mago_hielo_v163", false)) and reloj_lanzamiento_animacion_v281 <= 0.0:
 		var base: Vector3 = mago.get_meta("posicion_base_modelo_elemental_v170", mago.get_meta("posicion_base_modelo_hielo_v163", modelo.position))
 		var fase = float(Time.get_ticks_msec()) * 0.012
 		if estado_movimiento:
@@ -5485,17 +5507,55 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 			modelo.position = base + Vector3(0.0, sin(fase * 0.42) * 0.025, 0.0)
 			modelo.rotation.z = sin(fase * 0.32) * 0.012
 
+
+func _restaurar_animacion_mago_lanzamiento_v281(mago: Node3D) -> void:
+	if mago == null or not is_instance_valid(mago):
+		return
+	mago.set_meta("reloj_animacion_lanzamiento_v281", 0.0)
+	var cuerpo_v281 = mago as CharacterBody3D
+	var moviendose_v281 = cuerpo_v281 != null and Vector2(cuerpo_v281.get_real_velocity().x, cuerpo_v281.get_real_velocity().z).length() > 0.35
+	var tiene_clip_v281 = _cambiar_animacion_mago_hielo_v163(mago, moviendose_v281)
+	mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", tiene_clip_v281)
+	mago.set_meta("estado_movimiento_mago_hielo_v163", moviendose_v281)
+
+
+func _animar_lanzamiento_mago_v281(mago: Node3D) -> void:
+	if mago == null or not is_instance_valid(mago):
+		return
+	var modelo_v281 = mago.get_meta("modelo_visual_mago_elemental_v170", mago.get_meta("modelo_visual_mago_hielo_v163", null)) as Node3D
+	if modelo_v281 == null or not is_instance_valid(modelo_v281):
+		return
+	var reproductores_v281: Array[AnimationPlayer] = []
+	recopilar_animadores_fauna_v123(modelo_v281, reproductores_v281)
+	for reproductor_v281 in reproductores_v281:
+		for clip_v281 in reproductor_v281.get_animation_list():
+			var nombre_clip_v281 = str(clip_v281).to_lower()
+			if ("cast" in nombre_clip_v281 or "spell" in nombre_clip_v281 or "magic" in nombre_clip_v281 or "attack" in nombre_clip_v281 or "shoot" in nombre_clip_v281 or "throw" in nombre_clip_v281) and not ("death" in nombre_clip_v281 or "hit" in nombre_clip_v281):
+				var animacion_v281 = reproductor_v281.get_animation(clip_v281)
+				if animacion_v281 == null:
+					continue
+				animacion_v281.loop_mode = Animation.LOOP_NONE
+				reproductor_v281.play(clip_v281, 0.10)
+				var duracion_v281 = clampf(animacion_v281.length, 0.35, 1.35)
+				mago.set_meta("reloj_animacion_lanzamiento_v281", duracion_v281)
+				var restaurar_v281 = create_tween()
+				restaurar_v281.tween_interval(duracion_v281)
+				restaurar_v281.tween_callback(_restaurar_animacion_mago_lanzamiento_v281.bind(mago))
+				return
+
 func crear_proyectil_magico(mago: Node3D):
 	reproducir_sonido("sonido_magia", -9.0)
+	_animar_lanzamiento_mago_v281(mago)
 	var elemento_magico_v170 = str(mago.get_meta("elemento_magico_v159", ""))
 	var es_hielo_v163 = elemento_magico_v170 == "hielo"
 	var es_fuego_v170 = elemento_magico_v170 == "fuego"
+	var es_sombra_v281 = elemento_magico_v170 == "sombras"
 	var proyectil = Node3D.new()
-	proyectil.name = "Proyectil_Hielo_V163" if es_hielo_v163 else ("Proyectil_Fuego_V170" if es_fuego_v170 else "ProyectilArcano")
+	proyectil.name = "Proyectil_Hielo_V163" if es_hielo_v163 else ("Proyectil_Fuego_V170" if es_fuego_v170 else ("Proyectil_Sombras_V281" if es_sombra_v281 else "ProyectilArcano"))
 	add_child(proyectil)
 	proyectil.global_position = mago.global_position + Vector3(0, 2.35 if (es_hielo_v163 or es_fuego_v170) else 2.0, 0)
-	var color = Color("#74d9ff") if es_hielo_v163 else (Color("#ff6424") if es_fuego_v170 else Color("#a78be8"))
-	var tamano_orbe = Vector3(0.58, 0.58, 0.58) if es_fuego_v170 else (Vector3(0.54, 0.54, 0.54) if es_hielo_v163 else Vector3(0.48, 0.48, 0.48))
+	var color = Color("#74d9ff") if es_hielo_v163 else (Color("#ff6424") if es_fuego_v170 else (Color("#b45cff") if es_sombra_v281 else Color("#a78be8")))
+	var tamano_orbe = Vector3(0.58, 0.58, 0.58) if es_fuego_v170 else (Vector3(0.54, 0.54, 0.54) if es_hielo_v163 else (Vector3(0.56, 0.56, 0.56) if es_sombra_v281 else Vector3(0.48, 0.48, 0.48)))
 	esfera(proyectil, Vector3.ZERO, tamano_orbe, color)
 	if es_fuego_v170:
 		# Bola de fuego con exterior rojizo y núcleo amarillo incandescente.
@@ -5516,7 +5576,7 @@ func crear_proyectil_magico(mago: Node3D):
 	var destino = jugador.global_position + Vector3(0, 0.35, 0)
 	var danio = float(mago.get_meta("danio_magico", 10))
 	var tween = create_tween()
-	tween.tween_property(proyectil, "global_position", destino, 0.68 if es_fuego_v170 else (0.52 if es_hielo_v163 else 0.9))
+	tween.tween_property(proyectil, "global_position", destino, 0.68 if es_fuego_v170 else (0.52 if es_hielo_v163 else (0.62 if es_sombra_v281 else 0.9)))
 	tween.tween_callback(resolver_proyectil_magico.bind(proyectil, destino, danio))
 
 
@@ -5542,20 +5602,24 @@ func actualizar_magia(delta: float):
 	for mago in magos:
 		if not is_instance_valid(mago):
 			continue
-		var elemento_magico_v170 = str(mago.get_meta("elemento_magico_v159", ""))
-		var es_hielo_v163 = elemento_magico_v170 == "hielo"
-		var es_fuego_v170 = elemento_magico_v170 == "fuego"
-		var es_sombra_v275 = elemento_magico_v170 == "sombras"
-		var distancia = mago.global_position.distance_to(jugador.global_position)
-		# Hielo, fuego y Sombras comparten persecución física; antes Sombras estaba excluido.
-		if (es_hielo_v163 or es_fuego_v170 or es_sombra_v275) and distancia < 58.0:
-			_actualizar_movimiento_mago_hielo_v163(mago, delta, distancia)
-		var reloj = maxf(0.0, float(mago.get_meta("reloj_lanzamiento", 0.0)) - delta)
-		var alcance = 48.0 if (es_hielo_v163 or es_fuego_v170) else 30.0
-		if distancia < alcance and distancia > 3.0 and reloj <= 0.0:
+		var elemento_magico_v281 = str(mago.get_meta("elemento_magico_v159", ""))
+		var es_hielo_v281 = elemento_magico_v281 == "hielo"
+		var es_fuego_v281 = elemento_magico_v281 == "fuego"
+		var es_sombra_v281 = elemento_magico_v281 == "sombras"
+		var vector_jugador_v281 = jugador.global_position - mago.global_position
+		vector_jugador_v281.y = 0.0
+		var distancia_horizontal_v281 = vector_jugador_v281.length()
+		# La IA se actualiza también a distancia corta: retrocede, orbita y persigue.
+		if es_hielo_v281 or es_fuego_v281 or es_sombra_v281:
+			if distancia_horizontal_v281 < 72.0:
+				_actualizar_movimiento_mago_hielo_v163(mago, delta, distancia_horizontal_v281)
+		var reloj_v281 = maxf(0.0, float(mago.get_meta("reloj_lanzamiento", 0.0)) - delta)
+		var alcance_v281 = 48.0 if (es_hielo_v281 or es_fuego_v281) else 36.0
+		# V281: no bloquea el ataque por estar a menos de 3m; el hechizo puede salir a quemarropa.
+		if distancia_horizontal_v281 < alcance_v281 and reloj_v281 <= 0.0:
 			crear_proyectil_magico(mago)
-			reloj = 1.8 if es_hielo_v163 else (2.7 if es_fuego_v170 else 3.4)
-		mago.set_meta("reloj_lanzamiento", reloj)
+			reloj_v281 = 1.75 if es_hielo_v281 else (2.15 if es_fuego_v281 else 2.0)
+		mago.set_meta("reloj_lanzamiento", reloj_v281)
 
 
 # V185: busca GLB marinos descargados y guardados en assets/models/animals o assets/models/barcos.
