@@ -1,6 +1,6 @@
 extends Node3D
 
-# V285: alineación global real del GLB, resolución robusta de assets y recorrido completo a la cima.
+# V286: ajuste final de altura del GLB, resolución robusta de assets y recorrido completo a la cima.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -7302,7 +7302,7 @@ func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
 						parece_terreno_archimago_v285 = true
 						break
 				if parece_terreno_archimago_v285 and caja_mundo_isla_archimago_v285.size.x > 12.0 and caja_mundo_isla_archimago_v285.size.z > 12.0:
-					altura_superior_terreno_archimago_v285 = maxf(altura_superior_terreno_archimago_v285, techo_malla_archimago_v285)
+					altura_superior_terreno_archimago_v285 = maxf(altura_superior_terreno_archimago_v285, techo_malla_isla_archimago_v285)
 			var altura_referencia_global_archimago_v285 = altura_superior_terreno_archimago_v285 if altura_superior_terreno_archimago_v285 > -INF else altura_superior_total_archimago_v285
 			if altura_referencia_global_archimago_v285 > -INF:
 				visual_isla_archimago_v284.global_position.y += (pos.y + altura_suelo_archimago_v284) - altura_referencia_global_archimago_v285
