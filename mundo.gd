@@ -1,6 +1,6 @@
 extends Node3D
 
-# V279: túnica morado ciruela forzada, z-fighting del piso corregido y colisiones finas filtradas.
+# V280: túnica morado oscuro, piso de Sombras sin superficies superpuestas ni rayas, y colisiones filtradas.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5038,7 +5038,7 @@ func _aplicar_morado_sombra_v279(raiz: Node3D) -> int:
 					es_tunica_por_nombre_v279 = true
 					break
 			var es_parte_prohibida_v279 = false
-			for palabra_cuerpo_v279 in ["skin", "face", "head", "hair", "hand", "arm", "leg", "boot", "shoe", "staff", "hood", "hat", "helmet", "eye", "beard", "buckle", "metal", "wood", "piel", "cara", "cabeza", "mano", "brazo", "pierna", "bota", "capucha", "gorro", "casco", "ojo", "barba", "baston"]:
+			for palabra_cuerpo_v279 in ["body", "cuerpo", "skin", "face", "head", "hair", "hand", "arm", "leg", "boot", "shoe", "staff", "hood", "hat", "helmet", "eye", "beard", "buckle", "metal", "wood", "piel", "cara", "cabeza", "mano", "brazo", "pierna", "bota", "capucha", "gorro", "casco", "ojo", "barba", "baston"]:
 				if palabra_cuerpo_v279 in descriptor_v279:
 					es_parte_prohibida_v279 = true
 					break
