@@ -1,6 +1,6 @@
 extends Node3D
 
-# V281: Mago de Sombras activo a corta distancia: retrocede, orbita y lanza magia sin distancia mínima.
+# V282: Isla flotante del Archimago, escalera arcana y jefe con orbes poderosos y movimiento propio.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -2749,10 +2749,11 @@ func crear_mundo():
 	crear_isla(Vector3(0, 0, -640), "Isla Boreal", Color("#78949a"), 2)
 	crear_isla(Vector3(0, 0, 640), "Isla Tropical", Color("#6c9a58"), 3)
 
-	# Tres islas lejanas activas. La Isla del Archimago se agregará recién después de terminar la de Sombras.
+	# Cuatro islas lejanas activas; la Isla del Archimago vuelve a su posición elevada reservada.
 	crear_isla(Vector3(-900, 0, -900), "Isla de las Sombras", Color("#655b78"), 4)
 	crear_isla(Vector3(900, 0, -900), "Isla Volcánica", Color("#a36a4b"), 5)
 	crear_isla(Vector3(-900, 0, 900), "Isla de Cristal", Color("#7891b7"), 6)
+	crear_isla(Vector3(900, 36, 900), "Isla del Archimago", Color("#587e9b"), 7)
 
 	# Cada isla tiene un comerciante especializado; sus objetos se pagan con oro minado.
 	crear_vendedor_isla(Vector3(-640, 0, 0) + Vector3(48, 0, -6), "Herbolario del Bosque", "boticario", Color("#668c50"))
@@ -2766,13 +2767,13 @@ func crear_mundo():
 	# Torres antiguas, magos guardianes y una zona volcánica peligrosa.
 	crear_torre_arcana(Vector3(-900, 0, -900) + Vector3(8, 0, -8), Color("#8066a8"))
 	crear_torre_arcana(Vector3(-900, 0, 900) + Vector3(8, 0, -8), Color("#7bb7db"))
+	crear_torre_arcana(Vector3(900, 36, 900) + Vector3(8, 0, -8), Color("#9c80de"))
 	crear_mago(Vector3(-900, 0, -900) + Vector3(70, 0.55, 0), "Mago de sombras", Color("#79589f"), 0)
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
+	crear_mago(Vector3(900, 36.55, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
 	if _resolver_isla_fuego_flotante_v178().is_empty():
 		crear_zona_lava(Vector3(900, 0.06, -900) + Vector3(25, 0, 20), Vector2(18, 13))
-
-	# La fortaleza del Archimago se agregará más adelante, junto con su isla.
 
 	# V210: cuatro copias EXACTAS de Castle with keep en los cuatro puntos cardinales.
 	# Se llama a la misma función para conservar idénticos GLB, escala, colisiones, trono y jefe.
@@ -4507,6 +4508,12 @@ func esta_en_mar(pos: Vector3) -> bool:
 	var dentro_continente = absf(pos.x) <= 480.0 and absf(pos.z) <= 480.0
 	if dentro_continente:
 		return false
+	if has_meta("archimago_escalera_inicio_v282") and has_meta("archimago_escalera_fin_v282"):
+		var inicio_archimago_agua_v282: Vector3 = get_meta("archimago_escalera_inicio_v282")
+		var fin_archimago_agua_v282: Vector3 = get_meta("archimago_escalera_fin_v282")
+		var distancia_escalera_archimago_agua_v282 = distancia_a_segmento_2d(Vector2(pos.x, pos.z), Vector2(inicio_archimago_agua_v282.x, inicio_archimago_agua_v282.z), Vector2(fin_archimago_agua_v282.x, fin_archimago_agua_v282.z))
+		if distancia_escalera_archimago_agua_v282 <= float(get_meta("archimago_escalera_ancho_v282", 6.5)):
+			return false
 	for centro_isla in centros_islas:
 		var distancia_isla = Vector2(pos.x - centro_isla.x, pos.z - centro_isla.z).length()
 		# La isla del Archimago está elevada: debajo de su plataforma sigue estando el océano.
@@ -4643,6 +4650,12 @@ func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
 		var fin_escalera_v259: Vector3 = get_meta("sombra_escalera_fin_v259")
 		var distancia_escalera_v259 = distancia_a_segmento_2d(Vector2(pos.x, pos.z), Vector2(inicio_escalera_v259.x, inicio_escalera_v259.z), Vector2(fin_escalera_v259.x, fin_escalera_v259.z))
 		if distancia_escalera_v259 <= float(get_meta("sombra_escalera_ancho_v259", 6.5)):
+			return true
+	if has_meta("archimago_escalera_inicio_v282") and has_meta("archimago_escalera_fin_v282"):
+		var inicio_archimago_tierra_v282: Vector3 = get_meta("archimago_escalera_inicio_v282")
+		var fin_archimago_tierra_v282: Vector3 = get_meta("archimago_escalera_fin_v282")
+		var distancia_escalera_archimago_tierra_v282 = distancia_a_segmento_2d(Vector2(pos.x, pos.z), Vector2(inicio_archimago_tierra_v282.x, inicio_archimago_tierra_v282.z), Vector2(fin_archimago_tierra_v282.x, fin_archimago_tierra_v282.z))
+		if distancia_escalera_archimago_tierra_v282 <= float(get_meta("archimago_escalera_ancho_v282", 6.5)):
 			return true
 	for zona in zonas_tierra_segura:
 		var centro: Vector3 = zona["centro"]
@@ -5172,8 +5185,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	var es_archimago_v223 = nombre == "Archimago"
 	if es_mago_sombra_v223:
 		mago.rotation.y = PI / 2.0
-	if es_mago_sombra_v223:
-		# El GLB de Sombras usa la misma capa de colisión que el jugador y nunca se oculta por culling.
+	if es_mago_sombra_v223 or es_archimago_v223:
+		# Sombras y Archimago conservan colisión física con el terreno de sus islas.
 		mago.collision_mask = 5
 		mago.set_meta("ef_no_desactivar_colision", true)
 	# V170: fuego comparte el controlador, el rig y el movimiento del guardián de hielo.
@@ -5327,6 +5340,23 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 		luz_mago_sombra_v245.omni_range = 13.0
 		mago.add_child(luz_mago_sombra_v245)
 
+	if es_archimago_v223:
+		var nombre_archimago_v282 = Label3D.new()
+		nombre_archimago_v282.name = "Nombre_Archimago_V282"
+		nombre_archimago_v282.text = "ARCHIMAGO ARCANO"
+		nombre_archimago_v282.position = Vector3(0.0, 5.0, 0.0)
+		nombre_archimago_v282.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		nombre_archimago_v282.font_size = 26
+		nombre_archimago_v282.modulate = Color("#e0c5ff")
+		mago.add_child(nombre_archimago_v282)
+		var luz_archimago_v282 = OmniLight3D.new()
+		luz_archimago_v282.name = "Aura_Archimago_V282"
+		luz_archimago_v282.position = Vector3(0.0, 2.8, 0.0)
+		luz_archimago_v282.light_color = Color("#9754df")
+		luz_archimago_v282.light_energy = 2.1
+		luz_archimago_v282.omni_range = 16.0
+		mago.add_child(luz_archimago_v282)
+
 	magos.append(mago)
 	objetos_mapa.append(pos)
 	if es_mago_sombra_v223:
@@ -5340,9 +5370,6 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 
 
 func _crear_mago_por_indice_v202(indice: int) -> void:
-	# El índice 3 está reservado para la etapa futura del Archimago.
-	if indice == 3:
-		return
 	match indice:
 		0:
 			crear_mago(Vector3(-830, 0.55, -900), "Mago de sombras", Color("#79589f"), 0)
@@ -5350,6 +5377,8 @@ func _crear_mago_por_indice_v202(indice: int) -> void:
 			crear_mago(Vector3(878, 0, -878), "Mago de fuego", Color("#c66b45"), 1)
 		2:
 			crear_mago(Vector3(-922, 0, 922), "Mago de hielo", Color("#71b6d3"), 2)
+		3:
+			crear_mago(Vector3(878, 36.55, 922), "Archimago", Color("#a78be8"), 3)
 
 
 func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
@@ -5437,10 +5466,24 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 	var lado = float(mago.get_meta("lado_orbita_mago_hielo_v163", 1.0))
 	var direccion_movimiento = Vector3.ZERO
 	var velocidad = 0.0
+	var es_archimago_v282 = str(mago.get_meta("rango_mago_v223", "")) == "archimago"
 
-	# V281: nunca se queda quieto frente al jugador:
-	# muy cerca retrocede, a media distancia orbita y lejos vuelve a perseguir.
-	if distancia_horizontal < 2.3:
+	# V282: el Archimago conserva distancia de jefe y orbita con magia; los guardianes menores mantienen su patrón propio.
+	if es_archimago_v282:
+		if distancia_horizontal < 7.5:
+			direccion_movimiento = (-direccion_hacia * 0.92 + direccion_lateral * lado * 0.38).normalized()
+			velocidad = 6.0
+		elif distancia_horizontal < 16.0:
+			direccion_movimiento = (-direccion_hacia * 0.35 + direccion_lateral * lado * 0.94).normalized()
+			velocidad = 3.8
+		elif distancia_horizontal < 29.0:
+			direccion_movimiento = (direccion_hacia * 0.10 + direccion_lateral * lado * 0.99).normalized()
+			velocidad = 2.5
+		else:
+			direccion_movimiento = direccion_hacia
+			velocidad = 3.8
+	# V281: el Mago de Sombras y los guardianes elementales no se quedan quietos frente al jugador.
+	elif distancia_horizontal < 2.3:
 		direccion_movimiento = (-direccion_hacia * 0.88 + direccion_lateral * lado * 0.48).normalized()
 		velocidad = 6.2
 	elif distancia_horizontal < 6.2:
@@ -5550,13 +5593,23 @@ func crear_proyectil_magico(mago: Node3D):
 	var es_hielo_v163 = elemento_magico_v170 == "hielo"
 	var es_fuego_v170 = elemento_magico_v170 == "fuego"
 	var es_sombra_v281 = elemento_magico_v170 == "sombras"
+	var es_archimago_v282 = str(mago.get_meta("rango_mago_v223", "")) == "archimago"
 	var proyectil = Node3D.new()
-	proyectil.name = "Proyectil_Hielo_V163" if es_hielo_v163 else ("Proyectil_Fuego_V170" if es_fuego_v170 else ("Proyectil_Sombras_V281" if es_sombra_v281 else "ProyectilArcano"))
+	proyectil.name = "Proyectil_Hielo_V163" if es_hielo_v163 else ("Proyectil_Fuego_V170" if es_fuego_v170 else ("Proyectil_Sombras_V281" if es_sombra_v281 else ("Proyectil_Archimago_V282" if es_archimago_v282 else "ProyectilArcano")))
 	add_child(proyectil)
 	proyectil.global_position = mago.global_position + Vector3(0, 2.35 if (es_hielo_v163 or es_fuego_v170) else 2.0, 0)
-	var color = Color("#74d9ff") if es_hielo_v163 else (Color("#ff6424") if es_fuego_v170 else (Color("#b45cff") if es_sombra_v281 else Color("#a78be8")))
-	var tamano_orbe = Vector3(0.58, 0.58, 0.58) if es_fuego_v170 else (Vector3(0.54, 0.54, 0.54) if es_hielo_v163 else (Vector3(0.56, 0.56, 0.56) if es_sombra_v281 else Vector3(0.48, 0.48, 0.48)))
+	var color = Color("#74d9ff") if es_hielo_v163 else (Color("#ff6424") if es_fuego_v170 else (Color("#b45cff") if es_sombra_v281 else (Color("#9d64ed") if es_archimago_v282 else Color("#a78be8"))))
+	var tamano_orbe = Vector3(0.58, 0.58, 0.58) if es_fuego_v170 else (Vector3(0.54, 0.54, 0.54) if es_hielo_v163 else (Vector3(0.56, 0.56, 0.56) if es_sombra_v281 else (Vector3(0.78, 0.78, 0.78) if es_archimago_v282 else Vector3(0.48, 0.48, 0.48))))
 	esfera(proyectil, Vector3.ZERO, tamano_orbe, color)
+	if es_archimago_v282:
+		var nucleo_orbe_archimago_v282: MeshInstance3D = esfera(proyectil, Vector3.ZERO, Vector3(0.38, 0.38, 0.38), Color("#edddff")) as MeshInstance3D
+		var material_nucleo_archimago_v282 = StandardMaterial3D.new()
+		material_nucleo_archimago_v282.albedo_color = Color("#edddff")
+		material_nucleo_archimago_v282.emission_enabled = true
+		material_nucleo_archimago_v282.emission = Color("#bd86ff")
+		material_nucleo_archimago_v282.emission_energy_multiplier = 2.8
+		material_nucleo_archimago_v282.roughness = 0.28
+		nucleo_orbe_archimago_v282.material_override = material_nucleo_archimago_v282
 	if es_fuego_v170:
 		# Bola de fuego con exterior rojizo y núcleo amarillo incandescente.
 		esfera(proyectil, Vector3.ZERO, Vector3(0.43, 0.43, 0.43), Color("#ff9a28"))
@@ -5570,13 +5623,13 @@ func crear_proyectil_magico(mago: Node3D):
 		nucleo_orbe_fuego_v170.material_override = material_nucleo_fuego_v170
 	var luz_orbe = OmniLight3D.new()
 	luz_orbe.light_color = color
-	luz_orbe.light_energy = 2.5 if es_fuego_v170 else (1.8 if es_hielo_v163 else 1.5)
-	luz_orbe.omni_range = 5.0 if es_fuego_v170 else (4.5 if es_hielo_v163 else 4.0)
+	luz_orbe.light_energy = 2.8 if es_archimago_v282 else (2.5 if es_fuego_v170 else (1.8 if es_hielo_v163 else 1.5))
+	luz_orbe.omni_range = 7.0 if es_archimago_v282 else (5.0 if es_fuego_v170 else (4.5 if es_hielo_v163 else 4.0))
 	proyectil.add_child(luz_orbe)
 	var destino = jugador.global_position + Vector3(0, 0.35, 0)
 	var danio = float(mago.get_meta("danio_magico", 10))
 	var tween = create_tween()
-	tween.tween_property(proyectil, "global_position", destino, 0.68 if es_fuego_v170 else (0.52 if es_hielo_v163 else (0.62 if es_sombra_v281 else 0.9)))
+	tween.tween_property(proyectil, "global_position", destino, 0.66 if es_archimago_v282 else (0.68 if es_fuego_v170 else (0.52 if es_hielo_v163 else (0.62 if es_sombra_v281 else 0.9))))
 	tween.tween_callback(resolver_proyectil_magico.bind(proyectil, destino, danio))
 
 
@@ -5606,19 +5659,20 @@ func actualizar_magia(delta: float):
 		var es_hielo_v281 = elemento_magico_v281 == "hielo"
 		var es_fuego_v281 = elemento_magico_v281 == "fuego"
 		var es_sombra_v281 = elemento_magico_v281 == "sombras"
+		var es_archimago_v282 = str(mago.get_meta("rango_mago_v223", "")) == "archimago"
 		var vector_jugador_v281 = jugador.global_position - mago.global_position
 		vector_jugador_v281.y = 0.0
 		var distancia_horizontal_v281 = vector_jugador_v281.length()
 		# La IA se actualiza también a distancia corta: retrocede, orbita y persigue.
-		if es_hielo_v281 or es_fuego_v281 or es_sombra_v281:
-			if distancia_horizontal_v281 < 72.0:
+		if es_hielo_v281 or es_fuego_v281 or es_sombra_v281 or es_archimago_v282:
+			if distancia_horizontal_v281 < 90.0:
 				_actualizar_movimiento_mago_hielo_v163(mago, delta, distancia_horizontal_v281)
 		var reloj_v281 = maxf(0.0, float(mago.get_meta("reloj_lanzamiento", 0.0)) - delta)
-		var alcance_v281 = 48.0 if (es_hielo_v281 or es_fuego_v281) else 36.0
-		# V281: no bloquea el ataque por estar a menos de 3m; el hechizo puede salir a quemarropa.
+		var alcance_v281 = 50.0 if es_archimago_v282 else (48.0 if (es_hielo_v281 or es_fuego_v281) else 36.0)
+		# Los orbes del Archimago también pueden impactar a quemarropa.
 		if distancia_horizontal_v281 < alcance_v281 and reloj_v281 <= 0.0:
 			crear_proyectil_magico(mago)
-			reloj_v281 = 1.75 if es_hielo_v281 else (2.15 if es_fuego_v281 else 2.0)
+			reloj_v281 = 2.25 if es_archimago_v282 else (1.75 if es_hielo_v281 else (2.15 if es_fuego_v281 else 2.0))
 		mago.set_meta("reloj_lanzamiento", reloj_v281)
 
 
@@ -7248,14 +7302,114 @@ func _crear_isla_arcana_flotante_v246(pos: Vector3) -> void:
 	cartel_arcano_v246.font_size = 26
 	cartel_arcano_v246.modulate = Color("#c8c1ff")
 	add_child(cartel_arcano_v246)
-	# V265: la escalera se construye cuando ya existen la isla y Fortaleza_3 con su GLB.
-	print("ECLIPSE V266: isla flotante del Archimago sin cambios | altura=", pos.y, " | suelo=", pos.y + 0.16)
+	print("ECLIPSE V282: isla flotante del Archimago creada | altura=", pos.y, " | suelo=", pos.y + 0.16)
+
+
+func _crear_acceso_isla_archimago_v282(pos_isla: Vector3) -> void:
+	# Escalera arcana larga, con rampa continua inferior para que el jugador pueda subir sin trabarse.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var anterior_v282 = get_node_or_null("Escalera_Arcana_Isla_Archimago_V282")
+	if anterior_v282 != null:
+		anterior_v282.queue_free()
+
+	var punto_inicio_v282 = pos_isla + Vector3(-210.0, 0.16, 170.0)
+	var punto_final_v282 = pos_isla + Vector3(-52.0, 36.16, 40.0)
+	var subida_v282 = maxf(0.0, punto_final_v282.y - punto_inicio_v282.y)
+	var delta_horizontal_v282 = Vector2(
+		punto_final_v282.x - punto_inicio_v282.x,
+		punto_final_v282.z - punto_inicio_v282.z
+	)
+	var distancia_horizontal_v282 = maxf(1.0, delta_horizontal_v282.length())
+	var cantidad_escalones_v282 = clampi(
+		maxi(int(ceil(subida_v282 / 0.28)), int(ceil(distancia_horizontal_v282 / 1.20))),
+		24,
+		420
+	)
+	var profundidad_escalon_v282 = maxf(1.0, distancia_horizontal_v282 / float(cantidad_escalones_v282) * 1.48)
+	var direccion_camino_v282 = Vector3(delta_horizontal_v282.x, 0.0, delta_horizontal_v282.y).normalized()
+	var giro_escalones_v282 = atan2(direccion_camino_v282.x, direccion_camino_v282.z)
+
+	var raiz_v282 = Node3D.new()
+	raiz_v282.name = "Escalera_Arcana_Isla_Archimago_V282"
+	raiz_v282.position = pos_isla
+	add_child(raiz_v282)
+
+	# Rampa continua invisible: garantiza recorrido físico aunque el personaje no pueda trepar escalones.
+	var cuerpo_rampa_v282 = StaticBody3D.new()
+	cuerpo_rampa_v282.name = "Rampa_Continua_Archimago_V282"
+	cuerpo_rampa_v282.collision_layer = 1
+	cuerpo_rampa_v282.collision_mask = 1
+	cuerpo_rampa_v282.set_meta("ef_no_desactivar_colision", true)
+	raiz_v282.add_child(cuerpo_rampa_v282)
+	var lateral_rampa_v282 = Vector3(-direccion_camino_v282.z, 0.0, direccion_camino_v282.x) * 4.55
+	var inicio_local_rampa_v282 = punto_inicio_v282 - pos_isla
+	var fin_local_rampa_v282 = punto_final_v282 - pos_isla
+	var grosor_rampa_v282 = Vector3.UP * -0.52
+	var forma_rampa_v282 = ConvexPolygonShape3D.new()
+	forma_rampa_v282.points = PackedVector3Array([
+		inicio_local_rampa_v282 - lateral_rampa_v282,
+		inicio_local_rampa_v282 + lateral_rampa_v282,
+		fin_local_rampa_v282 - lateral_rampa_v282,
+		fin_local_rampa_v282 + lateral_rampa_v282,
+		inicio_local_rampa_v282 - lateral_rampa_v282 + grosor_rampa_v282,
+		inicio_local_rampa_v282 + lateral_rampa_v282 + grosor_rampa_v282,
+		fin_local_rampa_v282 - lateral_rampa_v282 + grosor_rampa_v282,
+		fin_local_rampa_v282 + lateral_rampa_v282 + grosor_rampa_v282
+	])
+	var colision_rampa_v282 = CollisionShape3D.new()
+	colision_rampa_v282.name = "Colision_Rampa_Continua_Archimago_V282"
+	colision_rampa_v282.shape = forma_rampa_v282
+	cuerpo_rampa_v282.add_child(colision_rampa_v282)
+
+	for indice_escalon_v282 in range(cantidad_escalones_v282):
+		var t_v282 = float(indice_escalon_v282 + 1) / float(cantidad_escalones_v282)
+		var punto_escalon_v282 = punto_inicio_v282.lerp(punto_final_v282, t_v282)
+		var escalon_v282 = StaticBody3D.new()
+		escalon_v282.name = "Peldaño_Arcano_Archimago_V282_%03d" % indice_escalon_v282
+		escalon_v282.position = (punto_escalon_v282 - pos_isla) + Vector3.UP * -0.19
+		escalon_v282.rotation.y = giro_escalones_v282
+		escalon_v282.collision_layer = 1
+		escalon_v282.collision_mask = 1
+		escalon_v282.set_meta("ef_no_desactivar_colision", true)
+		raiz_v282.add_child(escalon_v282)
+		var color_escalon_v282 = Color("#51465f") if indice_escalon_v282 % 2 == 0 else Color("#3d344d")
+		caja(
+			escalon_v282,
+			Vector3(9.0, 0.38, profundidad_escalon_v282),
+			Vector3.ZERO,
+			color_escalon_v282,
+			false
+		)
+		var colision_escalon_v282 = CollisionShape3D.new()
+		var forma_escalon_v282 = BoxShape3D.new()
+		forma_escalon_v282.size = Vector3(9.0, 0.38, profundidad_escalon_v282)
+		colision_escalon_v282.shape = forma_escalon_v282
+		escalon_v282.add_child(colision_escalon_v282)
+
+	# Muelle pequeño al nivel del mar para entrar a la escalera desde el agua.
+	var muelle_v282 = StaticBody3D.new()
+	muelle_v282.name = "Muelle_Desembarco_Archimago_V282"
+	muelle_v282.position = punto_inicio_v282 - pos_isla + Vector3(0.0, -0.19, 0.0)
+	muelle_v282.rotation.y = giro_escalones_v282
+	muelle_v282.collision_layer = 1
+	muelle_v282.collision_mask = 1
+	muelle_v282.set_meta("ef_no_desactivar_colision", true)
+	raiz_v282.add_child(muelle_v282)
+	caja(muelle_v282, Vector3(12.0, 0.38, 7.0), Vector3.ZERO, Color("#393346"), true)
+
+	# El trayecto se marca como suelo firme para que el juego no active nado en mitad de la escalera.
+	set_meta("archimago_escalera_inicio_v282", punto_inicio_v282)
+	set_meta("archimago_escalera_fin_v282", punto_final_v282)
+	set_meta("archimago_escalera_ancho_v282", 6.5)
+	print("ECLIPSE V282: acceso a Isla del Archimago creado | escalones=", cantidad_escalones_v282, " | altura=", punto_final_v282.y, " | distancia=", distancia_horizontal_v282)
 
 
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
-	# V268: el índice 7 queda reservado; no crear la Isla del Archimago todavía.
+	# V282: vuelve la isla flotante del Archimago y se crea su acceso desde el océano.
 	if indice == 7:
-		print("ECLIPSE V268: Isla del Archimago pospuesta; primero se termina la Isla de las Sombras.")
+		_crear_isla_arcana_flotante_v246(pos)
+		call_deferred("_crear_acceso_isla_archimago_v282", pos)
 		return null
 	# V253: la Isla de Sombras usa el GLB descargado, asentado a nivel de costa.
 	if indice == 4:
@@ -15924,10 +16078,7 @@ func actualizar_respawns_v202(delta: float) -> void:
 
 	for clave_mago_v202 in respawn_magos_v202.keys():
 		var indice_mago_v202 = int(str(clave_mago_v202))
-		# Descarta relojes viejos del Archimago hasta que se cree su isla.
-		if indice_mago_v202 == 3:
-			respawn_magos_v202.erase(clave_mago_v202)
-			continue
+		# V282: el Archimago ya está activo y conserva su temporizador de reaparición.
 		var mago_inicial_v202: Node3D = null
 		for mago_v202 in magos:
 			if is_instance_valid(mago_v202) and int(mago_v202.get_meta("indice_mago_v202", -1)) == indice_mago_v202:
