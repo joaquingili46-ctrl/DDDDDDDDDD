@@ -1,6 +1,6 @@
 extends Node3D
 
-# V288: colisiones reales del GLB de la Isla del Archimago, escala ampliada y recorrido apoyado en sus superficies.
+# V289: aparición inicial y reaparición sobre el GLB de la Isla del Archimago; migración de guardados antiguos del spawn central.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -576,6 +576,8 @@ func _ready():
 	elif nueva_partida_pendiente_v139:
 		_borrar_nueva_partida_pendiente_v139()
 		iniciar_juego()
+		call_deferred("_ajustar_jugador_inicio_isla_archimago_v286", jugador)
+		mostrar_aviso("¡Bienvenido! Apareciste en la Isla del Archimago.")
 
 func crear_menu_principal():
 	capa_menu_principal = CanvasLayer.new()
@@ -1161,6 +1163,12 @@ func _restaurar_transform_jugador_cargado_v198(posicion: Vector3, rotacion: Vect
 		await get_tree().physics_frame
 	if jugador == null or not is_instance_valid(jugador):
 		push_error("V198: no se encontró el jugador para restaurar el guardado.")
+		return
+	# V289: algunos guardados de pruebas conservan el spawn antiguo del mapa central (0, 2, 0).
+	# Solo esos guardados se trasladan a la Isla del Archimago; los demás conservan su ubicación.
+	if not MODO_PRUEBA_ISLA_FUEGO_V171 and Vector2(posicion.x, posicion.z).length() < 250.0:
+		await _ajustar_jugador_inicio_isla_archimago_v286(jugador)
+		print("ECLIPSE V289: guardado antiguo migrado al spawn de la Isla del Archimago.")
 		return
 	jugador.global_position = posicion
 	jugador.rotation = rotacion
@@ -7306,8 +7314,8 @@ func _buscar_superficie_glb_archimago_v288(punto: Vector3, radio_busqueda: float
 
 
 func _desplazamiento_spawn_jugador_archimago_v288() -> Vector2:
-	var radio_spawn_jugador_archimago_v288 = float(get_meta("archimago_radio_caminable_v288", 190.0))
-	return Vector2(-radio_spawn_jugador_archimago_v288 * 0.30, radio_spawn_jugador_archimago_v288 * 0.26)
+	# V289: empezar en el centro útil de la isla y buscar desde ahí una cara real del GLB.
+	return Vector2.ZERO
 
 
 func _desplazamiento_spawn_mago_archimago_v288() -> Vector2:
@@ -16653,12 +16661,13 @@ func reaparecer():
 		mapa_hud.queue_redraw()
 
 	if jugador != null:
-		# V171: el modo de prueba mantiene al jugador en la Isla Volcánica al reaparecer.
-		# V248: sin altar de vínculo, la reaparición vuelve al centro del mapa principal.
+		# V289: sin altar de vínculo, la reaparición vuelve a la superficie real de la Isla del Archimago.
 		# Con altar activo se conserva el punto vinculado; el modo de prueba de fuego no cambia.
-		jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else (punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else Vector3(0.0, 2.0, 0.0))
+		jugador.global_position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else (punto_reaparicion_v169 if hay_altar_vinculo_activo_v169 else _posicion_spawn_isla_archimago_v286())
 		jugador.velocity = Vector3.ZERO
 		jugador.rotation = Vector3.ZERO
+		if not MODO_PRUEBA_ISLA_FUEGO_V171 and not hay_altar_vinculo_activo_v169:
+			call_deferred("_ajustar_jugador_inicio_isla_archimago_v286", jugador)
 	if camara != null:
 		camara.position = camara_posicion_reaparicion
 		camara.rotation = camara_rotacion_reaparicion
