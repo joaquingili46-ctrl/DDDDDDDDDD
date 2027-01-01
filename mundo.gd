@@ -1,6 +1,6 @@
 extends Node3D
 
-# V292: Isla del Archimago más compacta y cercana al agua, con aparición y escalera ajustadas a su nueva altura.
+# V293: Isla del Archimago pequeña, flotante y proporcionada; escalera angosta y corta.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -7451,8 +7451,8 @@ func _crear_colisiones_isla_archimago_glb_v288(raiz_glb: Node3D) -> Dictionary:
 		limites_completos_archimago_v291.position.z
 	)
 	var base_global_modelo_archimago_v291 = global_transform * esquina_inferior_modelo_archimago_v291
-	var desplazamiento_vertical_modelo_archimago_v291 = 15.0 - base_global_modelo_archimago_v291.y
-	# La base completa queda a 15 m sobre el mar: isla claramente flotante, pero no demasiado elevada.
+	var desplazamiento_vertical_modelo_archimago_v291 = 8.0 - base_global_modelo_archimago_v291.y
+	# La base completa queda a 8 m sobre el mar: isla pequeña, claramente flotante y cerca del agua.
 	raiz_glb.global_position.y += desplazamiento_vertical_modelo_archimago_v291
 	var centro_local_principal_archimago_v288 = caja_principal_archimago_v288.position + caja_principal_archimago_v288.size * 0.5
 	var cima_local_principal_archimago_v288 = Vector3(
@@ -7519,7 +7519,7 @@ func _crear_colisiones_isla_archimago_glb_v288(raiz_glb: Node3D) -> Dictionary:
 	if mallas_colisionadas_archimago_v288 == 0:
 		cuerpo_terreno_archimago_v288.queue_free()
 		return {}
-	var radio_isla_archimago_v288 = clampf(minf(limites_terreno_archimago_v288.size.x, limites_terreno_archimago_v288.size.z) * 0.44, 55.0, 130.0)
+	var radio_isla_archimago_v288 = clampf(minf(limites_terreno_archimago_v288.size.x, limites_terreno_archimago_v288.size.z) * 0.44, 25.0, 55.0)
 	var centro_local_isla_archimago_v288 = limites_terreno_archimago_v288.position + limites_terreno_archimago_v288.size * 0.5
 	var centro_global_isla_archimago_v288 = global_transform * centro_local_isla_archimago_v288
 	return {
@@ -7541,7 +7541,7 @@ func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
 			ruta_isla_archimago_v284,
 			"Modelo_Isla_Archimago_GLB_V288",
 			pos,
-			Vector3(240.0, 90.0, 240.0),
+			Vector3(90.0, 45.0, 90.0),
 			0.0
 		)
 		if visual_isla_archimago_v288 != null:
@@ -7554,18 +7554,18 @@ func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
 		push_warning("V288: no se encontró el GLB de la Isla del Archimago en assets/models/isla_archimago.")
 
 	var centro_isla_archimago_v288: Vector3 = pos
-	var radio_isla_archimago_v288 = 90.0
-	var altura_superficie_archimago_v291 = 39.0
+	var radio_isla_archimago_v288 = 40.0
+	var altura_superficie_archimago_v291 = 26.0
 	if visual_isla_archimago_v288 != null:
 		centro_isla_archimago_v288 = datos_terreno_archimago_v288["centro"]
 		radio_isla_archimago_v288 = float(datos_terreno_archimago_v288["radio"])
 		altura_superficie_archimago_v291 = float(datos_terreno_archimago_v288.get("altura_superficie", 150.0))
-		print("ECLIPSE V292: modelo compacto flotando | base=15m sobre el mar | superficie=", altura_superficie_archimago_v291, " | colisiones=", datos_terreno_archimago_v288["cantidad"], " | ", ruta_isla_archimago_v284)
+		print("ECLIPSE V293: modelo pequeño flotando | base=8m sobre el mar | superficie=", altura_superficie_archimago_v291, " | colisiones=", datos_terreno_archimago_v288["cantidad"], " | ", ruta_isla_archimago_v284)
 	else:
 		# Respaldo visible: superficie y colisión usan el mismo volumen, no una plataforma invisible.
 		var cuerpo_respaldo_archimago_v288 = StaticBody3D.new()
 		cuerpo_respaldo_archimago_v288.name = "Isla_Respaldo_Archimago_Visible_V288"
-		cuerpo_respaldo_archimago_v288.position = pos + Vector3(0.0, 27.0, 0.0)
+		cuerpo_respaldo_archimago_v288.position = pos + Vector3(0.0, 17.0, 0.0)
 		cuerpo_respaldo_archimago_v288.collision_layer = 4
 		cuerpo_respaldo_archimago_v288.collision_mask = 1
 		cuerpo_respaldo_archimago_v288.set_meta("archimago_terreno_glb_v288", true)
@@ -7575,7 +7575,7 @@ func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
 		var malla_respaldo_archimago_v288 = CylinderMesh.new()
 		malla_respaldo_archimago_v288.top_radius = radio_isla_archimago_v288
 		malla_respaldo_archimago_v288.bottom_radius = radio_isla_archimago_v288 + 18.0
-		malla_respaldo_archimago_v288.height = 24.0
+		malla_respaldo_archimago_v288.height = 18.0
 		malla_respaldo_archimago_v288.radial_segments = 64
 		roca_respaldo_archimago_v288.mesh = malla_respaldo_archimago_v288
 		var material_roca_respaldo_archimago_v288 = StandardMaterial3D.new()
@@ -7586,7 +7586,7 @@ func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
 		var colision_respaldo_archimago_v288 = CollisionShape3D.new()
 		var forma_respaldo_archimago_v288 = CylinderShape3D.new()
 		forma_respaldo_archimago_v288.radius = radio_isla_archimago_v288
-		forma_respaldo_archimago_v288.height = 24.0
+		forma_respaldo_archimago_v288.height = 18.0
 		colision_respaldo_archimago_v288.shape = forma_respaldo_archimago_v288
 		cuerpo_respaldo_archimago_v288.add_child(colision_respaldo_archimago_v288)
 		push_warning("V288: la isla de respaldo es visible; revisá la carpeta del GLB para activar el escenario descargado.")
@@ -7633,7 +7633,7 @@ func _crear_acceso_isla_archimago_v284(pos_isla: Vector3) -> void:
 		return
 
 	var punto_final_archimago_v288: Vector3 = superficie_final_archimago_v288["position"] + Vector3.UP * 0.10
-	var punto_inicio_archimago_v288 = centro_archimago_v288 + direccion_exterior_archimago_v288 * (radio_archimago_v288 + 120.0)
+	var punto_inicio_archimago_v288 = centro_archimago_v288 + direccion_exterior_archimago_v288 * (radio_archimago_v288 + 45.0)
 	punto_inicio_archimago_v288.y = -0.13
 	var delta_horizontal_archimago_v288 = Vector2(
 		punto_final_archimago_v288.x - punto_inicio_archimago_v288.x,
@@ -7662,7 +7662,7 @@ func _crear_acceso_isla_archimago_v284(pos_isla: Vector3) -> void:
 	cuerpo_rampa_archimago_v288.collision_mask = 1
 	cuerpo_rampa_archimago_v288.set_meta("ef_no_desactivar_colision", true)
 	raiz_escalera_archimago_v288.add_child(cuerpo_rampa_archimago_v288)
-	var lateral_rampa_archimago_v288 = Vector3(-direccion_camino_archimago_v288.z, 0.0, direccion_camino_archimago_v288.x) * 6.0
+	var lateral_rampa_archimago_v288 = Vector3(-direccion_camino_archimago_v288.z, 0.0, direccion_camino_archimago_v288.x) * 2.8
 	var inicio_local_rampa_archimago_v288 = punto_inicio_archimago_v288 - pos_isla
 	var fin_local_rampa_archimago_v288 = punto_final_archimago_v288 - pos_isla
 	var grosor_rampa_archimago_v288 = Vector3.UP * -0.62
@@ -7685,7 +7685,7 @@ func _crear_acceso_isla_archimago_v284(pos_isla: Vector3) -> void:
 	# Los peldaños se dibujan en un solo MultiMesh para no crear cientos de nodos físicos.
 	# La rampa continua de arriba conserva toda la colisión caminable.
 	var malla_escalones_archimago_v291 = BoxMesh.new()
-	malla_escalones_archimago_v291.size = Vector3(12.0, 0.42, profundidad_escalon_archimago_v288)
+	malla_escalones_archimago_v291.size = Vector3(5.6, 0.34, profundidad_escalon_archimago_v288)
 	var multimesh_escalones_archimago_v291 = MultiMesh.new()
 	multimesh_escalones_archimago_v291.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh_escalones_archimago_v291.use_colors = true
@@ -7719,11 +7719,11 @@ func _crear_acceso_isla_archimago_v284(pos_isla: Vector3) -> void:
 	muelle_archimago_v288.collision_mask = 1
 	muelle_archimago_v288.set_meta("ef_no_desactivar_colision", true)
 	raiz_escalera_archimago_v288.add_child(muelle_archimago_v288)
-	caja(muelle_archimago_v288, Vector3(15.0, 0.42, 9.0), Vector3.ZERO, Color("#393346"), true)
+	caja(muelle_archimago_v288, Vector3(8.0, 0.34, 5.0), Vector3.ZERO, Color("#393346"), true)
 
 	set_meta("archimago_escalera_inicio_v282", punto_inicio_archimago_v288)
 	set_meta("archimago_escalera_fin_v282", punto_final_archimago_v288)
-	set_meta("archimago_escalera_ancho_v282", 8.5)
+	set_meta("archimago_escalera_ancho_v282", 4.5)
 	set_meta("archimago_llegada_superficie_v288", punto_final_archimago_v288)
 	print("ECLIPSE V288: escalera conectada al GLB | escalones=", cantidad_escalones_archimago_v288, " | altura real destino=", punto_final_archimago_v288.y, " | radio isla=", radio_archimago_v288)
 
