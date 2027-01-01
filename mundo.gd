@@ -1,6 +1,6 @@
 extends Node3D
 
-# V284: Isla del Archimago con GLB propio, acceso desde el mar y guardián con IA/animaciones compartidas.
+# V285: alineación global real del GLB, resolución robusta de assets y recorrido completo a la cima.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -7222,7 +7222,7 @@ func _resolver_modelo_isla_archimago_v284() -> String:
 			var nombre_ruta_archimago_v284 = _normalizar_alias_modelo_v196(ruta_isla_archimago_v284)
 			if "lod1" in nombre_ruta_archimago_v284 or "allassets" in nombre_ruta_archimago_v284:
 				continue
-			if "floating-sanctuary" in nombre_ruta_archimago_v284 or "archmage-island" in nombre_ruta_archimago_v284 or "isla-archimago" in nombre_ruta_archimago_v284:
+			if "floatingsanctuary" in nombre_ruta_archimago_v284 or "archmageisland" in nombre_ruta_archimago_v284 or "islaarchimago" in nombre_ruta_archimago_v284:
 				return ruta_isla_archimago_v284
 		if not glb_en_carpeta_archimago_v284.is_empty():
 			return glb_en_carpeta_archimago_v284[0]
@@ -7283,27 +7283,29 @@ func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
 				var malla_isla_archimago_v284 = nodo_malla_isla_archimago_v284 as MeshInstance3D
 				if malla_isla_archimago_v284 != null and malla_isla_archimago_v284.mesh != null:
 					mallas_isla_archimago_v284.append(malla_isla_archimago_v284)
-			var transform_inversa_isla_archimago_v284 = visual_isla_archimago_v284.global_transform.affine_inverse()
-			var altura_superior_terreno_archimago_v284 = -INF
-			var altura_superior_total_archimago_v284 = -INF
+			visual_isla_archimago_v284.force_update_transform()
+			var altura_superior_terreno_archimago_v285 = -INF
+			var altura_superior_total_archimago_v285 = -INF
 			for malla_isla_archimago_v284 in mallas_isla_archimago_v284:
 				if malla_isla_archimago_v284.mesh == null:
 					continue
 				malla_isla_archimago_v284.force_update_transform()
-				var caja_malla_isla_archimago_v284: AABB = transform_inversa_isla_archimago_v284 * malla_isla_archimago_v284.global_transform * malla_isla_archimago_v284.get_aabb()
-				var techo_malla_isla_archimago_v284 = caja_malla_isla_archimago_v284.position.y + caja_malla_isla_archimago_v284.size.y
-				altura_superior_total_archimago_v284 = maxf(altura_superior_total_archimago_v284, techo_malla_isla_archimago_v284)
-				var nombre_malla_isla_archimago_v284 = str(malla_isla_archimago_v284.name).to_lower()
-				var parece_terreno_archimago_v284 = false
-				for palabra_terreno_archimago_v284 in ["ground", "terrain", "island", "land", "surface", "grass", "floor", "tierra", "suelo", "terrain"]:
-					if palabra_terreno_archimago_v284 in nombre_malla_isla_archimago_v284:
-						parece_terreno_archimago_v284 = true
+				# La AABB se transforma directamente a coordenadas globales; así se incluye
+				# la escala aplicada por _poner_glb_visual_v144 y no se mezclan unidades locales.
+				var caja_mundo_isla_archimago_v285: AABB = malla_isla_archimago_v284.global_transform * malla_isla_archimago_v284.get_aabb()
+				var techo_malla_isla_archimago_v285 = caja_mundo_isla_archimago_v285.position.y + caja_mundo_isla_archimago_v285.size.y
+				altura_superior_total_archimago_v285 = maxf(altura_superior_total_archimago_v285, techo_malla_isla_archimago_v285)
+				var nombre_malla_isla_archimago_v285 = str(malla_isla_archimago_v284.name).to_lower()
+				var parece_terreno_archimago_v285 = false
+				for palabra_terreno_archimago_v285 in ["ground", "terrain", "island", "land", "surface", "grass", "floor", "tierra", "suelo", "terrain"]:
+					if palabra_terreno_archimago_v285 in nombre_malla_isla_archimago_v285:
+						parece_terreno_archimago_v285 = true
 						break
-				if parece_terreno_archimago_v284 and caja_malla_isla_archimago_v284.size.x > 12.0 and caja_malla_isla_archimago_v284.size.z > 12.0:
-					altura_superior_terreno_archimago_v284 = maxf(altura_superior_terreno_archimago_v284, techo_malla_isla_archimago_v284)
-			var altura_referencia_archimago_v284 = altura_superior_terreno_archimago_v284 if altura_superior_terreno_archimago_v284 > -INF else altura_superior_total_archimago_v284
-			if altura_referencia_archimago_v284 > -INF:
-				visual_isla_archimago_v284.global_position.y += (pos.y + altura_suelo_archimago_v284) - (visual_isla_archimago_v284.global_position.y + altura_referencia_archimago_v284)
+				if parece_terreno_archimago_v285 and caja_mundo_isla_archimago_v285.size.x > 12.0 and caja_mundo_isla_archimago_v285.size.z > 12.0:
+					altura_superior_terreno_archimago_v285 = maxf(altura_superior_terreno_archimago_v285, techo_malla_archimago_v285)
+			var altura_referencia_global_archimago_v285 = altura_superior_terreno_archimago_v285 if altura_superior_terreno_archimago_v285 > -INF else altura_superior_total_archimago_v285
+			if altura_referencia_global_archimago_v285 > -INF:
+				visual_isla_archimago_v284.global_position.y += (pos.y + altura_suelo_archimago_v284) - altura_referencia_global_archimago_v285
 			print("ECLIPSE V284: GLB de la Isla del Archimago cargado | ", ruta_isla_archimago_v284)
 	else:
 		push_warning("V284: no se encontró un GLB en assets/models/isla_archimago. Se usa una isla rocosa de respaldo.")
