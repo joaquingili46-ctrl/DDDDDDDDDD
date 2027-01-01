@@ -1,6 +1,6 @@
 extends Node3D
 
-# V289: aparición inicial y reaparición sobre el GLB de la Isla del Archimago; migración de guardados antiguos del spawn central.
+# V290: búsqueda automática de model.glb para la Isla del Archimago y aparición inicial sin ajustes duplicados.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -576,7 +576,6 @@ func _ready():
 	elif nueva_partida_pendiente_v139:
 		_borrar_nueva_partida_pendiente_v139()
 		iniciar_juego()
-		call_deferred("_ajustar_jugador_inicio_isla_archimago_v286", jugador)
 		mostrar_aviso("¡Bienvenido! Apareciste en la Isla del Archimago.")
 
 func crear_menu_principal():
@@ -7233,8 +7232,8 @@ func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
 
 
 func _resolver_modelo_isla_archimago_v284() -> String:
-	# El archivo se busca primero en la carpeta dedicada indicada para este bioma.
-	var carpetas_isla_archimago_v284: Array[String] = [
+	# V290: prioriza model.glb en las carpetas dedicadas de la isla.
+	var carpetas_isla_archimago_v290: Array[String] = [
 		"res://assets/models/isla_archimago",
 		"res://assets/models/isla-archimago",
 		"res://assets/models/isla del archimago",
@@ -7242,26 +7241,67 @@ func _resolver_modelo_isla_archimago_v284() -> String:
 		"res://assets/models/islas/archimago",
 		"res://mods/isla_archimago"
 	]
-	for carpeta_isla_archimago_v284 in carpetas_isla_archimago_v284:
-		var glb_en_carpeta_archimago_v284: Array[String] = []
-		_listar_glb_recursivos_v172(carpeta_isla_archimago_v284, glb_en_carpeta_archimago_v284)
-		glb_en_carpeta_archimago_v284.sort()
-		for ruta_isla_archimago_v284 in glb_en_carpeta_archimago_v284:
-			var nombre_ruta_archimago_v284 = _normalizar_alias_modelo_v196(ruta_isla_archimago_v284)
-			if "lod1" in nombre_ruta_archimago_v284 or "allassets" in nombre_ruta_archimago_v284:
+	for carpeta_isla_archimago_v290 in carpetas_isla_archimago_v290:
+		var glb_en_carpeta_archimago_v290: Array[String] = []
+		_listar_glb_recursivos_v172(carpeta_isla_archimago_v290, glb_en_carpeta_archimago_v290)
+		glb_en_carpeta_archimago_v290.sort()
+		for ruta_isla_archimago_v290 in glb_en_carpeta_archimago_v290:
+			var nombre_archivo_v290 = _normalizar_alias_modelo_v196(ruta_isla_archimago_v290.get_file())
+			if nombre_archivo_v290 == "modelglb":
+				print("ECLIPSE V290: Isla del Archimago detectada por nombre model.glb | ", ruta_isla_archimago_v290)
+				return ruta_isla_archimago_v290
+		for ruta_isla_archimago_v290 in glb_en_carpeta_archimago_v290:
+			var nombre_ruta_archimago_v290 = _normalizar_alias_modelo_v196(ruta_isla_archimago_v290)
+			if "lod1" in nombre_ruta_archimago_v290 or "allassets" in nombre_ruta_archimago_v290:
 				continue
-			if "floatingsanctuary" in nombre_ruta_archimago_v284 or "archmageisland" in nombre_ruta_archimago_v284 or "islaarchimago" in nombre_ruta_archimago_v284:
-				return ruta_isla_archimago_v284
-		if not glb_en_carpeta_archimago_v284.is_empty():
-			return glb_en_carpeta_archimago_v284[0]
+			if "floatingsanctuary" in nombre_ruta_archimago_v290 or "archmageisland" in nombre_ruta_archimago_v290 or "islaarchimago" in nombre_ruta_archimago_v290:
+				return ruta_isla_archimago_v290
+		if not glb_en_carpeta_archimago_v290.is_empty():
+			return glb_en_carpeta_archimago_v290[0]
 
-	# Segundo intento: reconoce el nombre del asset aunque esté dentro de otra subcarpeta.
-	var ruta_por_alias_archimago_v284 = _buscar_glb_por_alias_v196(
+	# V290: busca exactamente model.glb en cualquier subcarpeta de assets/models.
+	# Si hay varios, elige el que está dentro de una carpeta identificada como isla/archimago.
+	var todos_los_glb_archimago_v290: Array[String] = []
+	_listar_glb_recursivos_v172("res://assets/models", todos_los_glb_archimago_v290)
+	var modelos_model_glb_v290: Array[String] = []
+	for ruta_model_glb_v290 in todos_los_glb_archimago_v290:
+		if _normalizar_alias_modelo_v196(ruta_model_glb_v290.get_file()) == "modelglb":
+			modelos_model_glb_v290.append(ruta_model_glb_v290)
+	if modelos_model_glb_v290.size() == 1:
+		print("ECLIPSE V290: se encontró el único model.glb del proyecto | ", modelos_model_glb_v290[0])
+		return modelos_model_glb_v290[0]
+	if modelos_model_glb_v290.size() > 1:
+		var mejor_modelo_archimago_v290 = ""
+		var mejor_puntaje_archimago_v290 = 0
+		var empate_modelo_archimago_v290 = false
+		for ruta_model_glb_v290 in modelos_model_glb_v290:
+			var carpeta_model_glb_v290 = _normalizar_alias_modelo_v196(ruta_model_glb_v290.get_base_dir())
+			var puntaje_model_glb_v290 = 0
+			if "archimago" in carpeta_model_glb_v290 or "archmage" in carpeta_model_glb_v290:
+				puntaje_model_glb_v290 = 1000
+			elif "floatingsanctuary" in carpeta_model_glb_v290 or "floatingisland" in carpeta_model_glb_v290:
+				puntaje_model_glb_v290 = 900
+			elif "isla" in carpeta_model_glb_v290 or "island" in carpeta_model_glb_v290:
+				puntaje_model_glb_v290 = 500
+			if puntaje_model_glb_v290 > mejor_puntaje_archimago_v290:
+				mejor_puntaje_archimago_v290 = puntaje_model_glb_v290
+				mejor_modelo_archimago_v290 = ruta_model_glb_v290
+				empate_modelo_archimago_v290 = false
+			elif puntaje_model_glb_v290 == mejor_puntaje_archimago_v290 and puntaje_model_glb_v290 > 0:
+				empate_modelo_archimago_v290 = true
+		if mejor_puntaje_archimago_v290 > 0 and not empate_modelo_archimago_v290:
+			print("ECLIPSE V290: model.glb elegido por carpeta de Isla del Archimago | ", mejor_modelo_archimago_v290)
+			return mejor_modelo_archimago_v290
+		push_warning("V290: hay varios archivos model.glb y no se puede identificar cuál es la Isla del Archimago. Se evita cargar uno incorrecto.")
+
+	# Último intento: nombres descriptivos, aunque el GLB tenga otro nombre.
+	var ruta_por_alias_archimago_v290 = _buscar_glb_por_alias_v196(
 		["floating-sanctuary", "archmage-island", "isla-archimago", "arcane-floating-island", "floating-island-sanctuary"],
 		"isla_archimago"
 	)
-	if not ruta_por_alias_archimago_v284.is_empty():
-		return ruta_por_alias_archimago_v284
+	if not ruta_por_alias_archimago_v290.is_empty():
+		return ruta_por_alias_archimago_v290
+	push_warning("V290: no se encontró model.glb ni un nombre reconocible de Isla del Archimago dentro de assets/models.")
 	return ""
 
 
