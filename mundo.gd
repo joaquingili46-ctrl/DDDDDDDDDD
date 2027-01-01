@@ -1,6 +1,6 @@
 extends Node3D
 
-# V282: Isla flotante del Archimago, escalera arcana y jefe con orbes poderosos y movimiento propio.
+# V283: Archimago con animaciones controladas, arena delimitada y acceso arcano estable.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5200,6 +5200,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.set_meta("danio_magico", 26 if es_archimago_v223 else (18 if es_mago_hielo_v163 else (15 if es_mago_fuego_v170 else 9 + indice * 2)))
 	mago.set_meta("elemento_magico_v159", "hielo" if es_mago_hielo_v163 else ("fuego" if nombre == "Mago de fuego" else ("sombras" if nombre == "Mago de sombras" else "arcano")))
 	mago.set_meta("rango_mago_v223", "archimago" if es_archimago_v223 else ("sombras" if es_mago_sombra_v223 else "elemental"))
+	if es_archimago_v223:
+		mago.set_meta("centro_isla_mago_v283", Vector3(900.0, 36.0, 900.0))
 	mago.set_meta("lado_orbita_mago_hielo_v163", -1.0 if randf() < 0.5 else 1.0)
 	mago.set_meta("estado_movimiento_mago_hielo_v163", false)
 	add_child(mago)
@@ -5300,6 +5302,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				mago.set_meta("modelo_visual_mago_hielo_v163", modelo_glb_mago)
 				mago.set_meta("posicion_base_modelo_hielo_v163", modelo_glb_mago.position)
 				var animacion_mago_especial_v223 = _cambiar_animacion_mago_hielo_v163(mago, false)
+				if es_archimago_v223:
+					call_deferred("_activar_animaciones_mago_sombra_v275", mago)
 				print("ECLIPSE V223: GLB de ", nombre, " | ", ruta_mago_especial_v223, " | superficies teñidas=", superficies_tenidas_v223, " | animación idle=", animacion_mago_especial_v223)
 		else:
 			push_warning("ECLIPSE V223: no se encontró GLB compatible para " + nombre + ".")
@@ -5450,9 +5454,9 @@ func _activar_animaciones_mago_sombra_v275(mago: Node3D) -> void:
 			arbol_v275.active = false
 	mago.set_meta("tiene_animacion_movimiento_mago_hielo_v163", false)
 	mago.set_meta("estado_movimiento_mago_hielo_v163", false)
-	print("ECLIPSE V275: animación de reposo iniciada para Mago de Sombras | reproductores=", reproductores_v275.size(), " | clips=", clips_iniciados_v275)
+	print("ECLIPSE V275: animación de reposo iniciada para ", mago.name, " | reproductores=", reproductores_v275.size(), " | clips=", clips_iniciados_v275)
 	if clips_iniciados_v275 == 0:
-		push_warning("V275: el GLB del Mago de Sombras no expone clips AnimationPlayer; se mantiene la respiración visual de respaldo.")
+		push_warning("V275: el GLB de " + mago.name + " no expone clips AnimationPlayer; se mantiene la respiración visual de respaldo.")
 
 
 func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distancia: float) -> void:
@@ -5470,7 +5474,13 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 
 	# V282: el Archimago conserva distancia de jefe y orbita con magia; los guardianes menores mantienen su patrón propio.
 	if es_archimago_v282:
-		if distancia_horizontal < 7.5:
+		var centro_isla_archimago_v283: Vector3 = mago.get_meta("centro_isla_mago_v283", Vector3(900.0, 36.0, 900.0))
+		var hacia_centro_archimago_v283 = centro_isla_archimago_v283 - mago.global_position
+		hacia_centro_archimago_v283.y = 0.0
+		if hacia_centro_archimago_v283.length() > 54.0:
+			direccion_movimiento = hacia_centro_archimago_v283.normalized()
+			velocidad = 5.2
+		elif distancia_horizontal < 7.5:
 			direccion_movimiento = (-direccion_hacia * 0.92 + direccion_lateral * lado * 0.38).normalized()
 			velocidad = 6.0
 		elif distancia_horizontal < 16.0:
