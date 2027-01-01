@@ -1,6 +1,6 @@
 extends Node3D
 
-# V290: búsqueda automática de model.glb para la Isla del Archimago y aparición inicial sin ajustes duplicados.
+# V291: Isla del Archimago realmente flotante; modelo completo elevado sobre el mar y escalera continua hasta su superficie.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -503,7 +503,8 @@ func _posicion_spawn_isla_sombra_v242() -> Vector3:
 
 func _posicion_spawn_isla_archimago_v286() -> Vector3:
 	var centro_spawn_archimago_v288: Vector3 = get_meta("archimago_centro_superficie_v288", Vector3(900.0, 0.0, 900.0))
-	return centro_spawn_archimago_v288 + Vector3(0.0, 80.0, 0.0)
+	var altura_spawn_archimago_v291 = float(get_meta("archimago_superficie_minima_v288", 150.0))
+	return Vector3(centro_spawn_archimago_v288.x, altura_spawn_archimago_v291 + 60.0, centro_spawn_archimago_v288.z)
 
 func _ajustar_jugador_inicio_isla_archimago_v286(nodo: Node3D) -> void:
 	# V288: el punto de aparición se resuelve únicamente contra el trimesh del GLB.
@@ -2787,7 +2788,7 @@ func crear_mundo():
 	crear_mago(Vector3(-900, 0, -900) + Vector3(70, 0.55, 0), "Mago de sombras", Color("#79589f"), 0)
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
-	crear_mago(Vector3(900, 80, 900), "Archimago", Color("#a78be8"), 3)
+	crear_mago(Vector3(900.0, float(get_meta("archimago_superficie_minima_v288", 150.0)) + 60.0, 900.0), "Archimago", Color("#a78be8"), 3)
 	if _resolver_isla_fuego_flotante_v178().is_empty():
 		crear_zona_lava(Vector3(900, 0.06, -900) + Vector3(25, 0, 20), Vector2(18, 13))
 
@@ -4680,9 +4681,9 @@ func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
 			# Bajo el agua, la huella de la Isla de Sombras no se considera suelo seco.
 			if absf(centro.x + 900.0) < 0.1 and absf(centro.z + 900.0) < 0.1 and pos.y < 0.60:
 				continue
-			# La Isla del Archimago solo es suelo a la altura de su plataforma superior.
+			# La Isla del Archimago solo es suelo a la altura real de su plataforma flotante.
 			var centro_archimago_zona_v288: Vector3 = get_meta("archimago_centro_superficie_v288", Vector3(900.0, 0.0, 900.0))
-			if Vector2(centro.x - centro_archimago_zona_v288.x, centro.z - centro_archimago_zona_v288.z).length() < 1.0 and pos.y < float(get_meta("archimago_superficie_minima_v288", 12.0)) - 2.0:
+			if Vector2(centro.x - centro_archimago_zona_v288.x, centro.z - centro_archimago_zona_v288.z).length() < 1.0 and pos.y < float(get_meta("archimago_superficie_minima_v288", 150.0)) - 2.0:
 				continue
 			var radio_circular_v246 = float(zona.get("radio_circular", minf(radio.x, radio.y)))
 			if Vector2(pos.x - centro.x, pos.z - centro.z).length() <= radio_circular_v246:
@@ -5406,7 +5407,7 @@ func _crear_mago_por_indice_v202(indice: int) -> void:
 		2:
 			crear_mago(Vector3(-922, 0, 922), "Mago de hielo", Color("#71b6d3"), 2)
 		3:
-			crear_mago(Vector3(900, 80, 900), "Archimago", Color("#a78be8"), 3)
+			crear_mago(Vector3(900.0, float(get_meta("archimago_superficie_minima_v288", 150.0)) + 60.0, 900.0), "Archimago", Color("#a78be8"), 3)
 
 
 func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
@@ -6017,7 +6018,9 @@ func cerca_de_tierra(posicion: Vector3) -> bool:
 		var distancia = Vector2(posicion.x - centro_isla.x, posicion.z - centro_isla.z).length()
 		# Bajo la isla del Archimago hay agua; solo se considera tierra a la altura del suelo superior.
 		if absf(centro_isla.x - 900.0) < 0.1 and absf(centro_isla.z - 900.0) < 0.1:
-			if distancia <= 73.0 and posicion.y >= 28.0:
+			var radio_archimago_desembarco_v291 = float(get_meta("archimago_radio_caminable_v288", 190.0)) * 0.72
+			var altura_archimago_desembarco_v291 = float(get_meta("archimago_superficie_minima_v288", 150.0))
+			if distancia <= radio_archimago_desembarco_v291 and posicion.y >= altura_archimago_desembarco_v291 - 3.0:
 				return true
 			continue
 		var radio_desembarco_v253 = 38.0 if absf(centro_isla.x + 900.0) < 0.1 and absf(centro_isla.z + 900.0) < 0.1 else 73.0
@@ -7406,16 +7409,24 @@ func _crear_colisiones_isla_archimago_glb_v288(raiz_glb: Node3D) -> Dictionary:
 	if mallas_archimago_v288.is_empty():
 		return {}
 
-	# Localiza el componente con mayor huella horizontal y apoya el modelo a una altura moderada.
+	# Calcula la caja de TODO el modelo para elevar incluso la parte inferior de la roca sobre el mar.
+	# Luego identifica la malla con mayor huella horizontal como referencia del terreno caminable.
 	var mayor_area_archimago_v288 = 0.0
 	var malla_principal_archimago_v288: MeshInstance3D = null
 	var caja_principal_archimago_v288 = AABB()
+	var limites_completos_archimago_v291 = AABB()
+	var primera_malla_completa_archimago_v291 = true
 	for malla_archimago_v288 in mallas_archimago_v288:
 		if malla_archimago_v288.mesh == null:
 			continue
 		malla_archimago_v288.force_update_transform()
 		var transform_local_archimago_v288: Transform3D = global_transform.affine_inverse() * malla_archimago_v288.global_transform
 		var caja_local_archimago_v288: AABB = transform_local_archimago_v288 * malla_archimago_v288.get_aabb()
+		if primera_malla_completa_archimago_v291:
+			limites_completos_archimago_v291 = caja_local_archimago_v288
+			primera_malla_completa_archimago_v291 = false
+		else:
+			limites_completos_archimago_v291 = limites_completos_archimago_v291.merge(caja_local_archimago_v288)
 		var area_archimago_v288 = caja_local_archimago_v288.size.x * caja_local_archimago_v288.size.z
 		var nombre_archimago_v288 = malla_archimago_v288.name.to_lower()
 		var es_decoracion_archimago_v288 = false
@@ -7432,10 +7443,24 @@ func _crear_colisiones_isla_archimago_glb_v288(raiz_glb: Node3D) -> Dictionary:
 	if malla_principal_archimago_v288 == null:
 		return {}
 
+	if primera_malla_completa_archimago_v291:
+		return {}
+	var esquina_inferior_modelo_archimago_v291 = Vector3(
+		limites_completos_archimago_v291.position.x,
+		limites_completos_archimago_v291.position.y,
+		limites_completos_archimago_v291.position.z
+	)
+	var base_global_modelo_archimago_v291 = global_transform * esquina_inferior_modelo_archimago_v291
+	var desplazamiento_vertical_modelo_archimago_v291 = 40.0 - base_global_modelo_archimago_v291.y
+	# La base completa queda a 40 m sobre el mar; ninguna parte de la isla queda sumergida.
+	raiz_glb.global_position.y += desplazamiento_vertical_modelo_archimago_v291
 	var centro_local_principal_archimago_v288 = caja_principal_archimago_v288.position + caja_principal_archimago_v288.size * 0.5
-	var cima_local_principal_archimago_v288 = Vector3(centro_local_principal_archimago_v288.x, caja_principal_archimago_v288.position.y + caja_principal_archimago_v288.size.y, centro_local_principal_archimago_v288.z)
-	var cima_global_principal_archimago_v288 = global_transform * cima_local_principal_archimago_v288
-	raiz_glb.global_position.y += 12.0 - cima_global_principal_archimago_v288.y
+	var cima_local_principal_archimago_v288 = Vector3(
+		centro_local_principal_archimago_v288.x,
+		caja_principal_archimago_v288.position.y + caja_principal_archimago_v288.size.y + desplazamiento_vertical_modelo_archimago_v291,
+		centro_local_principal_archimago_v288.z
+	)
+	var altura_superficie_real_archimago_v291 = (global_transform * cima_local_principal_archimago_v288).y
 
 	var cuerpo_terreno_archimago_v288 = StaticBody3D.new()
 	cuerpo_terreno_archimago_v288.name = "Colisiones_Terreno_GLb_Archimago_V288"
@@ -7501,7 +7526,7 @@ func _crear_colisiones_isla_archimago_glb_v288(raiz_glb: Node3D) -> Dictionary:
 		"cantidad": mallas_colisionadas_archimago_v288,
 		"centro": Vector3(centro_global_isla_archimago_v288.x, 0.0, centro_global_isla_archimago_v288.z),
 		"radio": radio_isla_archimago_v288,
-		"altura_superficie": 12.0
+		"altura_superficie": altura_superficie_real_archimago_v291
 	}
 
 
@@ -7530,15 +7555,17 @@ func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
 
 	var centro_isla_archimago_v288: Vector3 = pos
 	var radio_isla_archimago_v288 = 150.0
+	var altura_superficie_archimago_v291 = 64.0
 	if visual_isla_archimago_v288 != null:
 		centro_isla_archimago_v288 = datos_terreno_archimago_v288["centro"]
 		radio_isla_archimago_v288 = float(datos_terreno_archimago_v288["radio"])
-		print("ECLIPSE V288: GLB real ampliado | colisiones de terreno=", datos_terreno_archimago_v288["cantidad"], " | radio caminable=", radio_isla_archimago_v288, " | ", ruta_isla_archimago_v284)
+		altura_superficie_archimago_v291 = float(datos_terreno_archimago_v288.get("altura_superficie", 150.0))
+		print("ECLIPSE V291: modelo completo flotando | base=40m sobre el mar | superficie=", altura_superficie_archimago_v291, " | colisiones=", datos_terreno_archimago_v288["cantidad"], " | ", ruta_isla_archimago_v284)
 	else:
 		# Respaldo visible: superficie y colisión usan el mismo volumen, no una plataforma invisible.
 		var cuerpo_respaldo_archimago_v288 = StaticBody3D.new()
 		cuerpo_respaldo_archimago_v288.name = "Isla_Respaldo_Archimago_Visible_V288"
-		cuerpo_respaldo_archimago_v288.position = pos
+		cuerpo_respaldo_archimago_v288.position = pos + Vector3(0.0, 52.0, 0.0)
 		cuerpo_respaldo_archimago_v288.collision_layer = 4
 		cuerpo_respaldo_archimago_v288.collision_mask = 1
 		cuerpo_respaldo_archimago_v288.set_meta("archimago_terreno_glb_v288", true)
@@ -7564,10 +7591,9 @@ func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
 		cuerpo_respaldo_archimago_v288.add_child(colision_respaldo_archimago_v288)
 		push_warning("V288: la isla de respaldo es visible; revisá la carpeta del GLB para activar el escenario descargado.")
 
-	var altura_superficie_archimago_v288 = 12.0
 	set_meta("archimago_centro_superficie_v288", centro_isla_archimago_v288)
 	set_meta("archimago_radio_caminable_v288", radio_isla_archimago_v288)
-	set_meta("archimago_superficie_minima_v288", altura_superficie_archimago_v288)
+	set_meta("archimago_superficie_minima_v288", altura_superficie_archimago_v291)
 	centros_islas.append(centro_isla_archimago_v288)
 	objetos_mapa.append(centro_isla_archimago_v288)
 	zonas_tierra_segura.append({
@@ -7579,7 +7605,7 @@ func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
 	var cartel_archimago_v288 = Label3D.new()
 	cartel_archimago_v288.name = "Cartel_Isla_Archimago_V288"
 	cartel_archimago_v288.text = "ISLA DEL ARCHIMAGO"
-	cartel_archimago_v288.position = centro_isla_archimago_v288 + Vector3(0.0, altura_superficie_archimago_v288 + 3.5, -radio_isla_archimago_v288 * 0.58)
+	cartel_archimago_v288.position = centro_isla_archimago_v288 + Vector3(0.0, altura_superficie_archimago_v291 + 3.5, -radio_isla_archimago_v288 * 0.58)
 	cartel_archimago_v288.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	cartel_archimago_v288.font_size = 28
 	cartel_archimago_v288.modulate = Color("#d7c5ff")
@@ -7607,14 +7633,19 @@ func _crear_acceso_isla_archimago_v284(pos_isla: Vector3) -> void:
 		return
 
 	var punto_final_archimago_v288: Vector3 = superficie_final_archimago_v288["position"] + Vector3.UP * 0.10
-	var punto_inicio_archimago_v288 = centro_archimago_v288 + direccion_exterior_archimago_v288 * (radio_archimago_v288 + 115.0)
+	var punto_inicio_archimago_v288 = centro_archimago_v288 + direccion_exterior_archimago_v288 * (radio_archimago_v288 + 520.0)
 	punto_inicio_archimago_v288.y = -0.13
 	var delta_horizontal_archimago_v288 = Vector2(
 		punto_final_archimago_v288.x - punto_inicio_archimago_v288.x,
 		punto_final_archimago_v288.z - punto_inicio_archimago_v288.z
 	)
 	var distancia_horizontal_archimago_v288 = maxf(1.0, delta_horizontal_archimago_v288.length())
-	var cantidad_escalones_archimago_v288 = clampi(int(ceil(distancia_horizontal_archimago_v288 / 1.55)), 90, 220)
+	var desnivel_escalera_archimago_v291 = absf(punto_final_archimago_v288.y - punto_inicio_archimago_v288.y)
+	var cantidad_escalones_archimago_v288 = clampi(
+		int(ceil(maxf(distancia_horizontal_archimago_v288 / 1.55, desnivel_escalera_archimago_v291 / 0.40))),
+		120,
+		720
+	)
 	var profundidad_escalon_archimago_v288 = maxf(1.45, distancia_horizontal_archimago_v288 / float(cantidad_escalones_archimago_v288) * 1.62)
 	var direccion_camino_archimago_v288 = Vector3(delta_horizontal_archimago_v288.x, 0.0, delta_horizontal_archimago_v288.y).normalized()
 	var giro_escalones_archimago_v288 = atan2(direccion_camino_archimago_v288.x, direccion_camino_archimago_v288.z)
@@ -7651,24 +7682,33 @@ func _crear_acceso_isla_archimago_v284(pos_isla: Vector3) -> void:
 	colision_rampa_archimago_v288.shape = forma_rampa_archimago_v288
 	cuerpo_rampa_archimago_v288.add_child(colision_rampa_archimago_v288)
 
+	# Los peldaños se dibujan en un solo MultiMesh para no crear cientos de nodos físicos.
+	# La rampa continua de arriba conserva toda la colisión caminable.
+	var malla_escalones_archimago_v291 = BoxMesh.new()
+	malla_escalones_archimago_v291.size = Vector3(12.0, 0.42, profundidad_escalon_archimago_v288)
+	var multimesh_escalones_archimago_v291 = MultiMesh.new()
+	multimesh_escalones_archimago_v291.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh_escalones_archimago_v291.use_colors = true
+	multimesh_escalones_archimago_v291.mesh = malla_escalones_archimago_v291
+	multimesh_escalones_archimago_v291.instance_count = cantidad_escalones_archimago_v288
 	for indice_escalon_archimago_v288 in range(cantidad_escalones_archimago_v288):
 		var t_escalon_archimago_v288 = float(indice_escalon_archimago_v288 + 1) / float(cantidad_escalones_archimago_v288)
 		var punto_escalon_archimago_v288 = punto_inicio_archimago_v288.lerp(punto_final_archimago_v288, t_escalon_archimago_v288)
-		var escalon_archimago_v288 = StaticBody3D.new()
-		escalon_archimago_v288.name = "Peldaño_Arcano_Archimago_V288_%03d" % indice_escalon_archimago_v288
-		escalon_archimago_v288.position = (punto_escalon_archimago_v288 - pos_isla) + Vector3.UP * -0.21
-		escalon_archimago_v288.rotation.y = giro_escalones_archimago_v288
-		escalon_archimago_v288.collision_layer = 1
-		escalon_archimago_v288.collision_mask = 1
-		escalon_archimago_v288.set_meta("ef_no_desactivar_colision", true)
-		raiz_escalera_archimago_v288.add_child(escalon_archimago_v288)
-		var color_escalon_archimago_v288 = Color("#51465f") if indice_escalon_archimago_v288 % 2 == 0 else Color("#3d344d")
-		caja(escalon_archimago_v288, Vector3(12.0, 0.42, profundidad_escalon_archimago_v288), Vector3.ZERO, color_escalon_archimago_v288, false)
-		var colision_escalon_archimago_v288 = CollisionShape3D.new()
-		var forma_escalon_archimago_v288 = BoxShape3D.new()
-		forma_escalon_archimago_v288.size = Vector3(12.0, 0.42, profundidad_escalon_archimago_v288)
-		colision_escalon_archimago_v288.shape = forma_escalon_archimago_v288
-		escalon_archimago_v288.add_child(colision_escalon_archimago_v288)
+		var transform_escalon_archimago_v291 = Transform3D(
+			Basis(Vector3.UP, giro_escalones_archimago_v288),
+			(punto_escalon_archimago_v288 - pos_isla) + Vector3.UP * -0.21
+		)
+		multimesh_escalones_archimago_v291.set_instance_transform(indice_escalon_archimago_v288, transform_escalon_archimago_v291)
+		var color_escalon_archimago_v291 = Color("#51465f") if indice_escalon_archimago_v288 % 2 == 0 else Color("#3d344d")
+		multimesh_escalones_archimago_v291.set_instance_color(indice_escalon_archimago_v288, color_escalon_archimago_v291)
+	var material_escalones_archimago_v291 = StandardMaterial3D.new()
+	material_escalones_archimago_v291.vertex_color_use_as_albedo = true
+	material_escalones_archimago_v291.roughness = 0.92
+	var visual_escalones_archimago_v291 = MultiMeshInstance3D.new()
+	visual_escalones_archimago_v291.name = "Peldaños_Arcanos_Archimago_V291"
+	visual_escalones_archimago_v291.multimesh = multimesh_escalones_archimago_v291
+	visual_escalones_archimago_v291.material_override = material_escalones_archimago_v291
+	raiz_escalera_archimago_v288.add_child(visual_escalones_archimago_v291)
 
 	# Muelle de desembarco al nivel del mar.
 	var muelle_archimago_v288 = StaticBody3D.new()
