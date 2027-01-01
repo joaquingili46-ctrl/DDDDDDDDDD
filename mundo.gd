@@ -1,6 +1,6 @@
 extends Node3D
 
-# V278: selección de túnica por superficie, Run se detiene según movimiento físico y piso con colisiones reforzadas.
+# V279: túnica morado ciruela forzada, z-fighting del piso corregido y colisiones finas filtradas.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -4997,73 +4997,138 @@ func _aplicar_tinte_modelo_v223(raiz: Node3D, tinte: Color) -> int:
 	return superficies_tenidas_v223
 
 
-func _aplicar_morado_sombra_v277(raiz: Node3D) -> int:
-	# Solo cambia superficies que se identifiquen como ropa/túnica. No se recolorea
-	# el cuerpo completo por tener un material azul, para conservar cara, piel y accesorios.
+func _aplicar_morado_sombra_v279(raiz: Node3D) -> int:
+	# V279: el color final es morado ciruela oscuro y se aplica a la superficie de ropa,
+	# sin depender de que el GLB use exactamente el nombre "tunic" o "robe".
 	if raiz == null or not is_instance_valid(raiz):
 		return 0
-	var cantidad_tunicas_v277 = 0
-	var mallas_v277: Array[MeshInstance3D] = []
+	var cantidad_tunicas_v279 = 0
+	var mallas_v279: Array[MeshInstance3D] = []
 	if raiz is MeshInstance3D:
-		mallas_v277.append(raiz as MeshInstance3D)
-	for nodo_v277 in raiz.find_children("*", "MeshInstance3D", true, false):
-		var malla_v277 = nodo_v277 as MeshInstance3D
-		if malla_v277 != null and not mallas_v277.has(malla_v277):
-			mallas_v277.append(malla_v277)
-	for malla_v277 in mallas_v277:
-		if malla_v277 == null or malla_v277.mesh == null:
+		mallas_v279.append(raiz as MeshInstance3D)
+	for nodo_v279 in raiz.find_children("*", "MeshInstance3D", true, false):
+		var malla_v279 = nodo_v279 as MeshInstance3D
+		if malla_v279 != null and not mallas_v279.has(malla_v279):
+			mallas_v279.append(malla_v279)
+	for malla_v279 in mallas_v279:
+		if malla_v279 == null or malla_v279.mesh == null:
 			continue
-		var nombre_malla_v277 = malla_v277.name.to_lower()
-		var limites_malla_v277 = malla_v277.get_aabb()
-		for superficie_v277 in range(malla_v277.mesh.get_surface_count()):
-			var limites_superficie_v277: AABB = limites_malla_v277
-			var arrays_superficie_v277 = malla_v277.mesh.surface_get_arrays(superficie_v277)
-			if arrays_superficie_v277.size() > Mesh.ARRAY_VERTEX:
-				var vertices_superficie_v277: PackedVector3Array = arrays_superficie_v277[Mesh.ARRAY_VERTEX]
-				if vertices_superficie_v277.size() > 0:
-					limites_superficie_v277 = AABB(vertices_superficie_v277[0], Vector3.ZERO)
-					for vertice_superficie_v277 in vertices_superficie_v277:
-						limites_superficie_v277 = limites_superficie_v277.expand(vertice_superficie_v277)
-			var original_v277 = malla_v277.get_active_material(superficie_v277)
-			if not (original_v277 is StandardMaterial3D):
-				continue
-			var material_original_v277 = original_v277 as StandardMaterial3D
-			var nombre_material_v277 = (material_original_v277.resource_name + " " + material_original_v277.resource_path).to_lower()
-			var nombre_superficie_v277 = malla_v277.mesh.surface_get_name(superficie_v277).to_lower()
-			var descriptor_v277 = nombre_malla_v277 + " " + nombre_material_v277 + " " + nombre_superficie_v277
-			var es_parte_prohibida_v277 = false
-			for palabra_cuerpo_v277 in ["body", "skin", "face", "head", "hair", "hand", "arm", "leg", "boot", "shoe", "staff", "hood", "hat", "helmet", "eye", "beard", "buckle", "metal", "wood"]:
-				if palabra_cuerpo_v277 in descriptor_v277:
-					es_parte_prohibida_v277 = true
+		var nombre_malla_v279 = malla_v279.name.to_lower()
+		var limites_malla_v279 = malla_v279.get_aabb()
+		for superficie_v279 in range(malla_v279.mesh.get_surface_count()):
+			var limites_superficie_v279: AABB = limites_malla_v279
+			var arrays_superficie_v279 = malla_v279.mesh.surface_get_arrays(superficie_v279)
+			if arrays_superficie_v279.size() > Mesh.ARRAY_VERTEX:
+				var vertices_superficie_v279: PackedVector3Array = arrays_superficie_v279[Mesh.ARRAY_VERTEX]
+				if vertices_superficie_v279.size() > 0:
+					limites_superficie_v279 = AABB(vertices_superficie_v279[0], Vector3.ZERO)
+					for vertice_superficie_v279 in vertices_superficie_v279:
+						limites_superficie_v279 = limites_superficie_v279.expand(vertice_superficie_v279)
+			var original_v279 = malla_v279.get_active_material(superficie_v279)
+			var nombre_material_v279 = ""
+			var material_original_v279: StandardMaterial3D = null
+			if original_v279 is StandardMaterial3D:
+				material_original_v279 = original_v279 as StandardMaterial3D
+				nombre_material_v279 = (material_original_v279.resource_name + " " + material_original_v279.resource_path).to_lower()
+			var nombre_superficie_v279 = malla_v279.mesh.surface_get_name(superficie_v279).to_lower()
+			var descriptor_v279 = nombre_malla_v279 + " " + nombre_material_v279 + " " + nombre_superficie_v279
+			var es_tunica_por_nombre_v279 = false
+			for palabra_tela_v279 in ["robe", "tunic", "tunica", "cloak", "mantle", "coat", "garment", "outfit", "dress", "jacket", "vest", "manto", "ropa", "fabric", "cloth", "textile", "wizard_clothes"]:
+				if palabra_tela_v279 in descriptor_v279:
+					es_tunica_por_nombre_v279 = true
 					break
-			if es_parte_prohibida_v277:
-				continue
-			var es_tunica_por_nombre_v277 = false
-			for palabra_tunica_v277 in ["robe", "tunic", "tunica", "cloak", "mantle", "coat", "garment", "outfit", "dress", "jacket", "vest", "manto", "ropa"]:
-				if palabra_tunica_v277 in descriptor_v277:
-					es_tunica_por_nombre_v277 = true
+			var es_parte_prohibida_v279 = false
+			for palabra_cuerpo_v279 in ["skin", "face", "head", "hair", "hand", "arm", "leg", "boot", "shoe", "staff", "hood", "hat", "helmet", "eye", "beard", "buckle", "metal", "wood", "piel", "cara", "cabeza", "mano", "brazo", "pierna", "bota", "capucha", "gorro", "casco", "ojo", "barba", "baston"]:
+				if palabra_cuerpo_v279 in descriptor_v279:
+					es_parte_prohibida_v279 = true
 					break
-			# Respaldo limitado a una pieza azul del tamaño de una prenda, no al cuerpo entero.
-			var color_original_v277 = material_original_v277.albedo_color
-			var es_tela_azul_de_tunica_v277 = (
-				limites_superficie_v277.size.y >= 0.95
-				and limites_superficie_v277.size.y <= 2.25
-				and limites_superficie_v277.size.x >= 0.45
-				and limites_superficie_v277.size.x <= 1.85
-				and limites_superficie_v277.size.z >= 0.30
-				and limites_superficie_v277.size.z <= 1.45
-				and color_original_v277.b > color_original_v277.r * 1.18
-				and color_original_v277.g > color_original_v277.r * 1.05
-				and color_original_v277.b > 0.20
+			if es_parte_prohibida_v279 and not es_tunica_por_nombre_v279:
+				continue
+			var color_original_v279 = Color.WHITE
+			var tiene_textura_v279 = false
+			if material_original_v279 != null:
+				color_original_v279 = material_original_v279.albedo_color
+				tiene_textura_v279 = material_original_v279.albedo_texture != null
+			var azul_o_celeste_v279 = (
+				color_original_v279.b > 0.14
+				and color_original_v279.b > color_original_v279.r * 1.10
+				and color_original_v279.b >= color_original_v279.g * 0.88
 			)
-			if not es_tunica_por_nombre_v277 and not es_tela_azul_de_tunica_v277:
+			var tamano_v279 = limites_superficie_v279.size
+			var centro_y_v279 = limites_superficie_v279.position.y + tamano_v279.y * 0.5
+			var forma_prenda_v279 = (
+				tamano_v279.y >= 0.20
+				and tamano_v279.y <= 4.0
+				and tamano_v279.x >= 0.10
+				and tamano_v279.x <= 3.2
+				and tamano_v279.z >= 0.10
+				and tamano_v279.z <= 2.8
+				and centro_y_v279 >= -0.45
+				and centro_y_v279 <= 3.2
+				and tamano_v279.y >= minf(tamano_v279.x, tamano_v279.z) * 0.42
+			)
+			var es_superficie_ropa_azul_v279 = azul_o_celeste_v279 and forma_prenda_v279 and not tiene_textura_v279
+			if not es_tunica_por_nombre_v279 and not es_superficie_ropa_azul_v279:
 				continue
-			var material_tunica_v277 = material_original_v277.duplicate() as StandardMaterial3D
-			material_tunica_v277.albedo_color = Color("#2b0b3b")
-			material_tunica_v277.roughness = maxf(material_tunica_v277.roughness, 0.86)
-			malla_v277.set_surface_override_material(superficie_v277, material_tunica_v277)
-			cantidad_tunicas_v277 += 1
-	return cantidad_tunicas_v277
+			var material_tunica_v279: StandardMaterial3D
+			if material_original_v279 != null:
+				material_tunica_v279 = material_original_v279.duplicate() as StandardMaterial3D
+			else:
+				material_tunica_v279 = StandardMaterial3D.new()
+			# Se elimina la textura de albedo azul de ESTA superficie para garantizar
+			# que el resultado sea morado y no vuelva a verse azul por multiplicación.
+			material_tunica_v279.albedo_texture = null
+			material_tunica_v279.albedo_color = Color("#4B145B")
+			material_tunica_v279.emission_enabled = false
+			material_tunica_v279.metallic = 0.0
+			material_tunica_v279.roughness = 0.90
+			malla_v279.set_surface_override_material(superficie_v279, material_tunica_v279)
+			cantidad_tunicas_v279 += 1
+			print("ECLIPSE V279: túnica morado oscuro aplicada a ", descriptor_v279)
+	return cantidad_tunicas_v279
+
+
+func _reparar_piso_visual_isla_sombra_v279(raiz_glb: Node3D) -> int:
+	# Quita sombras duras del suelo del GLB para evitar rayas de sombreado sobre
+	# la superficie transitable. No cambia los materiales ni las sombras del palacio.
+	if raiz_glb == null or not is_instance_valid(raiz_glb):
+		return 0
+	var mallas_piso_v279: Array[MeshInstance3D] = []
+	if raiz_glb is MeshInstance3D:
+		mallas_piso_v279.append(raiz_glb as MeshInstance3D)
+	for nodo_piso_v279 in raiz_glb.find_children("*", "MeshInstance3D", true, false):
+		var malla_piso_v279 = nodo_piso_v279 as MeshInstance3D
+		if malla_piso_v279 != null and not mallas_piso_v279.has(malla_piso_v279):
+			mallas_piso_v279.append(malla_piso_v279)
+	var cantidad_pisos_v279 = 0
+	for malla_piso_v279 in mallas_piso_v279:
+		if malla_piso_v279.mesh == null:
+			continue
+		var nombre_piso_v279 = malla_piso_v279.name.to_lower()
+		var limites_piso_v279 = malla_piso_v279.get_aabb()
+		var es_piso_por_nombre_v279 = false
+		for palabra_piso_v279 in ["floor", "ground", "terrain", "platform", "walkway", "path", "shore", "coast", "piso", "suelo", "plataforma", "camino"]:
+			if palabra_piso_v279 in nombre_piso_v279:
+				es_piso_por_nombre_v279 = true
+				break
+		var es_lamina_horizontal_v279 = (
+			limites_piso_v279.size.x >= 4.0
+			and limites_piso_v279.size.z >= 4.0
+			and limites_piso_v279.size.y <= 0.45
+		)
+		if not es_piso_por_nombre_v279 and not es_lamina_horizontal_v279:
+			continue
+		malla_piso_v279.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for superficie_piso_v279 in range(malla_piso_v279.mesh.get_surface_count()):
+			var material_piso_original_v279 = malla_piso_v279.get_active_material(superficie_piso_v279)
+			if material_piso_original_v279 is StandardMaterial3D:
+				var material_piso_v279 = (material_piso_original_v279 as StandardMaterial3D).duplicate() as StandardMaterial3D
+				material_piso_v279.disable_receive_shadows = true
+				material_piso_v279.roughness = maxf(material_piso_v279.roughness, 0.90)
+				malla_piso_v279.set_surface_override_material(superficie_piso_v279, material_piso_v279)
+		cantidad_pisos_v279 += 1
+	print("ECLIPSE V279: mallas de piso sin sombras que producen rayas=", cantidad_pisos_v279)
+	return cantidad_pisos_v279
 
 func _resolver_modelo_mago_hielo_v259() -> String:
 	var rutas_directas_v259: Array[String] = [
@@ -5158,8 +5223,9 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				mago.set_meta("modelo_visual_mago_elemental_v170", modelo_glb_mago)
 				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
 				if es_mago_sombra_v223:
-					var superficies_mago_sombra_v253 = _aplicar_morado_sombra_v277(modelo_glb_mago)
-					print("ECLIPSE V253: Mago de Sombras reutiliza mago-hielo.glb teñido de morado | superficies=", superficies_mago_sombra_v253)
+					var superficies_mago_sombra_v279 = _aplicar_morado_sombra_v279(modelo_glb_mago)
+					var mallas_piso_mago_sombra_v279 = _reparar_piso_visual_isla_sombra_v279(modelo_glb_mago)
+					print("ECLIPSE V279: Mago de Sombras | superficies moradas=", superficies_mago_sombra_v279, " | mallas de piso ajustadas=", mallas_piso_mago_sombra_v279)
 				var animacion_reposo_v163 = _cambiar_animacion_mago_hielo_v163(mago, false)
 				if es_mago_sombra_v223:
 					call_deferred("_activar_animaciones_mago_sombra_v275", mago)
@@ -6295,8 +6361,10 @@ func _crear_isla_sombra_glb_v243(pos: Vector3, nombre: String) -> bool:
 	material_roca_sombra_v266.albedo_color = Color("#302737")
 	material_roca_sombra_v266.roughness = 1.0
 	roca_sombra_v266.material_override = material_roca_sombra_v266
-	roca_sombra_v266.position.y = altura_costa_sombra_v266 - 32.0
-	roca_sombra_v266.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if calidad_grafica >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# V279: el soporte termina 6cm por debajo del piso del GLB; evita dos tapas coplanares (z-fighting).
+	roca_sombra_v266.position.y = altura_costa_sombra_v266 - 32.06
+	# La roca queda enterrada bajo el piso y no debe proyectar facetas o rayas sobre él.
+	roca_sombra_v266.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cuerpo_sombra_v266.add_child(roca_sombra_v266)
 	var colision_roca_sombra_v266 = CollisionShape3D.new()
 	colision_roca_sombra_v266.name = "Colision_Roca_Hasta_Fondo_Sombras_V266"
@@ -6370,14 +6438,14 @@ func _crear_colisiones_terreno_isla_sombra_v253(raiz_glb: Node3D) -> int:
 		var area_horizontal_v277 = caja_sombra_v253.size.x * caja_sombra_v253.size.z
 		var malla_grande_v277 = caja_sombra_v253.size.x >= 1.5 and caja_sombra_v253.size.z >= 1.5 and area_horizontal_v277 >= 8.0
 		# Incluye paneles de piso y piezas finas que antes se descartaban por medir menos de 1.5m.
-		var parche_piso_fino_v277 = (
+		var parche_piso_fino_v279 = es_nombre_suelo_v277 and (
 			caja_sombra_v253.size.x >= 0.28
 			and caja_sombra_v253.size.z >= 0.28
 			and area_horizontal_v277 >= 0.18
 			and caja_sombra_v253.size.y <= 1.45
 		)
-		var suelo_nominal_v277 = es_nombre_suelo_v277 and caja_sombra_v253.size.x >= 0.15 and caja_sombra_v253.size.z >= 0.15
-		if not malla_grande_v277 and not parche_piso_fino_v277 and not suelo_nominal_v277:
+		var suelo_nominal_v279 = es_nombre_suelo_v277 and caja_sombra_v253.size.x >= 0.15 and caja_sombra_v253.size.z >= 0.15
+		if not malla_grande_v277 and not parche_piso_fino_v279 and not suelo_nominal_v279:
 			continue
 		var caras_sombra_v253 = malla_sombra_v253.mesh.get_faces()
 		if caras_sombra_v253.size() < 3:
@@ -6393,14 +6461,14 @@ func _crear_colisiones_terreno_isla_sombra_v253(raiz_glb: Node3D) -> int:
 		colision_sombra_v253.shape = forma_sombra_v253
 		cuerpo_terreno_sombra_v253.add_child(colision_sombra_v253)
 		creadas_sombra_v253 += 1
-		if parche_piso_fino_v277 or suelo_nominal_v277:
+		if parche_piso_fino_v279 or suelo_nominal_v279:
 			parches_piso_incluidos_v277 += 1
 
 	if creadas_sombra_v253 == 0:
 		cuerpo_terreno_sombra_v253.queue_free()
 		push_warning("V277: el GLB no ofreció caras trianguladas; queda activo el soporte físico inferior.")
 	else:
-		print("ECLIPSE V277: colisiones de terreno generadas=", creadas_sombra_v253, " | piezas finas de piso incluidas=", parches_piso_incluidos_v277)
+		print("ECLIPSE V279: colisiones de terreno generadas=", creadas_sombra_v253, " | piezas finas de piso incluidas=", parches_piso_incluidos_v277)
 	return creadas_sombra_v253
 
 func _alinear_isla_sombra_al_mar_v253(isla_glb: Node3D, pos_isla: Vector3) -> void:
