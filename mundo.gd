@@ -1,6 +1,6 @@
 extends Node3D
 
-# V293: Isla del Archimago pequeña, flotante y proporcionada; escalera angosta y corta.
+# V294: Isla del Archimago compacta y guardia del jefe contra bordes.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -5526,6 +5526,27 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 			if distancia_borde_archimago_v288 > limite_movimiento_archimago_v288 + 24.0:
 				direccion_movimiento = direccion_regreso_archimago_v288
 				velocidad = maxf(velocidad, 4.5)
+
+	# V294: el Archimago comprueba el suelo antes de avanzar.
+	# No basta con limitar el radio: el borde del GLB puede ser irregular.
+	if es_archimago_v284 and velocidad > 0.0 and direccion_movimiento.length_squared() > 0.001:
+		var paso_seguro_v294: Vector3 = direccion_movimiento * (velocidad * delta + 1.6)
+		var punto_actual_v294: Vector3 = mago.global_position
+		var punto_siguiente_v294: Vector3 = punto_actual_v294 + paso_seguro_v294
+		var lateral_v294: Vector3 = Vector3(-direccion_movimiento.z, 0.0, direccion_movimiento.x) * 0.8
+		var suelo_actual_v294 = _buscar_superficie_glb_archimago_v288(punto_actual_v294, 0.0)
+		var suelo_siguiente_v294 = _buscar_superficie_glb_archimago_v288(punto_siguiente_v294, 0.0)
+		var suelo_izq_v294 = _buscar_superficie_glb_archimago_v288(punto_siguiente_v294 + lateral_v294, 0.0)
+		var suelo_der_v294 = _buscar_superficie_glb_archimago_v288(punto_siguiente_v294 - lateral_v294, 0.0)
+		var seguro_v294 = not suelo_actual_v294.is_empty() and not suelo_siguiente_v294.is_empty() and not suelo_izq_v294.is_empty() and not suelo_der_v294.is_empty()
+		if seguro_v294:
+			var piso_actual_v294: Vector3 = suelo_actual_v294["position"]
+			var piso_siguiente_v294: Vector3 = suelo_siguiente_v294["position"]
+			seguro_v294 = absf(piso_siguiente_v294.y - piso_actual_v294.y) < 1.0
+		if not seguro_v294:
+			direccion_movimiento = Vector3.ZERO
+			velocidad = 0.0
+			mago.set_meta("lado_orbita_mago_hielo_v163", -lado)
 
 	var cuerpo_mago_v281 = mago as CharacterBody3D
 	var velocidad_real_v281 = Vector3.ZERO
