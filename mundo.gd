@@ -1,6 +1,6 @@
 extends Node3D
 
-# V286: ajuste final de altura del GLB, resolución robusta de assets y recorrido completo a la cima.
+# V287: aparición inicial del jugador en la cima de la Isla del Archimago; las partidas cargadas conservan su ubicación.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -497,8 +497,45 @@ var danos = {
 
 
 func _posicion_spawn_isla_sombra_v242() -> Vector3:
-	# V246: punto fijo sobre la plataforma de llegada, a nivel de mar.
+	# Punto fijo sobre la plataforma de llegada de la Isla de las Sombras.
 	return Vector3(-916.0, 1.84, -918.0)
+
+
+func _posicion_spawn_isla_archimago_v286() -> Vector3:
+	# Aparición inicial sobre el lado opuesto al Archimago, en la superficie alta de la isla.
+	return Vector3(900.0, 14.55, 865.0)
+
+
+func _ajustar_jugador_inicio_isla_archimago_v286(nodo: Node3D) -> void:
+	if nodo == null or not is_instance_valid(nodo):
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_instance_valid(nodo):
+		return
+	# Coloca el centro de la cápsula sobre la cara superior real de la isla.
+	var origen_spawn_archimago_v286 = _posicion_spawn_isla_archimago_v286() + Vector3(0.0, 120.0, 0.0)
+	var destino_spawn_archimago_v286 = _posicion_spawn_isla_archimago_v286() + Vector3(0.0, -80.0, 0.0)
+	var consulta_spawn_archimago_v286 = PhysicsRayQueryParameters3D.create(origen_spawn_archimago_v286, destino_spawn_archimago_v286)
+	consulta_spawn_archimago_v286.collision_mask = 1
+	var exclusiones_spawn_archimago_v286: Array[RID] = []
+	if nodo is CollisionObject3D:
+		exclusiones_spawn_archimago_v286.append((nodo as CollisionObject3D).get_rid())
+	consulta_spawn_archimago_v286.exclude = exclusiones_spawn_archimago_v286
+	var resultado_spawn_archimago_v286 = get_world_3d().direct_space_state.intersect_ray(consulta_spawn_archimago_v286)
+	if not resultado_spawn_archimago_v286.is_empty() and resultado_spawn_archimago_v286.has("position") and resultado_spawn_archimago_v286.has("normal"):
+		var suelo_spawn_archimago_v286: Vector3 = resultado_spawn_archimago_v286["position"]
+		var normal_spawn_archimago_v286: Vector3 = resultado_spawn_archimago_v286["normal"]
+		if normal_spawn_archimago_v286.y > 0.45:
+			nodo.global_position = suelo_spawn_archimago_v286 + Vector3.UP * (ALTURA_JUGADOR_NORMAL_V206 * 0.5 + 0.10)
+		else:
+			nodo.global_position = _posicion_spawn_isla_archimago_v286()
+	else:
+		# La plataforma de soporte del Archimago deja el suelo superior a 13,55m.
+		nodo.global_position = _posicion_spawn_isla_archimago_v286()
+	if nodo is CharacterBody3D:
+		(nodo as CharacterBody3D).velocity = Vector3.ZERO
+	print("ECLIPSE V287: jugador aparecido en la Isla del Archimago | posición=", nodo.global_position)
 
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
@@ -12021,18 +12058,17 @@ func crear_jugador():
 	jugador.floor_constant_speed = true
 	jugador.floor_stop_on_slope = true
 	jugador.safe_margin = 0.035
-	# V242: las partidas nuevas comienzan en la Isla de las Sombras.
-	# El modo de prueba de fuego sigue disponible si se activa manualmente.
-	jugador.position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else _posicion_spawn_isla_sombra_v242()
+	# V287: las partidas nuevas comienzan en la Isla del Archimago; las guardadas restauran su posición.
+	jugador.position = _posicion_spawn_prueba_isla_fuego_v171() if MODO_PRUEBA_ISLA_FUEGO_V171 else _posicion_spawn_isla_archimago_v286()
 	add_child(jugador)
 	if MODO_PRUEBA_ISLA_FUEGO_V171:
 		call_deferred("_ajustar_nodo_a_isla_fuego_v178", jugador, 1.0)
 	else:
-		print("ECLIPSE V243: punto de inicio en Isla de las Sombras: ", jugador.position)
 		# No modifica posiciones restauradas de partidas guardadas.
 		if datos_carga_pendiente_v139.is_empty():
-			jugador.global_position = _posicion_spawn_isla_sombra_v242()
-			call_deferred("_ajustar_jugador_inicio_isla_sombra_v243", jugador)
+			jugador.global_position = _posicion_spawn_isla_archimago_v286()
+			call_deferred("_ajustar_jugador_inicio_isla_archimago_v286", jugador)
+			print("ECLIPSE V287: punto de inicio en Isla del Archimago: ", jugador.position)
 
 	colision_jugador_v206 = CollisionShape3D.new()
 	forma_jugador_v206 = CapsuleShape3D.new()
