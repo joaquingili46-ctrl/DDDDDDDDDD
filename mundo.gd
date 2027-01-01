@@ -1,6 +1,7 @@
 extends Node3D
 
-# V294: Isla del Archimago compacta y guardia del jefe contra bordes.
+# V295: minas simplificadas a carbón, hierro, oro y obsidiana; armaduras de tres piezas y tres materiales.
+# Conserva V294: Isla del Archimago compacta y guardia del jefe contra bordes.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -359,38 +360,19 @@ var inventario = {
 }
 
 var herramientas = ["Manos"]
-var armadura_equipo_v203: Dictionary = {"Casco": "", "Pechera": "", "Pantalones": "", "Botas": ""}
+var armadura_equipo_v203: Dictionary = {"Casco": "", "Pechera": "", "Pantalones": ""}
 var defensa_armadura_v203: int = 0
 var datos_armadura_v203: Dictionary = {
-	# Progresión de defensa: cobre < hierro < oro < dracónico < lunar < arcano < obsidiana.
-	"Casco de cobre": {"slot": "Casco", "defensa": 1},
-	"Pechera de cobre": {"slot": "Pechera", "defensa": 2},
-	"Pantalones de cobre": {"slot": "Pantalones", "defensa": 2},
-	"Botas de cobre": {"slot": "Botas", "defensa": 1},
+	# Tres conjuntos, cada uno con casco, pechera y pantalones.
 	"Casco de hierro": {"slot": "Casco", "defensa": 2},
 	"Pechera de hierro": {"slot": "Pechera", "defensa": 4},
 	"Pantalones de hierro": {"slot": "Pantalones", "defensa": 3},
-	"Botas de hierro": {"slot": "Botas", "defensa": 1},
 	"Casco de oro": {"slot": "Casco", "defensa": 3},
-	"Pechera de oro": {"slot": "Pechera", "defensa": 5},
-	"Pantalones de oro": {"slot": "Pantalones", "defensa": 3},
-	"Botas de oro": {"slot": "Botas", "defensa": 2},
-	"Casco de cristal dracónico": {"slot": "Casco", "defensa": 3},
-	"Pechera de cristal dracónico": {"slot": "Pechera", "defensa": 6},
-	"Pantalones de cristal dracónico": {"slot": "Pantalones", "defensa": 5},
-	"Botas de cristal dracónico": {"slot": "Botas", "defensa": 2},
-	"Casco de cristal lunar": {"slot": "Casco", "defensa": 4},
-	"Pechera de cristal lunar": {"slot": "Pechera", "defensa": 7},
-	"Pantalones de cristal lunar": {"slot": "Pantalones", "defensa": 5},
-	"Botas de cristal lunar": {"slot": "Botas", "defensa": 3},
-	"Casco arcano": {"slot": "Casco", "defensa": 5},
-	"Pechera arcana": {"slot": "Pechera", "defensa": 8},
-	"Pantalones arcanos": {"slot": "Pantalones", "defensa": 6},
-	"Botas arcanas": {"slot": "Botas", "defensa": 3},
+	"Pechera de oro": {"slot": "Pechera", "defensa": 6},
+	"Pantalones de oro": {"slot": "Pantalones", "defensa": 4},
 	"Casco de obsidiana": {"slot": "Casco", "defensa": 5},
 	"Pechera de obsidiana": {"slot": "Pechera", "defensa": 9},
-	"Pantalones de obsidiana": {"slot": "Pantalones", "defensa": 7},
-	"Botas de obsidiana": {"slot": "Botas", "defensa": 4}
+	"Pantalones de obsidiana": {"slot": "Pantalones", "defensa": 7}
 }
 var ultimo_golpe = -1000
 
@@ -424,34 +406,15 @@ var recetas = {
 	"Aletas": {"Fibra": 8, "Cuero": 3},
 	"Báculo arcano": {"Madera": 12, "Cristal dracónico": 2, "Esencia arcana": 4},
 	"Amuleto de protección": {"Cuero": 5, "Cristal lunar": 2, "Esencia arcana": 3},
-	"Casco de cobre": {"Cobre": 5, "Cuero": 2},
-	"Pechera de cobre": {"Cobre": 9, "Cuero": 4},
-	"Pantalones de cobre": {"Cobre": 6, "Cuero": 3},
-	"Botas de cobre": {"Cobre": 3, "Cuero": 2},
 	"Casco de hierro": {"Hierro": 5, "Cuero": 2},
 	"Pechera de hierro": {"Hierro": 10, "Cuero": 4},
 	"Pantalones de hierro": {"Hierro": 7, "Cuero": 3},
-	"Botas de hierro": {"Hierro": 4, "Cuero": 2},
 	"Casco de oro": {"Oro": 5, "Cuero": 2},
 	"Pechera de oro": {"Oro": 10, "Cuero": 4},
 	"Pantalones de oro": {"Oro": 7, "Cuero": 3},
-	"Botas de oro": {"Oro": 4, "Cuero": 2},
-	"Casco de cristal dracónico": {"Cristal dracónico": 5, "Cuero": 3},
-	"Pechera de cristal dracónico": {"Cristal dracónico": 10, "Cuero": 5},
-	"Pantalones de cristal dracónico": {"Cristal dracónico": 7, "Cuero": 4},
-	"Botas de cristal dracónico": {"Cristal dracónico": 4, "Cuero": 3},
-	"Casco de cristal lunar": {"Cristal lunar": 5, "Cuero": 3},
-	"Pechera de cristal lunar": {"Cristal lunar": 10, "Cuero": 5},
-	"Pantalones de cristal lunar": {"Cristal lunar": 7, "Cuero": 4},
-	"Botas de cristal lunar": {"Cristal lunar": 4, "Cuero": 3},
-	"Casco arcano": {"Esencia arcana": 5, "Cristal lunar": 2, "Cuero": 3},
-	"Pechera arcana": {"Esencia arcana": 10, "Cristal lunar": 4, "Cuero": 5},
-	"Pantalones arcanos": {"Esencia arcana": 7, "Cristal lunar": 3, "Cuero": 4},
-	"Botas arcanas": {"Esencia arcana": 4, "Cristal lunar": 2, "Cuero": 3},
 	"Casco de obsidiana": {"Obsidiana": 5, "Cuero": 3},
 	"Pechera de obsidiana": {"Obsidiana": 10, "Cuero": 5},
 	"Pantalones de obsidiana": {"Obsidiana": 7, "Cuero": 4},
-	"Botas de obsidiana": {"Obsidiana": 4, "Cuero": 3},
 	"Poción curativa": {"Hierbas medicinales": 3, "Hongos": 2, "Agua": 1},
 	"Mesa de carpintería": {"Madera": 16, "Fibra": 4, "Piedra": 6},
 	"Yunque": {"Madera": 8, "Piedra": 18, "Hierro": 8},
@@ -722,7 +685,7 @@ func mostrar_pagina_menu(pagina: String):
 			agregar_boton_menu("OPCIONES", Callable(self, "abrir_opciones_inicio"))
 			agregar_boton_menu("SALIR", Callable(self, "salir_del_juego"))
 			var version = Label.new()
-			version.text = "VERSIÓN 203  ·  ARMADURAS Y RESPAWNS"
+			version.text = "VERSIÓN 295  ·  MINAS Y ARMADURAS"
 			version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			version.add_theme_font_size_override("font_size", 10)
 			version.add_theme_color_override("font_color", Color("#9b927f"))
@@ -1111,8 +1074,10 @@ func _aplicar_guardado_v139(datos: Dictionary):
 	var magos_guardados_v202 = datos.get("respawn_magos_v202", {})
 	respawn_magos_v202 = magos_guardados_v202.duplicate(true) if magos_guardados_v202 is Dictionary else {}
 	var armadura_guardada_v203 = datos.get("armadura_equipo_v203", {})
+	armadura_equipo_v203 = {"Casco": "", "Pechera": "", "Pantalones": ""}
 	if armadura_guardada_v203 is Dictionary:
-		armadura_equipo_v203 = armadura_guardada_v203.duplicate(true)
+		for slot_armadura_guardado_v295 in armadura_equipo_v203.keys():
+			armadura_equipo_v203[slot_armadura_guardado_v295] = str(armadura_guardada_v203.get(slot_armadura_guardado_v295, ""))
 	_actualizar_defensa_armadura_v203()
 	noches = int(datos.get("noches", noches))
 	tiempo = float(datos.get("tiempo", tiempo))
@@ -8220,24 +8185,17 @@ func _buscar_glb_por_alias_v196(candidatos: Array, carpeta_preferida: String = "
 
 
 func _buscar_modelo_mineral_v196(recurso: String) -> String:
+	# V295: únicamente se buscan los cuatro minerales de las minas.
 	var alias: Array = []
 	match recurso:
 		"Hierro":
 			alias = ["iron-ore-rock", "iron-ore", "ore-iron", "iron-vein", "iron"]
 		"Oro":
 			alias = ["gold-ore-rock", "gold-ore", "ore-gold", "gold-vein", "gold"]
-		"Cobre":
-			alias = ["copper-ore-rock", "copper-ore", "ore-copper", "copper-vein", "copper"]
 		"Carbón", "Carbon":
 			alias = ["coal-seam-rock", "coal-ore", "ore-coal", "coal-vein", "coal"]
 		"Obsidiana":
 			alias = ["obsidian-ore", "obsidian-fang-rock", "obsidian-vein", "obsidian-rock", "obsidian", "black-crystal"]
-		"Cristal dracónico":
-			alias = ["dragon-crystal-ore", "dragon-crystal", "draconic-crystal", "amethyst-cluster", "amethyst", "crystal-cluster", "crystal-ore"]
-		"Cristal lunar":
-			alias = ["moon-crystal-ore", "moon-crystal", "lunar-crystal", "amethyst-cluster", "crystal-cluster", "crystal-ore"]
-		"Esencia arcana":
-			alias = ["arcane-crystal-ore", "arcane-crystal", "arcane-ore", "amethyst-cluster", "crystal-cluster", "crystal-ore"]
 	return _buscar_glb_por_alias_v196(alias, "minerales")
 
 
@@ -8552,8 +8510,8 @@ func crear_interior_mina():
 	# V238: primera capa: solo los cuatro minerales básicos.
 	crear_mina(centro + Vector3(-12, 1.0, -8), "Carbón", Color("#454a50"))
 	crear_mina(centro + Vector3(12, 1.0, -10), "Carbón", Color("#454a50"))
-	crear_mina(centro + Vector3(9, 1.0, 6), "Cobre", Color("#c77c48"))
-	crear_mina(centro + Vector3(-14, 1.0, 7), "Cobre", Color("#c77c48"))
+	crear_mina(centro + Vector3(9, 1.0, 6), "Carbón", Color("#454a50"))
+	crear_mina(centro + Vector3(-14, 1.0, 7), "Carbón", Color("#454a50"))
 	crear_mina(centro + Vector3(-4, 1.0, 2), "Hierro", Color("#9aa4ad"))
 	crear_mina(centro + Vector3(15, 1.0, -2), "Hierro", Color("#9aa4ad"))
 	crear_mina(centro + Vector3(-16, 1.0, -15), "Oro", Color("#e8bd4b"))
@@ -8561,7 +8519,7 @@ func crear_interior_mina():
 
 	# Montículos enterrados del nivel 1: tampoco esconden minerales de niveles profundos.
 	crear_excavacion(centro + Vector3(-5, 0.6, -13), "Hierro", 3)
-	crear_excavacion(centro + Vector3(5, 0.6, 11), "Cobre", 2)
+	crear_excavacion(centro + Vector3(5, 0.6, 11), "Hierro", 2)
 	crear_excavacion(centro + Vector3(14, 0.6, 2), "Hierro", 2)
 	crear_excavacion(centro + Vector3(16, 0.6, -14), "Oro", 1)
 	crear_excavacion(centro + Vector3(-17, 0.6, 16), "Oro", 1)
@@ -8611,7 +8569,7 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 	sala.add_child(luz)
 
 	var titulo = Label3D.new()
-	titulo.text = "NIVEL 2 - GALERÍA DE HIERRO" if nivel == 2 else "NIVEL 3 - ABISMO CRISTALINO"
+	titulo.text = "NIVEL 2 - GALERÍA DORADA" if nivel == 2 else "NIVEL 3 - ABISMO DE OBSIDIANA"
 	titulo.position = Vector3(0, 4.0, -17.5)
 	titulo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	titulo.font_size = 34
@@ -8619,23 +8577,23 @@ func crear_nivel_mina_extra(nivel: int, centro: Vector3):
 	sala.add_child(titulo)
 
 	if nivel == 2:
-		# V238: nivel 2: solo cristal dracónico y cristal lunar.
-		crear_mina(centro + Vector3(-11, 1.0, -7), "Cristal dracónico", Color("#c78ff5"))
-		crear_mina(centro + Vector3(10, 1.0, -8), "Cristal lunar", Color("#83c0ef"))
-		crear_mina(centro + Vector3(8, 1.0, 8), "Cristal dracónico", Color("#c78ff5"))
-		crear_mina(centro + Vector3(-12, 1.0, 9), "Cristal lunar", Color("#83c0ef"))
-		crear_excavacion(centro + Vector3(13, 0.6, -1), "Cristal lunar", 2)
-		crear_excavacion(centro + Vector3(-4, 0.6, 13), "Cristal dracónico", 2)
+		# V295: nivel 2: vetas de hierro y oro, sin minerales especiales.
+		crear_mina(centro + Vector3(-11, 1.0, -7), "Oro", Color("#e8bd4b"))
+		crear_mina(centro + Vector3(10, 1.0, -8), "Hierro", Color("#9aa4ad"))
+		crear_mina(centro + Vector3(8, 1.0, 8), "Oro", Color("#e8bd4b"))
+		crear_mina(centro + Vector3(-12, 1.0, 9), "Hierro", Color("#9aa4ad"))
+		crear_excavacion(centro + Vector3(13, 0.6, -1), "Oro", 2)
+		crear_excavacion(centro + Vector3(-4, 0.6, 13), "Hierro", 2)
 		crear_escalera_mina(centro + Vector3(14, 0, 13), 1, "SUBIR AL NIVEL 1")
 		crear_escalera_mina(centro + Vector3(-14, 0, -13), 3, "BAJAR AL NIVEL 3")
 	else:
-		# V238: nivel 3: solo esencia arcana y obsidiana.
-		crear_mina(centro + Vector3(-12, 1.0, -8), "Esencia arcana", Color("#6eb9c9"))
+		# V295: nivel 3: la obsidiana es el mineral final y más resistente.
+		crear_mina(centro + Vector3(-12, 1.0, -8), "Obsidiana", Color("#51436f"))
 		crear_mina(centro + Vector3(12, 1.0, -9), "Obsidiana", Color("#51436f"))
 		crear_mina(centro + Vector3(10, 1.0, 9), "Obsidiana", Color("#51436f"))
-		crear_mina(centro + Vector3(-12, 1.0, 10), "Esencia arcana", Color("#6eb9c9"))
+		crear_mina(centro + Vector3(-12, 1.0, 10), "Obsidiana", Color("#51436f"))
 		crear_excavacion(centro + Vector3(14, 0.6, -13), "Obsidiana", 1)
-		crear_excavacion(centro + Vector3(-14, 0.6, 13), "Esencia arcana", 2)
+		crear_excavacion(centro + Vector3(-14, 0.6, 13), "Obsidiana", 2)
 		crear_escalera_mina(centro + Vector3(14, 0, 13), 2, "SUBIR AL NIVEL 2")
 		# V197: el tercer nivel queda sin guardián/enemigo de mina, tal como pidió el usuario.
 
@@ -8918,15 +8876,15 @@ func crear_galerias_ramificadas_mina(centro: Vector3, nivel: int):
 		if nivel == 1:
 			if lado < 0.0:
 				crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Carbón", Color("#454a50"))
-				crear_excavacion(centro + Vector3(lado * 57.0, 0.55, 6.2), "Cobre", 2)
+				crear_excavacion(centro + Vector3(lado * 57.0, 0.55, 6.2), "Hierro", 2)
 			else:
-				crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Cobre", Color("#c77c48"))
+				crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Hierro", Color("#9aa4ad"))
 				crear_excavacion(centro + Vector3(lado * 57.0, 0.55, 6.2), "Carbón", 2)
 		elif nivel == 2:
-			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Cristal dracónico", Color("#c78ff5"))
-			crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Cristal lunar", Color("#83c0ef"))
+			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Oro", Color("#e8bd4b"))
+			crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Hierro", Color("#9aa4ad"))
 		else:
-			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Esencia arcana", Color("#6eb9c9"))
+			crear_mina(centro + Vector3(lado * 55.0, 1.0, -7.0), "Obsidiana", Color("#51436f"))
 			crear_mina(centro + Vector3(lado * 58.0, 1.0, 6.5), "Obsidiana", Color("#51436f"))
 
 
@@ -8967,24 +8925,23 @@ func abrir_secreto_mina(pared: Node3D):
 	var profundidad = int(pared.get_meta("profundidad_secreta", 3))
 	pared.queue_free()
 	if profundidad == 2:
-		# V238: la cámara secreta del nivel 2 entrega solo minerales medianos.
+		# V295: la cámara secreta del nivel 2 entrega hierro y oro.
 		crear_cofre_mina(punto + Vector3(lado * 2.8, -1.15, 0), {
-			"Cristal dracónico": 3,
-			"Cristal lunar": 2
+			"Oro": 3,
+			"Hierro": 2
 		})
-		crear_mina(punto + Vector3(lado * 2.7, -0.60, -6.0), "Cristal lunar", Color("#83c0ef"))
+		crear_mina(punto + Vector3(lado * 2.7, -0.60, -6.0), "Oro", Color("#e8bd4b"))
 		ganar_xp(22)
-		mostrar_aviso("¡Encontraste una cámara oculta de la Galería de Hierro!")
+		mostrar_aviso("¡Encontraste una cámara oculta de la Galería Dorada!")
 	else:
-		# V238: la cámara secreta del nivel 3 entrega solo esencia arcana y obsidiana.
+		# V295: la cámara secreta final entrega obsidiana.
 		crear_cofre_mina(punto + Vector3(lado * 2.8, -1.15, 0), {
-			"Esencia arcana": 3,
-			"Obsidiana": 3
+			"Obsidiana": 5
 		})
 		crear_mina(punto + Vector3(lado * 2.7, -0.60, -6.0), "Obsidiana", Color("#51436f"))
-		crear_mina(punto + Vector3(lado * 2.7, -0.60, 6.0), "Esencia arcana", Color("#6eb9c9"))
+		crear_mina(punto + Vector3(lado * 2.7, -0.60, 6.0), "Obsidiana", Color("#51436f"))
 		ganar_xp(35)
-		mostrar_aviso("¡Descubriste la cámara secreta del Abismo Cristalino!")
+		mostrar_aviso("¡Descubriste la cámara oculta del Abismo de Obsidiana!")
 
 
 func crear_cofre_mina(pos: Vector3, botin: Dictionary):
@@ -9071,6 +9028,9 @@ func crear_guardian_mina(pos: Vector3):
 
 
 func crear_mina(pos: Vector3, recurso: String, color: Color):
+	if recurso not in ["Carbón", "Carbon", "Hierro", "Oro", "Obsidiana"]:
+		push_warning("V295: se omitió una veta fuera de la progresión de cuatro minerales: " + recurso)
+		return
 	var nodo = StaticBody3D.new()
 	nodo.name = "Veta_" + recurso.replace(" ", "_")
 	# V233: el cuerpo conserva su altura original para que el raycast/collider no se hunda.
@@ -9081,18 +9041,10 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 	match recurso:
 		"Carbón", "Carbon":
 			vida_mineral_v233 = 12
-		"Cobre":
-			vida_mineral_v233 = 18
 		"Hierro":
 			vida_mineral_v233 = 24
 		"Oro":
 			vida_mineral_v233 = 32
-		"Cristal dracónico":
-			vida_mineral_v233 = 40
-		"Cristal lunar":
-			vida_mineral_v233 = 46
-		"Esencia arcana":
-			vida_mineral_v233 = 52
 		"Obsidiana":
 			vida_mineral_v233 = 60
 	nodo.set_meta("vida", vida_mineral_v233)
@@ -9123,18 +9075,10 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 			candidatos_mena_v153 = ["iron-ore-rock.glb", "iron-ore.glb", "ore-iron.glb", "iron.glb"]
 		"Oro":
 			candidatos_mena_v153 = ["gold-ore-rock.glb", "gold-ore.glb", "ore-gold.glb", "gold.glb"]
-		"Cobre":
-			candidatos_mena_v153 = ["copper-ore-rock.glb", "copper-ore.glb", "ore-copper.glb", "copper.glb"]
 		"Carbón", "Carbon":
 			candidatos_mena_v153 = ["coal-seam-rock.glb", "coal-ore.glb", "ore-coal.glb", "coal.glb"]
 		"Obsidiana":
 			candidatos_mena_v153 = ["obsidian-ore.glb", "obsidian-fang-rock.glb", "obsidian-rock.glb", "obsidian.glb"]
-		"Cristal dracónico":
-			candidatos_mena_v153 = ["dragon-crystal-ore.glb", "dragon-crystal.glb", "amethyst-cluster.glb", "crystal-cluster.glb", "crystal-ore.glb"]
-		"Cristal lunar":
-			candidatos_mena_v153 = ["moon-crystal-ore.glb", "moon-crystal.glb", "amethyst-cluster.glb", "crystal-cluster.glb", "crystal-ore.glb"]
-		"Esencia arcana":
-			candidatos_mena_v153 = ["arcane-crystal-ore.glb", "arcane-crystal.glb", "amethyst-cluster.glb", "crystal-cluster.glb", "crystal-ore.glb"]
 
 	var ruta_mena_v153 = _buscar_modelo_mineral_v196(recurso)
 	if ruta_mena_v153.is_empty():
@@ -9150,19 +9094,11 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 					tinte_mineral_v226 = Color("#c2cbd3")
 				"Oro":
 					tinte_mineral_v226 = Color("#e8bd4b")
-				"Cobre":
-					tinte_mineral_v226 = Color("#c77c48")
 				"Carbón", "Carbon":
 					tinte_mineral_v226 = Color("#454a50")
 				"Obsidiana":
 					tinte_mineral_v226 = Color("#66518e")
-				"Cristal dracónico":
-					tinte_mineral_v226 = Color("#c78ff5")
-				"Cristal lunar":
-					tinte_mineral_v226 = Color("#83c0ef")
-				"Esencia arcana":
-					tinte_mineral_v226 = Color("#6ed4bd")
-			if recurso in ["Hierro", "Oro", "Cobre", "Carbón", "Carbon", "Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana"]:
+			if recurso in ["Hierro", "Oro", "Carbón", "Carbon", "Obsidiana"]:
 				_aplicar_tinte_modelo_v223(visual_mena_v153, tinte_mineral_v226)
 			print("ECLIPSE V230: veta | mineral=", recurso, " | resistencia=", vida_mineral_v233, " | modelo=", ruta_mena_v153)
 
@@ -9205,6 +9141,9 @@ func crear_mina(pos: Vector3, recurso: String, color: Color):
 
 
 func crear_excavacion(pos: Vector3, recurso: String, cantidad: int):
+	if recurso not in ["Carbón", "Carbon", "Hierro", "Oro", "Obsidiana"]:
+		push_warning("V295: se omitió una excavación fuera de la progresión de cuatro minerales: " + recurso)
+		return
 	var monticulo = StaticBody3D.new()
 	monticulo.position = pos
 	monticulo.set_meta("vida", 12)
@@ -13356,8 +13295,8 @@ func recolectar():
 		if mineral_objetivo == "Oro" and equipado == "Pico madera":
 			mostrar_aviso("El oro es duro: necesitás un Pico de piedra o de hierro")
 			return
-		if mineral_objetivo in ["Obsidiana", "Cristal lunar", "Esencia arcana"] and equipado != "Pico hierro":
-			mostrar_aviso("Este mineral profundo solo se extrae con un Pico de hierro")
+		if mineral_objetivo == "Obsidiana" and equipado != "Pico hierro":
+			mostrar_aviso("La obsidiana solo se extrae con un Pico de hierro")
 			return
 		dano += 12
 	elif tipo == "roca":
@@ -14910,7 +14849,6 @@ func abrir_menu(nombre: String):
 			["CASCO", str(armadura_equipo_v203.get("Casco", "")) if str(armadura_equipo_v203.get("Casco", "")) != "" else "Sin equipar"],
 			["PECHERA", str(armadura_equipo_v203.get("Pechera", "")) if str(armadura_equipo_v203.get("Pechera", "")) != "" else "Sin equipar"],
 			["PANTALONES", str(armadura_equipo_v203.get("Pantalones", "")) if str(armadura_equipo_v203.get("Pantalones", "")) != "" else "Sin equipar"],
-			["BOTAS", str(armadura_equipo_v203.get("Botas", "")) if str(armadura_equipo_v203.get("Botas", "")) != "" else "Sin equipar"],
 			["ESCUDO", "Sin equipar"],
 			["EQUIPO DE AGUA", ("Chaleco y aletas" if chaleco_salvavidas and aletas_nado else ("Chaleco" if chaleco_salvavidas else ("Aletas" if aletas_nado else "Vacío")))]
 		]
@@ -14943,7 +14881,7 @@ func abrir_menu(nombre: String):
 			columna_equipo.add_child(valor_slot)
 
 		var nota_equipo = Label.new()
-		nota_equipo.text = "Defensa total: %d. La obsidiana ofrece la mayor protección. Las mallas visuales aún deben adaptarse al esqueleto de Villager." % defensa_armadura_v203
+		nota_equipo.text = "Defensa total: %d. La obsidiana ofrece la mayor protección. Los modelos GLB de las piezas todavía deben adaptarse al esqueleto del Villager." % defensa_armadura_v203
 		nota_equipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nota_equipo.add_theme_font_size_override("font_size", 10)
 		nota_equipo.add_theme_color_override("font_color", Color("#9da69f"))
@@ -14972,7 +14910,7 @@ func abrir_menu(nombre: String):
 
 		var selector_categoria_mochila_v223 = OptionButton.new()
 		selector_categoria_mochila_v223.custom_minimum_size = Vector2(240, 34)
-		var categorias_mochila_v223: Array[String] = ["TODO", "MATERIALES", "MINERALES", "COMIDA Y BEBIDA", "CONSUMIBLES Y OBJETOS ESPECIALES", "ARMADURAS"]
+		var categorias_mochila_v223: Array[String] = ["TODO", "MATERIALES", "MINERALES", "RECURSOS ESPECIALES", "COMIDA Y BEBIDA", "CONSUMIBLES Y OBJETOS ESPECIALES", "ARMADURAS"]
 		for categoria_mochila_v223 in categorias_mochila_v223:
 			selector_categoria_mochila_v223.add_item(categoria_mochila_v223)
 		selector_categoria_mochila_v223.select(maxi(0, categorias_mochila_v223.find(filtro_inventario_categoria_v223)))
@@ -14988,10 +14926,11 @@ func abrir_menu(nombre: String):
 
 		var grupos_mochila_v200: Array = [
 			["MATERIALES", ["Madera", "Piedra", "Fibra", "Cuerda", "Cuero", "Plumas"]],
-			["MINERALES", ["Hierro", "Oro", "Cobre", "Carbón", "Obsidiana", "Cristal dracónico", "Cristal lunar", "Esencia arcana", "Perlas"]],
+			["MINERALES", ["Carbón", "Hierro", "Oro", "Obsidiana"]],
+			["RECURSOS ESPECIALES", ["Cristal dracónico", "Cristal lunar", "Esencia arcana", "Perlas"]],
 			["COMIDA Y BEBIDA", ["Carne", "Carne cocida", "Pescado", "Bayas", "Hongos", "Agua"]],
 			["CONSUMIBLES Y OBJETOS ESPECIALES", ["Poción curativa", "Hierbas medicinales", "Flores lunares", "Resina", "Antorcha"]],
-			["ARMADURAS", ["Casco de cobre", "Pechera de cobre", "Pantalones de cobre", "Botas de cobre", "Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Botas de hierro", "Casco de oro", "Pechera de oro", "Pantalones de oro", "Botas de oro", "Casco de cristal dracónico", "Pechera de cristal dracónico", "Pantalones de cristal dracónico", "Botas de cristal dracónico", "Casco de cristal lunar", "Pechera de cristal lunar", "Pantalones de cristal lunar", "Botas de cristal lunar", "Casco arcano", "Pechera arcana", "Pantalones arcanos", "Botas arcanas", "Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana", "Botas de obsidiana"]]
+			["ARMADURAS", ["Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Casco de oro", "Pechera de oro", "Pantalones de oro", "Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana"]]
 		]
 		var materiales_ya_mostrados_v200: Dictionary = {}
 		var hay_objetos_v200 = false
@@ -15163,10 +15102,9 @@ func abrir_menu(nombre: String):
 		elif nombre == "Yunque":
 			grupos_recetas_v200 = [
 				["HERRAMIENTAS DE PIEDRA Y HIERRO", ["Pico piedra", "Pico hierro", "Hacha piedra", "Hacha hierro"]],
-				["ESPADAS", ["Espada de piedra", "Espada de cobre", "Espada de hierro", "Espada de oro", "Espada de cristal dracónico", "Espada de cristal lunar", "Espada arcana", "Espada de obsidiana"]],
-				["OBJETOS ARCANOS", ["Báculo arcano", "Amuleto de protección"]],
-				["ARMADURAS DE COBRE Y HIERRO", ["Casco de cobre", "Pechera de cobre", "Pantalones de cobre", "Botas de cobre", "Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Botas de hierro"]],
-				["ARMADURAS AVANZADAS", ["Casco de oro", "Pechera de oro", "Pantalones de oro", "Botas de oro", "Casco de cristal dracónico", "Pechera de cristal dracónico", "Pantalones de cristal dracónico", "Botas de cristal dracónico", "Casco de cristal lunar", "Pechera de cristal lunar", "Pantalones de cristal lunar", "Botas de cristal lunar", "Casco arcano", "Pechera arcana", "Pantalones arcanos", "Botas arcanas", "Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana", "Botas de obsidiana"]]
+				["OBJETOS ESPECIALES", ["Amuleto de protección"]],
+				["ARMADURAS DE HIERRO Y ORO", ["Casco de hierro", "Pechera de hierro", "Pantalones de hierro", "Casco de oro", "Pechera de oro", "Pantalones de oro"]],
+				["ARMADURA DE OBSIDIANA", ["Casco de obsidiana", "Pechera de obsidiana", "Pantalones de obsidiana"]]
 			]
 		else:
 			grupos_recetas_v200 = [
@@ -15299,7 +15237,7 @@ func abrir_menu(nombre: String):
 func _icono_inventario_v139(nombre: String) -> String:
 	match nombre:
 		"Madera": return "MADERA"
-		"Piedra", "Hierro", "Oro", "Obsidiana": return "MINERAL"
+		"Piedra", "Carbón", "Carbon", "Hierro", "Oro", "Obsidiana": return "MINERAL"
 		"Fibra", "Cuerda", "Cuero", "Plumas": return "MATERIAL"
 		"Carne", "Carne cocida", "Pescado", "Bayas", "Hongos": return "COMIDA"
 		"Agua", "Poción curativa", "Hierbas medicinales": return "POCIÓN"
@@ -15322,7 +15260,8 @@ func _descripcion_inventario_v139(nombre: String) -> String:
 	match nombre:
 		"Madera": return "Material básico para herramientas, refugios y estaciones."
 		"Piedra": return "Mineral básico para herramientas y construcciones."
-		"Hierro": return "Metal para fabricar herramientas y armas resistentes."
+		"Carbón", "Carbon": return "Combustible para el horno y la fundición.",
+		"Hierro": return "Metal resistente para fabricar herramientas y armaduras."
 		"Oro": return "Recurso valioso para intercambios."
 		"Cuero": return "Material obtenido de animales; útil para equipo."
 		"Carne", "Carne cocida", "Pescado", "Bayas": return "Alimento para recuperar hambre."
