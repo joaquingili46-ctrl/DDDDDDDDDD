@@ -506,36 +506,10 @@ func _posicion_spawn_isla_archimago_v286() -> Vector3:
 	return centro_spawn_archimago_v288 + Vector3(0.0, 80.0, 0.0)
 
 func _ajustar_jugador_inicio_isla_archimago_v286(nodo: Node3D) -> void:
+	# V288: el punto de aparición se resuelve únicamente contra el trimesh del GLB.
 	if nodo == null or not is_instance_valid(nodo):
 		return
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	if not is_instance_valid(nodo):
-		return
-	# Coloca el centro de la cápsula sobre la cara superior real de la isla.
-	var origen_spawn_archimago_v286 = _posicion_spawn_isla_archimago_v286() + Vector3(0.0, 120.0, 0.0)
-	var destino_spawn_archimago_v286 = _posicion_spawn_isla_archimago_v286() + Vector3(0.0, -80.0, 0.0)
-	var consulta_spawn_archimago_v286 = PhysicsRayQueryParameters3D.create(origen_spawn_archimago_v286, destino_spawn_archimago_v286)
-	consulta_spawn_archimago_v286.collision_mask = 1
-	var exclusiones_spawn_archimago_v286: Array[RID] = []
-	if nodo is CollisionObject3D:
-		exclusiones_spawn_archimago_v286.append((nodo as CollisionObject3D).get_rid())
-	consulta_spawn_archimago_v286.exclude = exclusiones_spawn_archimago_v286
-	var resultado_spawn_archimago_v286 = get_world_3d().direct_space_state.intersect_ray(consulta_spawn_archimago_v286)
-	if not resultado_spawn_archimago_v286.is_empty() and resultado_spawn_archimago_v286.has("position") and resultado_spawn_archimago_v286.has("normal"):
-		var suelo_spawn_archimago_v286: Vector3 = resultado_spawn_archimago_v286["position"]
-		var normal_spawn_archimago_v286: Vector3 = resultado_spawn_archimago_v286["normal"]
-		if normal_spawn_archimago_v286.y > 0.45:
-			nodo.global_position = suelo_spawn_archimago_v286 + Vector3.UP * (ALTURA_JUGADOR_NORMAL_V206 * 0.5 + 0.10)
-		else:
-			nodo.global_position = _posicion_spawn_isla_archimago_v286()
-	else:
-		# La plataforma de soporte del Archimago deja el suelo superior a 13,55m.
-		nodo.global_position = _posicion_spawn_isla_archimago_v286()
-	if nodo is CharacterBody3D:
-		(nodo as CharacterBody3D).velocity = Vector3.ZERO
-	print("ECLIPSE V287: jugador aparecido en la Isla del Archimago | posición=", nodo.global_position)
-
+	await _ajustar_nodo_sobre_isla_archimago_v288(nodo, _desplazamiento_spawn_jugador_archimago_v288())
 
 func _posicion_spawn_prueba_isla_fuego_v171() -> Vector3:
 	# V185: punto de prueba sobre la isla costera nueva, lejos de las escaleras y del volcán.
@@ -2806,7 +2780,7 @@ func crear_mundo():
 	crear_mago(Vector3(-900, 0, -900) + Vector3(70, 0.55, 0), "Mago de sombras", Color("#79589f"), 0)
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
-	crear_mago(Vector3(900, 13.72, 900) + Vector3(-14, 0, 12), "Archimago", Color("#a78be8"), 3)
+	crear_mago(Vector3(900, 80, 900), "Archimago", Color("#a78be8"), 3)
 	if _resolver_isla_fuego_flotante_v178().is_empty():
 		crear_zona_lava(Vector3(900, 0.06, -900) + Vector3(25, 0, 20), Vector2(18, 13))
 
@@ -4700,7 +4674,8 @@ func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
 			if absf(centro.x + 900.0) < 0.1 and absf(centro.z + 900.0) < 0.1 and pos.y < 0.60:
 				continue
 			# La Isla del Archimago solo es suelo a la altura de su plataforma superior.
-			if absf(centro.x - 900.0) < 0.1 and absf(centro.z - 900.0) < 0.1 and pos.y < 12.0:
+			var centro_archimago_zona_v288: Vector3 = get_meta("archimago_centro_superficie_v288", Vector3(900.0, 0.0, 900.0))
+			if Vector2(centro.x - centro_archimago_zona_v288.x, centro.z - centro_archimago_zona_v288.z).length() < 1.0 and pos.y < float(get_meta("archimago_superficie_minima_v288", 12.0)) - 2.0:
 				continue
 			var radio_circular_v246 = float(zona.get("radio_circular", minf(radio.x, radio.y)))
 			if Vector2(pos.x - centro.x, pos.z - centro.z).length() <= radio_circular_v246:
@@ -5237,7 +5212,7 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	mago.set_meta("elemento_magico_v159", "hielo" if es_mago_hielo_v163 else ("fuego" if nombre == "Mago de fuego" else ("sombras" if nombre == "Mago de sombras" else "arcano")))
 	mago.set_meta("rango_mago_v223", "archimago" if es_archimago_v223 else ("sombras" if es_mago_sombra_v223 else "elemental"))
 	if es_archimago_v223:
-		mago.set_meta("centro_isla_mago_v283", Vector3(900.0, 13.55, 900.0))
+		mago.set_meta("centro_isla_mago_v283", get_meta("archimago_centro_superficie_v288", Vector3(900.0, 0.0, 900.0)))
 	mago.set_meta("lado_orbita_mago_hielo_v163", -1.0 if randf() < 0.5 else 1.0)
 	mago.set_meta("estado_movimiento_mago_hielo_v163", false)
 	add_child(mago)
@@ -5403,6 +5378,8 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 
 	magos.append(mago)
 	objetos_mapa.append(pos)
+	if es_archimago_v223:
+		call_deferred("_ajustar_nodo_sobre_isla_archimago_v288", mago, _desplazamiento_spawn_mago_archimago_v288())
 	if es_mago_sombra_v223:
 		mago.global_position.y = 0.55
 		mago.velocity = Vector3.ZERO
@@ -5422,7 +5399,7 @@ func _crear_mago_por_indice_v202(indice: int) -> void:
 		2:
 			crear_mago(Vector3(-922, 0, 922), "Mago de hielo", Color("#71b6d3"), 2)
 		3:
-			crear_mago(Vector3(886, 13.72, 912), "Archimago", Color("#a78be8"), 3)
+			crear_mago(Vector3(900, 80, 900), "Archimago", Color("#a78be8"), 3)
 
 
 func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
@@ -5528,16 +5505,18 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 		velocidad = 4.1
 
 	if es_archimago_v284:
-		var centro_isla_archimago_v284: Vector3 = mago.get_meta("centro_isla_mago_v283", Vector3(900.0, 13.55, 900.0))
-		var radial_archimago_v284 = mago.global_position - centro_isla_archimago_v284
-		radial_archimago_v284.y = 0.0
-		var distancia_borde_archimago_v284 = radial_archimago_v284.length()
-		if distancia_borde_archimago_v284 > 42.0:
-			var direccion_regreso_archimago_v284 = -radial_archimago_v284.normalized()
-			var peso_regreso_archimago_v284 = clampf((distancia_borde_archimago_v284 - 42.0) / 13.0, 0.0, 1.0)
-			direccion_movimiento = direccion_movimiento.lerp(direccion_regreso_archimago_v284, peso_regreso_archimago_v284).normalized()
-			if distancia_borde_archimago_v284 > 53.0:
-				direccion_movimiento = direccion_regreso_archimago_v284
+		var centro_isla_archimago_v288: Vector3 = mago.get_meta("centro_isla_mago_v283", Vector3(900.0, 0.0, 900.0))
+		var radio_caminable_archimago_v288 = float(get_meta("archimago_radio_caminable_v288", 190.0))
+		var radial_archimago_v288 = mago.global_position - centro_isla_archimago_v288
+		radial_archimago_v288.y = 0.0
+		var distancia_borde_archimago_v288 = radial_archimago_v288.length()
+		var limite_movimiento_archimago_v288 = radio_caminable_archimago_v288 * 0.78
+		if distancia_borde_archimago_v288 > limite_movimiento_archimago_v288:
+			var direccion_regreso_archimago_v288 = -radial_archimago_v288.normalized()
+			var peso_regreso_archimago_v288 = clampf((distancia_borde_archimago_v288 - limite_movimiento_archimago_v288) / 24.0, 0.0, 1.0)
+			direccion_movimiento = direccion_movimiento.lerp(direccion_regreso_archimago_v288, peso_regreso_archimago_v288).normalized()
+			if distancia_borde_archimago_v288 > limite_movimiento_archimago_v288 + 24.0:
+				direccion_movimiento = direccion_regreso_archimago_v288
 				velocidad = maxf(velocidad, 4.5)
 
 	var cuerpo_mago_v281 = mago as CharacterBody3D
@@ -7328,7 +7307,7 @@ func _buscar_superficie_glb_archimago_v288(punto: Vector3, radio_busqueda: float
 
 func _desplazamiento_spawn_jugador_archimago_v288() -> Vector2:
 	var radio_spawn_jugador_archimago_v288 = float(get_meta("archimago_radio_caminable_v288", 190.0))
-	return Vector2(radio_spawn_jugador_archimago_v288 * 0.24, -radio_spawn_jugador_archimago_v288 * 0.16)
+	return Vector2(-radio_spawn_jugador_archimago_v288 * 0.30, radio_spawn_jugador_archimago_v288 * 0.26)
 
 
 func _desplazamiento_spawn_mago_archimago_v288() -> Vector2:
