@@ -1,6 +1,6 @@
 extends Node3D
 
-# V283: Archimago con animaciones controladas, arena delimitada y acceso arcano estable.
+# V284: Isla del Archimago con GLB propio, acceso desde el mar y guardián con IA/animaciones compartidas.
 # Conserva V231: horno medieval fabricable, colocable, guardable e interactivo para cocinar carne con madera como combustible.
 # V203: armaduras de hierro, oro y obsidiana con ranuras y protección contra daño.
 # Conserva V202: respawn de castillo/islas, semilla de fuego y domesticación exclusiva de dragones de fuego.\n# V200: fabricación dividida por estaciones y categorías; mochila ordenada por materiales, minerales, comida y equipo.
@@ -2753,7 +2753,7 @@ func crear_mundo():
 	crear_isla(Vector3(-900, 0, -900), "Isla de las Sombras", Color("#655b78"), 4)
 	crear_isla(Vector3(900, 0, -900), "Isla Volcánica", Color("#a36a4b"), 5)
 	crear_isla(Vector3(-900, 0, 900), "Isla de Cristal", Color("#7891b7"), 6)
-	crear_isla(Vector3(900, 36, 900), "Isla del Archimago", Color("#587e9b"), 7)
+	crear_isla(Vector3(900, 0, 900), "Isla del Archimago", Color("#587e9b"), 7)
 
 	# Cada isla tiene un comerciante especializado; sus objetos se pagan con oro minado.
 	crear_vendedor_isla(Vector3(-640, 0, 0) + Vector3(48, 0, -6), "Herbolario del Bosque", "boticario", Color("#668c50"))
@@ -2767,11 +2767,10 @@ func crear_mundo():
 	# Torres antiguas, magos guardianes y una zona volcánica peligrosa.
 	crear_torre_arcana(Vector3(-900, 0, -900) + Vector3(8, 0, -8), Color("#8066a8"))
 	crear_torre_arcana(Vector3(-900, 0, 900) + Vector3(8, 0, -8), Color("#7bb7db"))
-	crear_torre_arcana(Vector3(900, 36, 900) + Vector3(8, 0, -8), Color("#9c80de"))
 	crear_mago(Vector3(-900, 0, -900) + Vector3(70, 0.55, 0), "Mago de sombras", Color("#79589f"), 0)
 	crear_mago(Vector3(900, 0, -900) + Vector3(-22, 0, 22), "Mago de fuego", Color("#c66b45"), 1)
 	crear_mago(Vector3(-900, 0, 900) + Vector3(-22, 0, 22), "Mago de hielo", Color("#71b6d3"), 2)
-	crear_mago(Vector3(900, 36.55, 900) + Vector3(-22, 0, 22), "Archimago", Color("#a78be8"), 3)
+	crear_mago(Vector3(900, 13.72, 900) + Vector3(-14, 0, 12), "Archimago", Color("#a78be8"), 3)
 	if _resolver_isla_fuego_flotante_v178().is_empty():
 		crear_zona_lava(Vector3(900, 0.06, -900) + Vector3(25, 0, 20), Vector2(18, 13))
 
@@ -4665,7 +4664,7 @@ func esta_en_zona_tierra_segura(pos: Vector3) -> bool:
 			if absf(centro.x + 900.0) < 0.1 and absf(centro.z + 900.0) < 0.1 and pos.y < 0.60:
 				continue
 			# La Isla del Archimago solo es suelo a la altura de su plataforma superior.
-			if absf(centro.x - 900.0) < 0.1 and absf(centro.z - 900.0) < 0.1 and pos.y < 28.0:
+			if absf(centro.x - 900.0) < 0.1 and absf(centro.z - 900.0) < 0.1 and pos.y < 12.0:
 				continue
 			var radio_circular_v246 = float(zona.get("radio_circular", minf(radio.x, radio.y)))
 			if Vector2(pos.x - centro.x, pos.z - centro.z).length() <= radio_circular_v246:
@@ -5191,17 +5190,18 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 		mago.set_meta("ef_no_desactivar_colision", true)
 	# V170: fuego comparte el controlador, el rig y el movimiento del guardián de hielo.
 	# V163: guardianes resistentes; el Mago de Hielo gana más vida para el combate de prueba.
-	var vidas_magicas_v163: Array[int] = [900, 1050, 1650, 2450]
+	var vidas_magicas_v163: Array[int] = [900, 1050, 1650, 3200]
 	var vida_guardian_v163 = vidas_magicas_v163[clampi(indice, 0, vidas_magicas_v163.size() - 1)]
 	mago.set_meta("vida", vida_guardian_v163)
 	mago.set_meta("vida_max", vida_guardian_v163)
 	mago.set_meta("recompensa", 55 + indice * 20)
 	mago.set_meta("reloj_lanzamiento", randf_range(0.75, 1.05) if es_archimago_v223 else (randf_range(0.35, 0.8) if es_mago_hielo_v163 else (randf_range(0.55, 1.15) if es_mago_fuego_v170 else randf_range(1.0, 2.5))))
-	mago.set_meta("danio_magico", 26 if es_archimago_v223 else (18 if es_mago_hielo_v163 else (15 if es_mago_fuego_v170 else 9 + indice * 2)))
+	mago.set_meta("danio_magico", 32 if es_archimago_v223 else (18 if es_mago_hielo_v163 else (15 if es_mago_fuego_v170 else 9 + indice * 2)))
+	mago.set_meta("probabilidad_baculo_v284", 0.10)
 	mago.set_meta("elemento_magico_v159", "hielo" if es_mago_hielo_v163 else ("fuego" if nombre == "Mago de fuego" else ("sombras" if nombre == "Mago de sombras" else "arcano")))
 	mago.set_meta("rango_mago_v223", "archimago" if es_archimago_v223 else ("sombras" if es_mago_sombra_v223 else "elemental"))
 	if es_archimago_v223:
-		mago.set_meta("centro_isla_mago_v283", Vector3(900.0, 36.0, 900.0))
+		mago.set_meta("centro_isla_mago_v283", Vector3(900.0, 13.55, 900.0))
 	mago.set_meta("lado_orbita_mago_hielo_v163", -1.0 if randf() < 0.5 else 1.0)
 	mago.set_meta("estado_movimiento_mago_hielo_v163", false)
 	add_child(mago)
@@ -5278,10 +5278,12 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 	# V223: Mago de Sombras y Archimago usan un GLB humanoide real en vez de solo cajas.
 	# Se prioriza un modelo específico si se incorpora después; Wizard.glb ya existe en el proyecto como respaldo.
 	if modelo_glb_mago == null and es_archimago_v223:
-		var alias_mago_v223: Array = ["archmage", "grand-wizard", "high-wizard", "arcane-wizard", "mage-19", "mage"] if es_archimago_v223 else ["shadow-mage", "shadow-wizard", "dark-wizard", "necromancer", "mage-19", "mage"]
+		var alias_mago_v223: Array = ["archmage", "arch-mage", "grand-wizard", "high-wizard", "realistic-wizard", "wizard-realistic", "wizard-lord", "arcane-wizard", "wizard", "mage"] if es_archimago_v223 else ["shadow-mage", "shadow-wizard", "dark-wizard", "necromancer", "mage-19", "mage"]
 		var ruta_mago_especial_v223 = ""
-		# V245: para Sombras se carga primero el archivo exacto que ya colocaste en assets/models.
-		if es_mago_sombra_v223 and ResourceLoader.exists("res://assets/models/Wizard.glb"):
+		# El Archimago prioriza el modelo nuevo guardado en assets/models/magos.
+		if es_archimago_v223:
+			ruta_mago_especial_v223 = _resolver_modelo_archimago_v284()
+		elif es_mago_sombra_v223 and ResourceLoader.exists("res://assets/models/Wizard.glb"):
 			ruta_mago_especial_v223 = "res://assets/models/Wizard.glb"
 		else:
 			ruta_mago_especial_v223 = _buscar_glb_por_alias_v196(alias_mago_v223, "magos")
@@ -5295,8 +5297,10 @@ func crear_mago(pos: Vector3, nombre: String, color: Color, indice: int):
 				Vector3.ZERO, escala_mago_especial_v223, 0.0
 			)
 			if modelo_glb_mago != null:
-				var tinte_mago_v223 = Color(0.70, 0.48, 0.90, 1.0) if es_mago_sombra_v223 else Color(0.90, 0.80, 1.0, 1.0)
-				var superficies_tenidas_v223 = _aplicar_tinte_modelo_v223(modelo_glb_mago, tinte_mago_v223)
+				# El GLB del Archimago conserva sus materiales originales (túnica, piel, dorados y báculo).
+				var superficies_tenidas_v223 = 0
+				if es_mago_sombra_v223:
+					superficies_tenidas_v223 = _aplicar_tinte_modelo_v223(modelo_glb_mago, Color(0.70, 0.48, 0.90, 1.0))
 				mago.set_meta("modelo_visual_mago_elemental_v170", modelo_glb_mago)
 				mago.set_meta("posicion_base_modelo_elemental_v170", modelo_glb_mago.position)
 				mago.set_meta("modelo_visual_mago_hielo_v163", modelo_glb_mago)
@@ -5382,7 +5386,7 @@ func _crear_mago_por_indice_v202(indice: int) -> void:
 		2:
 			crear_mago(Vector3(-922, 0, 922), "Mago de hielo", Color("#71b6d3"), 2)
 		3:
-			crear_mago(Vector3(878, 36.55, 922), "Archimago", Color("#a78be8"), 3)
+			crear_mago(Vector3(886, 13.72, 912), "Archimago", Color("#a78be8"), 3)
 
 
 func _cambiar_animacion_mago_hielo_v163(mago: Node3D, en_movimiento: bool) -> bool:
@@ -5470,30 +5474,11 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 	var lado = float(mago.get_meta("lado_orbita_mago_hielo_v163", 1.0))
 	var direccion_movimiento = Vector3.ZERO
 	var velocidad = 0.0
-	var es_archimago_v282 = str(mago.get_meta("rango_mago_v223", "")) == "archimago"
+	var es_archimago_v284 = str(mago.get_meta("rango_mago_v223", "")) == "archimago"
 
-	# V282: el Archimago conserva distancia de jefe y orbita con magia; los guardianes menores mantienen su patrón propio.
-	if es_archimago_v282:
-		var centro_isla_archimago_v283: Vector3 = mago.get_meta("centro_isla_mago_v283", Vector3(900.0, 36.0, 900.0))
-		var hacia_centro_archimago_v283 = centro_isla_archimago_v283 - mago.global_position
-		hacia_centro_archimago_v283.y = 0.0
-		if hacia_centro_archimago_v283.length() > 54.0:
-			direccion_movimiento = hacia_centro_archimago_v283.normalized()
-			velocidad = 5.2
-		elif distancia_horizontal < 7.5:
-			direccion_movimiento = (-direccion_hacia * 0.92 + direccion_lateral * lado * 0.38).normalized()
-			velocidad = 6.0
-		elif distancia_horizontal < 16.0:
-			direccion_movimiento = (-direccion_hacia * 0.35 + direccion_lateral * lado * 0.94).normalized()
-			velocidad = 3.8
-		elif distancia_horizontal < 29.0:
-			direccion_movimiento = (direccion_hacia * 0.10 + direccion_lateral * lado * 0.99).normalized()
-			velocidad = 2.5
-		else:
-			direccion_movimiento = direccion_hacia
-			velocidad = 3.8
-	# V281: el Mago de Sombras y los guardianes elementales no se quedan quietos frente al jugador.
-	elif distancia_horizontal < 2.3:
+	# El Archimago usa exactamente los mismos rangos, retroceso, órbita y persecución
+	# que los magos elementales. Solo se añade un límite para que no salga de su isla.
+	if distancia_horizontal < 2.3:
 		direccion_movimiento = (-direccion_hacia * 0.88 + direccion_lateral * lado * 0.48).normalized()
 		velocidad = 6.2
 	elif distancia_horizontal < 6.2:
@@ -5505,6 +5490,19 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 	else:
 		direccion_movimiento = direccion_hacia
 		velocidad = 4.1
+
+	if es_archimago_v284:
+		var centro_isla_archimago_v284: Vector3 = mago.get_meta("centro_isla_mago_v283", Vector3(900.0, 13.55, 900.0))
+		var radial_archimago_v284 = mago.global_position - centro_isla_archimago_v284
+		radial_archimago_v284.y = 0.0
+		var distancia_borde_archimago_v284 = radial_archimago_v284.length()
+		if distancia_borde_archimago_v284 > 42.0:
+			var direccion_regreso_archimago_v284 = -radial_archimago_v284.normalized()
+			var peso_regreso_archimago_v284 = clampf((distancia_borde_archimago_v284 - 42.0) / 13.0, 0.0, 1.0)
+			direccion_movimiento = direccion_movimiento.lerp(direccion_regreso_archimago_v284, peso_regreso_archimago_v284).normalized()
+			if distancia_borde_archimago_v284 > 53.0:
+				direccion_movimiento = direccion_regreso_archimago_v284
+				velocidad = maxf(velocidad, 4.5)
 
 	var cuerpo_mago_v281 = mago as CharacterBody3D
 	var velocidad_real_v281 = Vector3.ZERO
@@ -5540,7 +5538,7 @@ func _actualizar_movimiento_mago_hielo_v163(mago: Node3D, delta: float, distanci
 		var yaw_visual_objetivo = atan2(-direccion_hacia.x, -direccion_hacia.z) + PI
 		modelo.global_rotation.y = lerp_angle(modelo.global_rotation.y, yaw_visual_objetivo, clampf(delta * 7.0, 0.0, 1.0))
 
-	# Durante el lanzamiento conserva la animación de conjuro; después retoma Idle/Run.
+	# Los AnimationPlayer y el estado Idle/Run son los mismos para los cuatro guardianes.
 	var reloj_lanzamiento_animacion_v281 = maxf(0.0, float(mago.get_meta("reloj_animacion_lanzamiento_v281", 0.0)) - delta)
 	mago.set_meta("reloj_animacion_lanzamiento_v281", reloj_lanzamiento_animacion_v281)
 	var estado_movimiento = velocidad_real_v281.length() > 0.35
@@ -7206,6 +7204,267 @@ func _ajustar_jugador_inicio_isla_sombra_v243(nodo: Node3D) -> void:
 	print("ECLIPSE V243: jugador ubicado sobre la superficie de la Isla de las Sombras: ", nodo.global_position)
 
 
+func _resolver_modelo_isla_archimago_v284() -> String:
+	# El archivo se busca primero en la carpeta dedicada indicada para este bioma.
+	var carpetas_isla_archimago_v284: Array[String] = [
+		"res://assets/models/isla_archimago",
+		"res://assets/models/isla-archimago",
+		"res://assets/models/isla del archimago",
+		"res://assets/models/islas/isla_archimago",
+		"res://assets/models/islas/archimago",
+		"res://mods/isla_archimago"
+	]
+	for carpeta_isla_archimago_v284 in carpetas_isla_archimago_v284:
+		var glb_en_carpeta_archimago_v284: Array[String] = []
+		_listar_glb_recursivos_v172(carpeta_isla_archimago_v284, glb_en_carpeta_archimago_v284)
+		glb_en_carpeta_archimago_v284.sort()
+		for ruta_isla_archimago_v284 in glb_en_carpeta_archimago_v284:
+			var nombre_ruta_archimago_v284 = _normalizar_alias_modelo_v196(ruta_isla_archimago_v284)
+			if "lod1" in nombre_ruta_archimago_v284 or "allassets" in nombre_ruta_archimago_v284:
+				continue
+			if "floating-sanctuary" in nombre_ruta_archimago_v284 or "archmage-island" in nombre_ruta_archimago_v284 or "isla-archimago" in nombre_ruta_archimago_v284:
+				return ruta_isla_archimago_v284
+		if not glb_en_carpeta_archimago_v284.is_empty():
+			return glb_en_carpeta_archimago_v284[0]
+
+	# Segundo intento: reconoce el nombre del asset aunque esté dentro de otra subcarpeta.
+	var ruta_por_alias_archimago_v284 = _buscar_glb_por_alias_v196(
+		["floating-sanctuary", "archmage-island", "isla-archimago", "arcane-floating-island", "floating-island-sanctuary"],
+		"isla_archimago"
+	)
+	if not ruta_por_alias_archimago_v284.is_empty():
+		return ruta_por_alias_archimago_v284
+	return ""
+
+
+func _resolver_modelo_archimago_v284() -> String:
+	var rutas_directas_archimago_v284: Array[String] = [
+		"res://assets/models/magos/Archmage.glb",
+		"res://assets/models/magos/archmage.glb",
+		"res://assets/models/magos/Realistic Wizard.glb",
+		"res://assets/models/magos/realistic-wizard.glb",
+		"res://assets/models/magos/Wizard.glb",
+		"res://assets/models/magos/wizard.glb"
+	]
+	for ruta_archimago_directa_v284 in rutas_directas_archimago_v284:
+		if ResourceLoader.exists(ruta_archimago_directa_v284):
+			return ruta_archimago_directa_v284
+	var alias_archimago_v284: Array = [
+		"archmage", "arch-mage", "realistic-wizard", "wizard-realistic",
+		"grand-wizard", "high-wizard", "wizard-lord", "arcane-wizard", "wizard"
+	]
+	var ruta_archimago_v284 = _buscar_glb_por_alias_v196(alias_archimago_v284, "magos")
+	if not ruta_archimago_v284.is_empty():
+		return ruta_archimago_v284
+	return _buscar_glb_por_alias_v196(alias_archimago_v284, "")
+
+
+func _crear_isla_archimago_glb_v284(pos: Vector3) -> void:
+	# La superficie de juego queda a 13,55m: flota un poco sobre el mar, sin quedar demasiado alta.
+	var altura_suelo_archimago_v284 = 13.55
+	var radio_isla_archimago_v284 = 67.0
+	var ruta_isla_archimago_v284 = _resolver_modelo_isla_archimago_v284()
+	var visual_isla_archimago_v284: Node3D = null
+	if not ruta_isla_archimago_v284.is_empty():
+		visual_isla_archimago_v284 = _poner_glb_visual_v144(
+			self,
+			ruta_isla_archimago_v284,
+			"Modelo_Isla_Archimago_GLB_V284",
+			pos + Vector3(0.0, -35.0, 0.0),
+			Vector3(165.0, 70.0, 165.0),
+			0.0
+		)
+		if visual_isla_archimago_v284 != null:
+			# Alinea el borde superior del terreno del GLB con el soporte físico.
+			var mallas_isla_archimago_v284: Array[MeshInstance3D] = []
+			if visual_isla_archimago_v284 is MeshInstance3D:
+				mallas_isla_archimago_v284.append(visual_isla_archimago_v284 as MeshInstance3D)
+			for nodo_malla_isla_archimago_v284 in visual_isla_archimago_v284.find_children("*", "MeshInstance3D", true, false):
+				var malla_isla_archimago_v284 = nodo_malla_isla_archimago_v284 as MeshInstance3D
+				if malla_isla_archimago_v284 != null and malla_isla_archimago_v284.mesh != null:
+					mallas_isla_archimago_v284.append(malla_isla_archimago_v284)
+			var transform_inversa_isla_archimago_v284 = visual_isla_archimago_v284.global_transform.affine_inverse()
+			var altura_superior_terreno_archimago_v284 = -INF
+			var altura_superior_total_archimago_v284 = -INF
+			for malla_isla_archimago_v284 in mallas_isla_archimago_v284:
+				if malla_isla_archimago_v284.mesh == null:
+					continue
+				malla_isla_archimago_v284.force_update_transform()
+				var caja_malla_isla_archimago_v284: AABB = transform_inversa_isla_archimago_v284 * malla_isla_archimago_v284.global_transform * malla_isla_archimago_v284.get_aabb()
+				var techo_malla_isla_archimago_v284 = caja_malla_isla_archimago_v284.position.y + caja_malla_isla_archimago_v284.size.y
+				altura_superior_total_archimago_v284 = maxf(altura_superior_total_archimago_v284, techo_malla_isla_archimago_v284)
+				var nombre_malla_isla_archimago_v284 = str(malla_isla_archimago_v284.name).to_lower()
+				var parece_terreno_archimago_v284 = false
+				for palabra_terreno_archimago_v284 in ["ground", "terrain", "island", "land", "surface", "grass", "floor", "tierra", "suelo", "terrain"]:
+					if palabra_terreno_archimago_v284 in nombre_malla_isla_archimago_v284:
+						parece_terreno_archimago_v284 = true
+						break
+				if parece_terreno_archimago_v284 and caja_malla_isla_archimago_v284.size.x > 12.0 and caja_malla_isla_archimago_v284.size.z > 12.0:
+					altura_superior_terreno_archimago_v284 = maxf(altura_superior_terreno_archimago_v284, techo_malla_isla_archimago_v284)
+			var altura_referencia_archimago_v284 = altura_superior_terreno_archimago_v284 if altura_superior_terreno_archimago_v284 > -INF else altura_superior_total_archimago_v284
+			if altura_referencia_archimago_v284 > -INF:
+				visual_isla_archimago_v284.global_position.y += (pos.y + altura_suelo_archimago_v284) - (visual_isla_archimago_v284.global_position.y + altura_referencia_archimago_v284)
+			print("ECLIPSE V284: GLB de la Isla del Archimago cargado | ", ruta_isla_archimago_v284)
+	else:
+		push_warning("V284: no se encontró un GLB en assets/models/isla_archimago. Se usa una isla rocosa de respaldo.")
+
+	# Soporte físico invisible, con la parte superior coincidente con el terreno del modelo.
+	var soporte_isla_archimago_v284 = StaticBody3D.new()
+	soporte_isla_archimago_v284.name = "Soporte_Fisico_Isla_Archimago_V284"
+	soporte_isla_archimago_v284.position = pos
+	soporte_isla_archimago_v284.collision_layer = 1
+	soporte_isla_archimago_v284.collision_mask = 1
+	soporte_isla_archimago_v284.set_meta("ef_no_desactivar_colision", true)
+	add_child(soporte_isla_archimago_v284)
+	var colision_soporte_archimago_v284 = CollisionShape3D.new()
+	colision_soporte_archimago_v284.name = "Colision_Superficie_Isla_Archimago_V284"
+	var forma_soporte_archimago_v284 = CylinderShape3D.new()
+	forma_soporte_archimago_v284.radius = radio_isla_archimago_v284
+	forma_soporte_archimago_v284.height = 27.6
+	colision_soporte_archimago_v284.shape = forma_soporte_archimago_v284
+	colision_soporte_archimago_v284.position.y = altura_suelo_archimago_v284 - 13.8
+	soporte_isla_archimago_v284.add_child(colision_soporte_archimago_v284)
+
+	if visual_isla_archimago_v284 == null:
+		# El respaldo solo se utiliza si falta el GLB; no tapa el modelo descargado.
+		var visual_respaldo_archimago_v284 = MeshInstance3D.new()
+		visual_respaldo_archimago_v284.name = "Roca_Respaldo_Isla_Archimago_V284"
+		var malla_respaldo_archimago_v284 = CylinderMesh.new()
+		malla_respaldo_archimago_v284.top_radius = radio_isla_archimago_v284
+		malla_respaldo_archimago_v284.bottom_radius = 75.0
+		malla_respaldo_archimago_v284.height = 27.6
+		malla_respaldo_archimago_v284.radial_segments = 48
+		visual_respaldo_archimago_v284.mesh = malla_respaldo_archimago_v284
+		var material_respaldo_archimago_v284 = StandardMaterial3D.new()
+		material_respaldo_archimago_v284.albedo_color = Color("#303847")
+		material_respaldo_archimago_v284.roughness = 0.95
+		visual_respaldo_archimago_v284.material_override = material_respaldo_archimago_v284
+		visual_respaldo_archimago_v284.position = Vector3(0.0, altura_suelo_archimago_v284 - 13.8, 0.0)
+		soporte_isla_archimago_v284.add_child(visual_respaldo_archimago_v284)
+
+	centros_islas.append(pos)
+	objetos_mapa.append(pos)
+	zonas_tierra_segura.append({
+		"centro": pos,
+		"radio": Vector2(radio_isla_archimago_v284, radio_isla_archimago_v284),
+		"radio_circular": radio_isla_archimago_v284,
+		"circular": true
+	})
+	set_meta("archimago_centro_isla_v284", pos + Vector3(0.0, altura_suelo_archimago_v284, 0.0))
+
+	var cartel_archimago_v284 = Label3D.new()
+	cartel_archimago_v284.name = "Cartel_Isla_Archimago_V284"
+	cartel_archimago_v284.text = "ISLA DEL ARCHIMAGO"
+	cartel_archimago_v284.position = pos + Vector3(0.0, altura_suelo_archimago_v284 + 3.0, -49.0)
+	cartel_archimago_v284.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	cartel_archimago_v284.font_size = 24
+	cartel_archimago_v284.modulate = Color("#d7c5ff")
+	add_child(cartel_archimago_v284)
+	print("ECLIPSE V284: Isla del Archimago separada y elevada | altura= ", altura_suelo_archimago_v284, "m | GLB=", not ruta_isla_archimago_v284.is_empty())
+
+
+func _crear_acceso_isla_archimago_v284(pos_isla: Vector3) -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var anterior_escalera_archimago_v284 = get_node_or_null("Escalera_Arcana_Isla_Archimago_V282")
+	if anterior_escalera_archimago_v284 != null:
+		anterior_escalera_archimago_v284.queue_free()
+
+	var altura_superficie_archimago_v284 = 13.55
+	var punto_inicio_archimago_v284 = pos_isla + Vector3(-190.0, -0.15, 170.0)
+	var punto_final_archimago_v284 = pos_isla + Vector3(-14.0, altura_superficie_archimago_v284, 12.0)
+	var delta_horizontal_archimago_v284 = Vector2(
+		punto_final_archimago_v284.x - punto_inicio_archimago_v284.x,
+		punto_final_archimago_v284.z - punto_inicio_archimago_v284.z
+	)
+	var distancia_horizontal_archimago_v284 = maxf(1.0, delta_horizontal_archimago_v284.length())
+	var cantidad_escalones_archimago_v284 = clampi(int(ceil(distancia_horizontal_archimago_v284 / 3.8)), 54, 74)
+	var profundidad_escalon_archimago_v284 = distancia_horizontal_archimago_v284 / float(cantidad_escalones_archimago_v284) * 1.45
+	var direccion_camino_archimago_v284 = Vector3(delta_horizontal_archimago_v284.x, 0.0, delta_horizontal_archimago_v284.y).normalized()
+	var giro_escalones_archimago_v284 = atan2(direccion_camino_archimago_v284.x, direccion_camino_archimago_v284.z)
+
+	var raiz_escalera_archimago_v284 = Node3D.new()
+	raiz_escalera_archimago_v284.name = "Escalera_Arcana_Isla_Archimago_V282"
+	raiz_escalera_archimago_v284.position = pos_isla
+	add_child(raiz_escalera_archimago_v284)
+
+	# Rampa invisible y continua debajo de los peldaños: el jugador puede subir sin saltar cada borde.
+	var cuerpo_rampa_archimago_v284 = StaticBody3D.new()
+	cuerpo_rampa_archimago_v284.name = "Rampa_Continua_Archimago_V284"
+	cuerpo_rampa_archimago_v284.collision_layer = 1
+	cuerpo_rampa_archimago_v284.collision_mask = 1
+	cuerpo_rampa_archimago_v284.set_meta("ef_no_desactivar_colision", true)
+	raiz_escalera_archimago_v284.add_child(cuerpo_rampa_archimago_v284)
+	var lateral_rampa_archimago_v284 = Vector3(-direccion_camino_archimago_v284.z, 0.0, direccion_camino_archimago_v284.x) * 4.6
+	var inicio_local_rampa_archimago_v284 = punto_inicio_archimago_v284 - pos_isla
+	var fin_local_rampa_archimago_v284 = punto_final_archimago_v284 - pos_isla
+	var grosor_rampa_archimago_v284 = Vector3.UP * -0.58
+	var forma_rampa_archimago_v284 = ConvexPolygonShape3D.new()
+	forma_rampa_archimago_v284.points = PackedVector3Array([
+		inicio_local_rampa_archimago_v284 - lateral_rampa_archimago_v284,
+		inicio_local_rampa_archimago_v284 + lateral_rampa_archimago_v284,
+		fin_local_rampa_archimago_v284 - lateral_rampa_archimago_v284,
+		fin_local_rampa_archimago_v284 + lateral_rampa_archimago_v284,
+		inicio_local_rampa_archimago_v284 - lateral_rampa_archimago_v284 + grosor_rampa_archimago_v284,
+		inicio_local_rampa_archimago_v284 + lateral_rampa_archimago_v284 + grosor_rampa_archimago_v284,
+		fin_local_rampa_archimago_v284 - lateral_rampa_archimago_v284 + grosor_rampa_archimago_v284,
+		fin_local_rampa_archimago_v284 + lateral_rampa_archimago_v284 + grosor_rampa_archimago_v284
+	])
+	var colision_rampa_archimago_v284 = CollisionShape3D.new()
+	colision_rampa_archimago_v284.shape = forma_rampa_archimago_v284
+	cuerpo_rampa_archimago_v284.add_child(colision_rampa_archimago_v284)
+
+	for indice_escalon_archimago_v284 in range(cantidad_escalones_archimago_v284):
+		var t_escalon_archimago_v284 = float(indice_escalon_archimago_v284 + 1) / float(cantidad_escalones_archimago_v284)
+		var punto_escalon_archimago_v284 = punto_inicio_archimago_v284.lerp(punto_final_archimago_v284, t_escalon_archimago_v284)
+		var escalon_archimago_v284 = StaticBody3D.new()
+		escalon_archimago_v284.name = "Peldaño_Arcano_Archimago_V284_%03d" % indice_escalon_archimago_v284
+		escalon_archimago_v284.position = (punto_escalon_archimago_v284 - pos_isla) + Vector3.UP * -0.21
+		escalon_archimago_v284.rotation.y = giro_escalones_archimago_v284
+		escalon_archimago_v284.collision_layer = 1
+		escalon_archimago_v284.collision_mask = 1
+		escalon_archimago_v284.set_meta("ef_no_desactivar_colision", true)
+		raiz_escalera_archimago_v284.add_child(escalon_archimago_v284)
+		var color_escalon_archimago_v284 = Color("#51465f") if indice_escalon_archimago_v284 % 2 == 0 else Color("#3d344d")
+		caja(escalon_archimago_v284, Vector3(9.2, 0.42, profundidad_escalon_archimago_v284), Vector3.ZERO, color_escalon_archimago_v284, false)
+		var colision_escalon_archimago_v284 = CollisionShape3D.new()
+		var forma_escalon_archimago_v284 = BoxShape3D.new()
+		forma_escalon_archimago_v284.size = Vector3(9.2, 0.42, profundidad_escalon_archimago_v284)
+		colision_escalon_archimago_v284.shape = forma_escalon_archimago_v284
+		escalon_archimago_v284.add_child(colision_escalon_archimago_v284)
+
+	# Desembarco ancho sobre el mar: el jugador baja del barco, nada hasta aquí y sube a pie.
+	var muelle_archimago_v284 = StaticBody3D.new()
+	muelle_archimago_v284.name = "Muelle_Desembarco_Archimago_V284"
+	muelle_archimago_v284.position = punto_inicio_archimago_v284 - pos_isla + Vector3(0.0, -0.21, 0.0)
+	muelle_archimago_v284.rotation.y = giro_escalones_archimago_v284
+	muelle_archimago_v284.collision_layer = 1
+	muelle_archimago_v284.collision_mask = 1
+	muelle_archimago_v284.set_meta("ef_no_desactivar_colision", true)
+	raiz_escalera_archimago_v284.add_child(muelle_archimago_v284)
+	caja(muelle_archimago_v284, Vector3(13.0, 0.42, 8.0), Vector3.ZERO, Color("#393346"), true)
+
+	# Plataforma superior donde termina la escalera, junto al lugar del Archimago.
+	var descanso_archimago_v284 = StaticBody3D.new()
+	descanso_archimago_v284.name = "Descanso_Superior_Archimago_V284"
+	descanso_archimago_v284.position = punto_final_archimago_v284 - pos_isla + Vector3(0.0, -0.22, 0.0)
+	descanso_archimago_v284.collision_layer = 1
+	descanso_archimago_v284.collision_mask = 1
+	descanso_archimago_v284.set_meta("ef_no_desactivar_colision", true)
+	raiz_escalera_archimago_v284.add_child(descanso_archimago_v284)
+	caja(descanso_archimago_v284, Vector3(15.0, 0.44, 15.0), Vector3.ZERO, Color("#51465f"), false)
+	var colision_descanso_archimago_v284 = CollisionShape3D.new()
+	var forma_descanso_archimago_v284 = BoxShape3D.new()
+	forma_descanso_archimago_v284.size = Vector3(15.0, 0.44, 15.0)
+	colision_descanso_archimago_v284.shape = forma_descanso_archimago_v284
+	descanso_archimago_v284.add_child(colision_descanso_archimago_v284)
+
+	set_meta("archimago_escalera_inicio_v282", punto_inicio_archimago_v284)
+	set_meta("archimago_escalera_fin_v282", punto_final_archimago_v284)
+	set_meta("archimago_escalera_ancho_v282", 7.2)
+	print("ECLIPSE V284: acceso desde el mar al punto alto | escalones=", cantidad_escalones_archimago_v284, " | superficie=", punto_final_archimago_v284.y)
+
+
 func _crear_isla_arcana_flotante_v246(pos: Vector3) -> void:
 	# La isla del Archimago se eleva 36m sobre el océano; es la única isla flotante.
 	var cuerpo_flotante_v246 = StaticBody3D.new()
@@ -7418,8 +7677,8 @@ func _crear_acceso_isla_archimago_v282(pos_isla: Vector3) -> void:
 func crear_isla(pos: Vector3, nombre: String, color: Color, indice: int):
 	# V282: vuelve la isla flotante del Archimago y se crea su acceso desde el océano.
 	if indice == 7:
-		_crear_isla_arcana_flotante_v246(pos)
-		call_deferred("_crear_acceso_isla_archimago_v282", pos)
+		_crear_isla_archimago_glb_v284(pos)
+		call_deferred("_crear_acceso_isla_archimago_v284", pos)
 		return null
 	# V253: la Isla de Sombras usa el GLB descargado, asentado a nivel de costa.
 	if indice == 4:
@@ -12938,7 +13197,7 @@ func _resolver_golpe_pendiente_v221() -> void:
 			enemigos.erase(obj)
 			obj.queue_free()
 			ganar_xp(40)
-			var solto_baculo_v199 = _intentar_soltar_baculo_arcano_v199(posicion_drop_mago_v199)
+			var solto_baculo_v199 = _intentar_soltar_baculo_arcano_v199(posicion_drop_mago_v199, float(obj.get_meta("probabilidad_baculo_v284", 0.10)))
 			mostrar_aviso("¡Guardián arcano derrotado! +3 esencia, +1 cristal lunar" + (" | ¡Báculo arcano soltado!" if solto_baculo_v199 else ""))
 			actualizar_hud()
 			return
@@ -16041,8 +16300,8 @@ func crear_monstruo():
 	print("ECLIPSE V199: enemigo nocturno propio | ", nombre_noche_v199, " | GLB=", ruta_modelo_v199)
 	enemigos.append(enemigo)
 
-func _intentar_soltar_baculo_arcano_v199(posicion: Vector3) -> bool:
-	if randf() >= 0.10:
+func _intentar_soltar_baculo_arcano_v199(posicion: Vector3, probabilidad: float = 0.10) -> bool:
+	if randf() >= clampf(probabilidad, 0.0, 1.0):
 		return false
 	crear_drop("Báculo arcano", posicion + Vector3(0.0, 0.25, 0.0))
 	return true
